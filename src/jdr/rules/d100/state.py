@@ -3,8 +3,14 @@
 from pydantic import Field
 
 from jdr.core.state import GameState, SystemState, reducer, register_system
-from jdr.rules.d100.character import Character
-from jdr.rules.d100.events import CharacterClaimed, CharacterCreated
+from jdr.rules.d100.character import Character, InventoryItem
+from jdr.rules.d100.events import (
+    CharacterClaimed,
+    CharacterCreated,
+    ItemEquipped,
+    ItemGiven,
+    ItemRemoved,
+)
 
 
 class D100State(SystemState):
@@ -49,3 +55,35 @@ def _(event: CharacterCreated, state: GameState) -> GameState:
 def _(event: CharacterClaimed, state: GameState) -> GameState:
     c = system_state(state).characters[event.character_id]
     return _with(state, c.model_copy(update={"player_id": event.player_id}))
+
+
+def _inventory(state: GameState, cid: str, inventory: dict[str, InventoryItem]) -> GameState:
+    c = system_state(state).characters[cid]
+    return _with(state, c.model_copy(update={"inventory": inventory}))
+
+
+@reducer(ItemGiven)
+def _(event: ItemGiven, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    have = c.inventory.get(event.item_id, InventoryItem(item_id=event.item_id, quantity=0))
+    item = have.model_copy(update={"quantity": have.quantity + event.quantity})
+    return _inventory(state, c.character_id, {**c.inventory, event.item_id: item})
+
+
+@reducer(ItemRemoved)
+def _(event: ItemRemoved, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    inventory = dict(c.inventory)
+    left = inventory[event.item_id].quantity - event.quantity
+    if left > 0:
+        inventory[event.item_id] = inventory[event.item_id].model_copy(update={"quantity": left})
+    else:
+        del inventory[event.item_id]
+    return _inventory(state, c.character_id, inventory)
+
+
+@reducer(ItemEquipped)
+def _(event: ItemEquipped, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    item = c.inventory[event.item_id].model_copy(update={"equipped": event.equipped})
+    return _inventory(state, c.character_id, {**c.inventory, event.item_id: item})

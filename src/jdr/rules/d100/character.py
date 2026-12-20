@@ -5,6 +5,14 @@ from pydantic import BaseModel, ConfigDict
 from jdr.rules.d100.rules import DIFFICULTIES, RANK_BONUS, SKILLS, UNTRAINED, clamp
 
 
+class InventoryItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    quantity: int = 1
+    equipped: bool = False
+
+
 class Character(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -18,6 +26,7 @@ class Character(BaseModel):
     wounds_max: int
     wounds: int
     reprieve: int
+    inventory: dict[str, InventoryItem] = {}
 
     @property
     def alive(self) -> bool:

@@ -7,7 +7,8 @@ from typing import Any
 
 from jdr.core.state import GameState
 from jdr.i18n import t
-from jdr.rules.d100.character import Character
+from jdr.rules.d100.character import Character, InventoryItem
+from jdr.rules.d100.data import catalog
 from jdr.rules.d100.rules import CHARACTERISTICS, SKILLS
 from jdr.rules.d100.state import system_state
 
@@ -60,6 +61,29 @@ def _skill_help(c: Character, s: str) -> str:
     return t("d100.help.untrained", what=what, characteristic=base)
 
 
+def _item_value(i: InventoryItem) -> str:
+    parts = ["équipé"] if i.equipped else []
+    if i.quantity > 1:
+        parts.append(f"x{i.quantity}")
+    return " ".join(parts)
+
+
+def _item_help(item_id: str) -> str | None:
+    data = catalog()
+    if item_id in data.weapons:
+        w = data.weapons[item_id]
+        reach = "corps à corps" if w.reach == 1 else f"portée {w.reach} cases"
+        return f"Arme : dégâts {w.damage} + bonus de Force, {reach}."
+    if item_id in data.armor:
+        a = data.armor[item_id]
+        zones = ", ".join(
+            {"head": "tête", "torso": "torse", "arms": "bras", "legs": "jambes"}[z]
+            for z in a.covers
+        )
+        return f"Armure : protège de {a.protection} ({zones})."
+    return None
+
+
 def sheet(c: Character) -> list[View]:
     trained = sorted((s for s in SKILLS if c.skills.get(s)), key=lambda s: label("skills", s))
     untrained = sorted((s for s in SKILLS if not c.skills.get(s)), key=lambda s: label("skills", s))
@@ -67,6 +91,15 @@ def sheet(c: Character) -> list[View]:
         {
             "title": _title(c),
             "fields": [
+                {
+                    "label": "Parcours",
+                    "value": label("vocations", c.vocation),
+                    "help": t(
+                        "d100.help.origin_vocation",
+                        origin=t(f"d100.help.origins.{c.origin}"),
+                        vocation=t(f"d100.help.vocations.{c.vocation}"),
+                    ),
+                },
                 {
                     "label": "Blessures",
                     "value": f"{c.wounds}/{c.wounds_max}",
@@ -110,6 +143,14 @@ def sheet(c: Character) -> list[View]:
                     "help": _skill_help(c, s),
                 }
                 for s in untrained
+            ],
+        },
+        {
+            "title": "Inventaire",
+            "fields": [
+                {"label": label("items", i.item_id), "value": _item_value(i)}
+                | ({"help": h} if (h := _item_help(i.item_id)) else {})
+                for i in c.inventory.values()
             ],
         },
     ]

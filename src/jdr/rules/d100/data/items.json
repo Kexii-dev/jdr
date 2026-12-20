@@ -1,0 +1,24 @@
+{
+  "weapons": {
+    "dagger": {"damage": 2, "reach": 1, "skill": "melee", "qualities": ["light"]},
+    "sword": {"damage": 4, "reach": 1, "skill": "melee", "qualities": ["parry"]},
+    "axe": {"damage": 5, "reach": 1, "skill": "melee", "qualities": ["brutal"]},
+    "mace": {"damage": 4, "reach": 1, "skill": "melee", "qualities": ["stun"]},
+    "spear": {"damage": 4, "reach": 2, "skill": "melee", "qualities": []},
+    "staff": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["parry"]},
+    "spade": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["improvised"]},
+    "club": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["improvised"]},
+    "bow": {"damage": 3, "reach": 12, "skill": "ranged", "qualities": [], "ammo": "arrows"},
+    "crossbow": {"damage": 5, "reach": 14, "skill": "ranged", "qualities": ["reload"], "ammo": "bolts"},
+    "claws": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["natural"]},
+    "bite": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["natural"]}
+  },
+  "armor": {
+    "gambeson": {"protection": 1, "covers": ["torso", "arms"]},
+    "leather": {"protection": 1, "covers": ["torso", "arms", "legs"]},
+    "mail": {"protection": 2, "covers": ["torso", "arms"]},
+    "breastplate": {"protection": 3, "covers": ["torso"]},
+    "helmet": {"protection": 2, "covers": ["head"]}
+  },
+  "gear": ["rations", "candles", "bandages", "herbs", "lockpicks", "rope", "lantern", "arrows", "bolts"]
+}

@@ -39,3 +39,24 @@ class TestMade(Event):
     success: bool
     margin: int
     double: bool = False
+
+
+@register_event("d100.item_given")
+class ItemGiven(Event):
+    character_id: str
+    item_id: str
+    quantity: int = 1
+
+
+@register_event("d100.item_removed")
+class ItemRemoved(Event):
+    character_id: str
+    item_id: str
+    quantity: int = 1
+
+
+@register_event("d100.item_equipped")
+class ItemEquipped(Event):
+    character_id: str
+    item_id: str
+    equipped: bool = True

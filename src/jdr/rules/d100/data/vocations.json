@@ -1,0 +1,27 @@
+{
+  "sellsword": {
+    "skills": {"melee": 2, "dodge": 1, "intimidate": 1, "stamina": 1},
+    "kit": [["sword", 1], ["gambeson", 1], ["helmet", 1], ["rations", 3]],
+    "equip": ["sword", "gambeson", "helmet"]
+  },
+  "inquisitor": {
+    "skills": {"resolve": 2, "occult": 1, "ranged": 1, "intimidate": 1},
+    "kit": [["crossbow", 1], ["bolts", 12], ["dagger", 1], ["leather", 1], ["candles", 3]],
+    "equip": ["crossbow", "dagger", "leather"]
+  },
+  "bonesetter": {
+    "skills": {"medicine": 2, "lore": 1, "awareness": 1, "craft": 1},
+    "kit": [["staff", 1], ["leather", 1], ["bandages", 5], ["herbs", 3]],
+    "equip": ["staff", "leather"]
+  },
+  "cutpurse": {
+    "skills": {"stealth": 2, "sleight": 1, "deceive": 1, "dodge": 1},
+    "kit": [["dagger", 2], ["leather", 1], ["lockpicks", 1], ["rope", 1]],
+    "equip": ["dagger", "leather"]
+  },
+  "gravedigger": {
+    "skills": {"stamina": 2, "occult": 1, "search": 1, "melee": 1},
+    "kit": [["spade", 1], ["gambeson", 1], ["lantern", 1], ["rations", 2]],
+    "equip": ["spade", "gambeson"]
+  }
+}

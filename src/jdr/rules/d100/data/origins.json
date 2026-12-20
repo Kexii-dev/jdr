@@ -1,0 +1,6 @@
+{
+  "highlands": {"bonus": {"str": 5, "end": 5}, "skills": ["athletics"]},
+  "fenlands": {"bonus": {"end": 5, "per": 5}, "skills": ["survival"]},
+  "lowcity": {"bonus": {"agi": 5, "pre": 5}, "skills": ["deceive"]},
+  "cloister": {"bonus": {"int": 5, "wil": 5}, "skills": ["lore"]}
+}
