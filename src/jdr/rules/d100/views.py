@@ -8,6 +8,8 @@ from typing import Any
 from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.character import Character, InventoryItem
+from jdr.rules.d100.combat.engine import reachable, targets
+from jdr.rules.d100.combat.model import Encounter, Fighter
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.rules import CHARACTERISTICS, SKILLS
 from jdr.rules.d100.state import system_state
@@ -25,6 +27,73 @@ def label(kind: str, key: str) -> str:
 def _look(state: GameState, character_id: str) -> View | None:
     a = state.appearances.get(character_id)
     return a.model_dump() if a else None
+
+
+def _token(f: Fighter, state: GameState) -> View:
+    armor = max(f.armor.values(), default=0)
+    return {
+        "appearance": _look(state, f.ref) if f.kind == "pc" else None,
+        "id": f.fighter_id,
+        "name": f.name,
+        "ref": f.ref,
+        "team": f.team,
+        "x": f.pos[0],
+        "y": f.pos[1],
+        "hp": max(0, f.wounds),
+        "hp_max": f.wounds_max,
+        "ac": armor,
+        "summary": f"{max(0, f.wounds)}/{f.wounds_max} blessures · armure {armor}",
+        "down": f.down,
+        "dead": f.dead,
+        "conditions": [i.name for i in f.injuries],
+    }
+
+
+def encounter_view(enc: Encounter | None, state: GameState) -> View | None:
+    if enc is None:
+        return None
+    return {
+        "width": enc.width,
+        "height": enc.height,
+        "walls": [list(w) for w in sorted(enc.walls)],
+        "decor": [{"kind": d.kind, "x": d.at[0], "y": d.at[1]} for d in enc.decor],
+        "tokens": [_token(f, state) for f in enc.fighters.values()],
+        "order": enc.order,
+        "active": enc.active.fighter_id if enc.order else None,
+        "round": enc.round,
+        "winner": enc.winner,
+    }
+
+
+def _actions(enc: Encounter, me: Fighter) -> list[View]:
+    actions: list[View] = []
+    if not me.action_used:
+        foes = [
+            {"value": o.fighter_id, "label": f"{o.name} ({max(0, o.wounds)}/{o.wounds_max})"}
+            for o in targets(enc, me)
+        ]
+        if foes:
+            actions.append(
+                {"id": "attack", "label": "Attaquer", "param": "target", "options": foes}
+            )
+        actions += [
+            {"id": "aim", "label": "Viser (+10)"},
+            {"id": "defend", "label": "En garde (+20)"},
+            {"id": "run", "label": "Courir"},
+        ]
+    if me.moves_left:
+        cells = [list(c) for c in reachable(enc, me)]
+        if cells:
+            actions.append(
+                {
+                    "id": "move",
+                    "label": f"Se déplacer ({me.moves_left} cases)",
+                    "param": "cell",
+                    "cells": cells,
+                }
+            )
+    actions.append({"id": "end_turn", "label": "Finir le tour"})
+    return actions
 
 
 def _title(c: Character) -> str:
@@ -48,7 +117,7 @@ def tv_view(state: GameState, log: list[str]) -> View:
             }
             for c in sys.characters.values()
         ],
-        "encounter": None,
+        "encounter": encounter_view(sys.encounter, state),
         "log": log[-40:],
     }
 
@@ -106,6 +175,17 @@ def sheet(c: Character) -> list[View]:
                     "help": t("d100.help.wounds"),
                 },
                 {"label": "Sursis", "value": c.reprieve, "help": t("d100.help.reprieve")},
+                *(
+                    [
+                        {
+                            "label": "Séquelles",
+                            "value": ", ".join(i.name for i in c.injuries),
+                            "help": t("d100.help.injuries"),
+                        }
+                    ]
+                    if c.injuries
+                    else []
+                ),
             ],
         },
         {
@@ -160,23 +240,38 @@ def player_view(state: GameState, player_id: str) -> View:
     sys = system_state(state)
     mine = [c for c in sys.characters.values() if c.player_id == player_id]
     free = [c for c in sys.characters.values() if c.player_id is None]
-    return {
-        "player": {"id": player_id, "name": state.players[player_id].name},
-        "characters": [
+    enc = sys.encounter
+    characters = []
+    for c in mine:
+        actions: list[View] = []
+        status = None
+        if enc is not None and not enc.over and c.character_id in enc.fighters:
+            me = enc.fighters[c.character_id]
+            status = {
+                "hp": max(0, me.wounds),
+                "hp_max": me.wounds_max,
+                "conditions": [i.name for i in me.injuries],
+            }
+            if enc.active.fighter_id == me.fighter_id and me.can_act:
+                actions = _actions(enc, me)
+        characters.append(
             {
                 "id": c.character_id,
                 "name": c.name,
                 "appearance": _look(state, c.character_id),
                 "sections": sheet(c),
-                "combat": None,
-                "your_turn": False,
-                "actions": [],
+                "combat": status,
+                "your_turn": bool(actions),
+                "actions": actions,
             }
-            for c in mine
-        ],
+        )
+    characters.sort(key=lambda v: not v["your_turn"])
+    return {
+        "player": {"id": player_id, "name": state.players[player_id].name},
+        "characters": characters,
         "claimable": [
             {"id": c.character_id, "name": c.name, "class": label("vocations", c.vocation)}
             for c in free
         ],
-        "encounter": None,
+        "encounter": encounter_view(enc, state),
     }

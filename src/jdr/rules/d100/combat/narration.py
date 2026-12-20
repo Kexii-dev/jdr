@@ -1,0 +1,48 @@
+"""Le combat d100 raconté ligne à ligne, pour le journal de la TV."""
+
+from jdr.core.events import Event
+from jdr.rules.d100.combat.events import (
+    AttackResolved,
+    EncounterEnded,
+    FighterDown,
+    StanceTaken,
+    TurnStarted,
+)
+from jdr.rules.d100.combat.model import Encounter
+
+ZONES = {"head": "à la tête", "arms": "au bras", "torso": "au torse", "legs": "à la jambe"}
+DEFENCES = {"dodge": "esquive", "parry": "pare"}
+STANCES = {"aim": "prend le temps de viser", "defend": "se met en garde", "run": "court"}
+
+
+def narrate(enc: Encounter, e: Event) -> str | None:
+    def name(fid: str) -> str:
+        f = enc.fighters.get(fid)
+        return f.name if f else fid
+
+    match e:
+        case TurnStarted():
+            return f"— Round {e.round}, tour de {name(e.fighter_id)}"
+        case StanceTaken():
+            return f"{name(e.fighter_id)} {STANCES[e.stance]}."
+        case AttackResolved():
+            a, d = name(e.attacker_id), name(e.target_id)
+            line = f"{a} attaque {d} : {e.roll} pour {e.target_value}"
+            if not e.success:
+                return f"{line}, raté."
+            if e.defence != "none" and not e.hit:
+                return f"{line}, mais {d} {DEFENCES[e.defence]} ({e.defence_roll})."
+            if not e.hit:
+                return f"{line}, sans effet."
+            zone = ZONES.get(e.location or "", "")
+            if e.damage == 0:
+                return f"{line}, touché {zone} mais l'armure tient."
+            return f"{line}, touché {zone} : {e.damage} blessures."
+        case FighterDown():
+            if e.injury is not None:
+                end = " Mort." if e.dead else ""
+                return f"{name(e.fighter_id)} s'effondre : {e.injury.name}.{end}"
+            return f"{name(e.fighter_id)} est tué."
+        case EncounterEnded():
+            return "Victoire du groupe !" if e.winner == "party" else "Le groupe est vaincu."
+    return None

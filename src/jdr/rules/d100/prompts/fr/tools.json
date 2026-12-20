@@ -29,5 +29,21 @@
     "params": {
       "query": "Mot à chercher, en français ou par identifiant."
     }
+  },
+  "search_creatures": {
+    "description": "Cherche les créatures et adversaires connus (identifiant, valeur de mêlée, blessures, armure). Mets * pour tout lister.",
+    "params": {
+      "query": "Mot à chercher, ou * pour tout."
+    }
+  },
+  "start_encounter": {
+    "description": "Lance un combat sur une carte de la scène, contre des créatures connues. Les personnages des joueurs en état de se battre y entrent tous. Ensuite, arrête ton tour : le moteur et les téléphones prennent le relais.",
+    "params": {
+      "map_id": "Identifiant d'une carte de la scène en cours.",
+      "creatures": "Groupes d'adversaires.",
+      "creature_id": "Identifiant de créature (voir search_creatures).",
+      "count": "Combien (1 à 8).",
+      "name": "Nom affiché du groupe, ou null pour le nom par défaut."
+    }
   }
 }

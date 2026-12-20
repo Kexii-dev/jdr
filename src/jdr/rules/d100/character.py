@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
+from jdr.rules.d100.combat.model import Injury
 from jdr.rules.d100.rules import DIFFICULTIES, RANK_BONUS, SKILLS, UNTRAINED, clamp
 
 
@@ -27,6 +28,7 @@ class Character(BaseModel):
     wounds: int
     reprieve: int
     inventory: dict[str, InventoryItem] = {}
+    injuries: list[Injury] = []
 
     @property
     def alive(self) -> bool:

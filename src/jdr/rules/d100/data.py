@@ -42,12 +42,28 @@ class Armor(_Data):
     covers: list[Location]
 
 
+class Creature(_Data):
+    """Adversaire : valeurs déjà calculées, pas de fiche complète."""
+
+    melee: int
+    ranged: int
+    dodge: int
+    str_bonus: int  # bonus de Force (dizaines)
+    toughness: int  # bonus d'Endurance (dizaines)
+    wounds: int
+    armor: int  # partout
+    weapon: str
+    speed: int  # cases par déplacement
+    agi: int
+
+
 class Catalog(_Data):
     origins: dict[str, Origin]
     vocations: dict[str, Vocation]
     weapons: dict[str, Weapon]
     armor: dict[str, Armor]
     gear: list[str]
+    creatures: dict[str, Creature]
 
     def is_item(self, item_id: str) -> bool:
         return item_id in self.weapons or item_id in self.armor or item_id in self.gear
@@ -63,5 +79,10 @@ def catalog() -> Catalog:
     items = _load("items.json")
     assert isinstance(items, dict)
     return Catalog.model_validate(
-        {"origins": _load("origins.json"), "vocations": _load("vocations.json"), **items}
+        {
+            "origins": _load("origins.json"),
+            "vocations": _load("vocations.json"),
+            "creatures": _load("creatures.json"),
+            **items,
+        }
     )

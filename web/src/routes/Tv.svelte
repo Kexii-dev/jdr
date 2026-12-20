@@ -62,7 +62,7 @@
     if (!view) return;
     const story = view?.story ?? [];
     const lastRoll = [...story].reverse().find((e) => e.kind === "roll")?.text;
-    const lastAttack = [...(view?.log ?? [])].reverse().find((l) => l.includes(" contre CA "));
+    const lastAttack = [...(view?.log ?? [])].reverse().find((l) => / contre CA | attaque .+ : \d+ pour \d+/.test(l));
     const latest = view?.encounter && !view.encounter.winner ? lastAttack : lastRoll;
     // Au chargement de la page, on ne réaffiche pas le dernier jet.
     if (primed && latest && latest !== lastSeen) {
@@ -246,7 +246,7 @@
           {#each ordered as t (t.id)}
             <li class={[t.team, { active: t.id === enc.active, down: t.down }]}>
               {#if t.team === "party"}<Avatar look={t.appearance} seed={t.id} size={28} />{/if}
-              {t.name} <span class="muted">{t.hp}/{t.hp_max} PV · CA {t.ac}</span>
+              {t.name} <span class="muted">{t.summary ?? `${t.hp}/${t.hp_max} PV · CA ${t.ac}`}</span>
             </li>
           {/each}
         </ol>
