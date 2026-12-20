@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import jdr.rules.d100
 import jdr.rules.dnd5e  # noqa: F401  (enregistre le système 5e)
 from jdr import __version__, db
 from jdr.config import Settings, get_settings

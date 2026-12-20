@@ -1,0 +1,11 @@
+{
+  "skill_test": {
+    "description": "Fait passer un test au d100 à un personnage. Le moteur lance le dé, compare à la valeur du personnage et renvoie la réussite ou l'échec, avec sa marge. Raconte ensuite selon le résultat.",
+    "params": {
+      "character_id": "Identifiant du personnage (voir l'état de la partie).",
+      "skill": "Compétence testée (melee, athletics, ranged, dodge, stealth, sleight, stamina, awareness, search, survival, lore, medicine, craft, resolve, occult, persuade, intimidate, deceive), ou null pour une caractéristique seule.",
+      "characteristic": "Caractéristique seule (str, agi, end, per, int, wil, pre) quand skill est null ; sinon null.",
+      "difficulty": "Difficulté : trivial, easy, routine, normal, hard, harsh ou dire."
+    }
+  }
+}

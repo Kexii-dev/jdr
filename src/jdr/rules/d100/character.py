@@ -1,0 +1,34 @@
+"""Fiche d'un personnage d100."""
+
+from pydantic import BaseModel, ConfigDict
+
+from jdr.rules.d100.rules import DIFFICULTIES, RANK_BONUS, SKILLS, UNTRAINED, clamp
+
+
+class Character(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    character_id: str
+    player_id: str | None
+    name: str
+    origin: str
+    vocation: str
+    characteristics: dict[str, int]
+    skills: dict[str, int]
+    wounds_max: int
+    wounds: int
+    reprieve: int
+
+    @property
+    def alive(self) -> bool:
+        return self.wounds > 0
+
+    def skill_value(self, skill: str) -> int:
+        """Valeur cible d'une compétence, sans difficulté."""
+        base = self.characteristics[SKILLS[skill]]
+        rank = self.skills.get(skill, 0)
+        return clamp(base + (rank * RANK_BONUS if rank else UNTRAINED))
+
+    def target(self, characteristic: str, skill: str | None, difficulty: str) -> int:
+        base = self.skill_value(skill) if skill else self.characteristics[characteristic]
+        return clamp(base + DIFFICULTIES[difficulty])
