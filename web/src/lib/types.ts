@@ -39,6 +39,8 @@ export interface EncounterView {
   width: number;
   height: number;
   walls: [number, number][];
+  /** Objets du décor (tonneaux, portes…), dessinés sur la carte. */
+  decor?: { kind: string; x: number; y: number }[];
   tokens: Token[];
   order: string[];
   active: string | null;

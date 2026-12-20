@@ -2,8 +2,10 @@
 
 from typing import Literal
 
+from pydantic import Field
+
 from jdr.core.events import Event, register_event
-from jdr.rules.dnd5e.combat.model import Cell, Combatant, Team
+from jdr.rules.dnd5e.combat.model import Cell, Combatant, Decor, Team
 
 
 @register_event("dnd5e.encounter_started")
@@ -13,6 +15,7 @@ class EncounterStarted(Event):
     walls: list[Cell]
     combatants: list[Combatant]
     order: list[str]
+    decor: list[Decor] = Field(default_factory=list)
 
 
 @register_event("dnd5e.turn_started")

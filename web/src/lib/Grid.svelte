@@ -39,12 +39,42 @@
     [/wolf|dog|jackal|hyena|boar/, 124],
     [/skeleton|zombie|ghoul/, 100],
   ];
+  // Décor (même planche). Portes et bannières s'accrochent au mur ; le reste pose sur le sol.
+  const DECOR: Record<string, number> = {
+    barrel: 82,
+    crate: 63,
+    shelf: 75,
+    table: 72,
+    stool: 73,
+    anvil: 74,
+    chest: 89,
+    sack: 66,
+    tombstone: 64,
+    grave: 65,
+    well: 31,
+    fountain: 32,
+    statue: 41,
+    fence: 77,
+    cart: 54,
+    rocks: 42,
+    door: 46,
+    banner: 29,
+  };
+  const ON_WALL = new Set(["door", "banner"]);
   const sprite = (t: Token) => MONSTERS.find(([re]) => re.test(t.ref))?.[1] ?? 111;
 
   /** Petit hachage stable : les mêmes cases ont toujours les mêmes variantes de sol. */
   const noise = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 
-  let walls = $derived(new Set(encounter.walls.map(([x, y]) => `${x},${y}`)));
+  let decor = $derived(new Map((encounter.decor ?? []).map((d) => [`${d.x},${d.y}`, d.kind])));
+  // Le décor bloquant arrive dans les murs : on le dessine sur du sol, pas en briques.
+  let walls = $derived(
+    new Set(
+      encounter.walls
+        .map(([x, y]) => `${x},${y}`)
+        .filter((k) => !decor.has(k) || ON_WALL.has(decor.get(k)!)),
+    ),
+  );
   let cells = $derived(
     Array.from({ length: encounter.width * encounter.height }, (_, i) => {
       const x = i % encounter.width;
@@ -52,7 +82,8 @@
       const wall = walls.has(`${x},${y}`);
       const openBelow = y + 1 < encounter.height && !walls.has(`${x},${y + 1}`);
       const tile = wall ? (openBelow ? WALL_FACE : WALL_TOP) : FLOORS[noise(x, y) % FLOORS.length];
-      return { x, y, wall, tile };
+      const kind = decor.get(`${x},${y}`);
+      return { x, y, wall, tile, prop: kind ? DECOR[kind] : undefined };
     }),
   );
   const view = (tile: number) =>
@@ -72,6 +103,11 @@
     <svg x={c.x * cell} y={c.y * cell} width={cell} height={cell} viewBox={view(c.tile)}>
       <image href={sheet} width={TILE * COLS} height={TILE * 11} class="px" />
     </svg>
+    {#if c.prop !== undefined}
+      <svg x={c.x * cell} y={c.y * cell} width={cell} height={cell} viewBox={view(c.prop)}>
+        <image href={sheet} width={TILE * COLS} height={TILE * 11} class="px" />
+      </svg>
+    {/if}
     <rect
       x={c.x * cell}
       y={c.y * cell}

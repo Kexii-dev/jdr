@@ -9,6 +9,43 @@ Team = Literal["party", "enemies"]
 FEET_PER_CELL = 5
 
 
+DecorKind = Literal[
+    "barrel",
+    "crate",
+    "shelf",
+    "table",
+    "stool",
+    "anvil",
+    "chest",
+    "sack",
+    "tombstone",
+    "grave",
+    "well",
+    "fountain",
+    "statue",
+    "fence",
+    "cart",
+    "rocks",
+    "door",
+    "banner",
+]
+# Décor qu'on traverse (dessiné, sans gêner le déplacement) ; le reste bloque comme un mur.
+PASSABLE_DECOR: frozenset[str] = frozenset({"rocks", "door", "banner", "stool"})
+
+
+class Decor(BaseModel):
+    """Objet du décor posé sur une case : il habille la carte (tonneau, porte…)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: DecorKind
+    at: Cell
+
+    @property
+    def blocks(self) -> bool:
+        return self.kind not in PASSABLE_DECOR
+
+
 def distance(a: Cell, b: Cell) -> int:
     """Distance en pieds : chaque case, diagonale comprise, vaut 5 pieds."""
     return max(abs(a[0] - b[0]), abs(a[1] - b[1])) * FEET_PER_CELL
@@ -55,6 +92,7 @@ class Encounter(BaseModel):
     width: int
     height: int
     walls: frozenset[Cell] = frozenset()
+    decor: tuple[Decor, ...] = ()
     combatants: dict[str, Combatant]
     order: list[str] = Field(default_factory=list, description="Ordre d'initiative")
     turn: int = 0

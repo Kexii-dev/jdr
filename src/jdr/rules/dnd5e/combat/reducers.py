@@ -46,6 +46,7 @@ def _started(e: EncounterStarted, state: GameState) -> GameState:
         width=e.width,
         height=e.height,
         walls=frozenset(e.walls),
+        decor=tuple(e.decor),
         combatants={c.combatant_id: c for c in e.combatants},
         order=e.order,
     )
