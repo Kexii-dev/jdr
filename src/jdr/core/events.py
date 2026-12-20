@@ -14,6 +14,8 @@ from typing import Any, ClassVar, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jdr.core.appearance import Appearance
+
 
 class Event(BaseModel):
     """Classe de base de tous les événements."""
@@ -104,3 +106,11 @@ class DiceRolled(Event):
     modifier: int
     total: int
     reason: str = ""
+
+
+@register_event("appearance_set")
+class AppearanceSet(Event):
+    """Un joueur choisit le portrait d'un personnage."""
+
+    character_id: str
+    appearance: Appearance

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Avatar from "../lib/Avatar.svelte";
   import Grid from "../lib/Grid.svelte";
   import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
   import type { AdventureInfo, TvView } from "../lib/types";
+  import { canSpeak, frenchVoices, hush, say } from "../lib/voice";
 
   let { code }: { code: string } = $props();
   let view = $state<TvView | null>(null);
@@ -67,6 +69,39 @@
     [...(view?.story ?? [])].reverse().find((e) => e.kind === "gm")?.text ?? null,
   );
 
+  // Voix du MJ : le navigateur exige un clic avant de parler, d'où le bouton.
+  let voiceOn = $state(false);
+  let voiceName = $state(localStorage.getItem("jdr:voix") ?? "");
+  let voices = $state<SpeechSynthesisVoice[]>([]);
+  if (canSpeak) {
+    voices = frenchVoices();
+    speechSynthesis.addEventListener("voiceschanged", () => (voices = frenchVoices()));
+  }
+  // Dernière narration déjà lue (null tant que la vue n'est pas arrivée). Le récit
+  // envoyé est une fenêtre glissante : on se repère au texte, pas à la position.
+  let spoken: string | null = null;
+  $effect(() => {
+    if (!view) return;
+    const gm = view.story.filter((e) => e.kind === "gm").map((e) => e.text);
+    const latest = gm.at(-1) ?? "";
+    if (spoken !== null && voiceOn && latest !== spoken) {
+      const from = gm.lastIndexOf(spoken);
+      for (const text of gm.slice(from + 1)) say(text, voiceName);
+    }
+    spoken = latest;
+  });
+  function toggleVoice() {
+    voiceOn = !voiceOn;
+    if (voiceOn) say("La voix du maître du jeu est prête.", voiceName);
+    else hush();
+  }
+  function pickVoice(name: string) {
+    voiceName = name;
+    localStorage.setItem("jdr:voix", name);
+    hush();
+    say("Voici ma nouvelle voix.", name);
+  }
+
   let enc = $derived(view?.encounter ?? null);
   let byId = $derived(new Map(enc?.tokens.map((t) => [t.id, t]) ?? []));
   let ordered = $derived(enc ? enc.order.flatMap((id) => byId.get(id) ?? []) : []);
@@ -98,7 +133,7 @@
           <li>
             {p.name}
             {#each view?.characters.filter((c) => c.player_id === p.id) ?? [] as c (c.id)}
-              <span class="muted"> · {c.name}</span>
+              <span class="pc"><Avatar look={c.appearance} seed={c.id} size={36} /> {c.name}</span>
             {/each}
           </li>
         {:else}
@@ -108,6 +143,20 @@
       {#if view?.journal.adventure}
         <h2>{view.journal.adventure}</h2>
         <p class="muted">{view.journal.epilogue ? "Aventure terminée" : view.journal.scene}</p>
+      {/if}
+      {#if canSpeak}
+        <h2>Voix du MJ</h2>
+        <button class={["voice", { on: voiceOn }]} onclick={toggleVoice}>
+          {voiceOn ? "🔊 Voix activée" : "🔇 Activer la voix"}
+        </button>
+        {#if voiceOn && voices.length > 1}
+          <select value={voiceName || voices[0]?.name} onchange={(e) => pickVoice(e.currentTarget.value)}>
+            {#each voices as v (v.name)}<option value={v.name}>{v.name}</option>{/each}
+          </select>
+        {/if}
+        {#if voiceOn && voices.length === 0}
+          <p class="muted">Aucune voix française sur cet appareil : le navigateur utilisera sa voix par défaut.</p>
+        {/if}
       {/if}
       {#if !view?.encounter || view.encounter.winner}
         <button class="link" onclick={demo}>Lancer l'embuscade seule (démo)</button>
@@ -129,6 +178,7 @@
         <ol class="initiative">
           {#each ordered as t (t.id)}
             <li class={[t.team, { active: t.id === enc.active, down: t.down }]}>
+              {#if t.team === "party"}<Avatar look={t.appearance} seed={t.id} size={28} />{/if}
               {t.name} <span class="muted">{t.hp}/{t.hp_max} PV · CA {t.ac}</span>
             </li>
           {/each}

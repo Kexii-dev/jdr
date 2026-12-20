@@ -44,6 +44,21 @@ le rôle du MJ.
 - Le téléphone n'a pas d'écran codé en dur : il affiche les sections et les
   actions décrites par le système de règles (`jdr.rules.dnd5e.views`).
 
+### Confort de jeu
+
+- **Fiche expliquée** : chaque caractéristique, compétence, PV, CA… porte une
+  explication (`dnd5e.help.*` dans `locales/fr.json`) ; on la lit en touchant
+  la ligne sur le téléphone.
+- **Guide du débutant** : six écrans affichés à la première connexion, puis
+  via le bouton « ? ».
+- **Portraits** : chaque joueur compose le portrait de son personnage
+  (DiceBear, style Lorelei, CC0). Le serveur ne garde que les choix
+  (événement `appearance_set`, validé par `jdr.core.appearance`).
+- **Voix** : la TV peut lire la narration du MJ (synthèse vocale du
+  navigateur, bouton « Activer la voix »). Le téléphone propose la dictée 🎤
+  quand le navigateur la permet ; elle exige une page en https, sinon le micro
+  du clavier fait l'affaire.
+
 ## Combat (`jdr.rules.dnd5e.combat`)
 
 - Grille de cases de 5 pieds, diagonales à 5 pieds, murs.

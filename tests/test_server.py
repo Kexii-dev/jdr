@@ -98,3 +98,30 @@ def test_on_ne_joue_pas_le_personnage_d_un_autre() -> None:
         phone.receive_json()
         phone.send_json({"action": "end_turn", "character_id": "aria"})
         assert "pas le tien" in phone.receive_json()["message"]
+
+
+def test_portrait_choisi_sur_le_telephone() -> None:
+    c = client()
+    code = c.post("/api/games", json={}).json()["code"]
+    token = c.post(f"/api/games/{code}/join", json={"name": "A"}).json()["token"]
+    c.post(f"/api/games/{code}/demo")
+    with c.websocket_connect(f"/ws/{code}?token={token}") as phone:
+        phone.receive_json()
+        look = {"hair": 12, "beard": 2, "skin": "a26d3d", "background": "b5432f"}
+        phone.send_json({"action": "appearance", "character_id": "aria", "appearance": look})
+        assert "pas le tien" in phone.receive_json()["message"]
+        phone.send_json({"action": "claim", "character_id": "aria"})
+        assert phone.receive_json()["view"]["characters"][0]["appearance"] is None
+        phone.send_json({"action": "appearance", "character_id": "aria", "appearance": look})
+        me = phone.receive_json()["view"]["characters"][0]
+        assert me["appearance"]["hair"] == 12 and me["appearance"]["eyes"] == 1
+        bad = {**look, "hair": 99}
+        phone.send_json({"action": "appearance", "character_id": "aria", "appearance": bad})
+        assert phone.receive_json()["type"] == "error"
+        bad = {**look, "skin": "<script>"}
+        phone.send_json({"action": "appearance", "character_id": "aria", "appearance": bad})
+        assert phone.receive_json()["message"] == "Apparence invalide."
+    tv = c.get(f"/api/games/{code}").json()
+    aria = next(t for t in tv["encounter"]["tokens"] if t["id"] == "aria")
+    assert aria["appearance"]["skin"] == "a26d3d"
+    assert next(ch for ch in tv["characters"] if ch["id"] == "aria")["appearance"]["beard"] == 2

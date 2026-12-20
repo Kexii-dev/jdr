@@ -1,7 +1,26 @@
 // Vues envoyées par le serveur (voir jdr/rules/dnd5e/views.py).
 
+export interface Appearance {
+  style: "lorelei";
+  head: number;
+  hair: number;
+  eyes: number;
+  eyebrows: number;
+  mouth: number;
+  nose: number;
+  beard: number;
+  glasses: number;
+  earrings: number;
+  freckles: boolean;
+  flowers: boolean;
+  skin: string;
+  hair_color: string;
+  background: string;
+}
+
 export interface Token {
   id: string;
+  appearance: Appearance | null;
   name: string;
   team: "party" | "enemies";
   x: number;
@@ -62,6 +81,7 @@ export interface TvView {
     class: string;
     hp: number;
     hp_max: number;
+    appearance: Appearance | null;
   }[];
   encounter: EncounterView | null;
   log: string[];
@@ -73,6 +93,8 @@ export interface TvView {
 export interface Field {
   label: string;
   value: string | number;
+  /** Explication pour les débutants, affichée en touchant la ligne. */
+  help?: string;
 }
 
 export interface Section {
@@ -91,6 +113,7 @@ export interface Action {
 export interface CharacterView {
   id: string;
   name: string;
+  appearance: Appearance | null;
   sections: Section[];
   combat: { hp: number; hp_max: number; conditions: string[] } | null;
   your_turn: boolean;
