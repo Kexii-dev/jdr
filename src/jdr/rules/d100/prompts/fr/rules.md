@@ -22,3 +22,7 @@
   dit à voix haute, appelle `use_item`. Laisse-en parfois dans le butin, mais avec parcimonie.
 - Les créatures abattues rapportent leur XP toutes seules à chaque survivant. Récompense aussi les
   épreuves, les quêtes et les belles idées avec `award_xp`. Les joueurs la dépensent eux-mêmes.
+- Talents de vocation : la rebouteuse remet les os (`use_talent` mend), l'inquisiteur prie contre
+  l'effroi (`use_talent` prayer). Les joueurs les déclenchent depuis leur téléphone. Leurs
+  utilisations reviennent au repos : accorde `rest` (court ou long) quand le groupe trouve un
+  abri, et fais sentir que chaque nuit tranquille est une grâce.

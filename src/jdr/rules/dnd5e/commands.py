@@ -15,6 +15,7 @@ from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, distance
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import (
+    AbilityUsed,
     CharacterClaimed,
     CharacterCreated,
     CheckMade,
@@ -24,6 +25,16 @@ from jdr.rules.dnd5e.events import (
     ItemRemoved,
     ItemUnequipped,
     ItemUsed,
+    Rested,
+)
+from jdr.rules.dnd5e.features import (
+    FEATURES,
+    LAY_ON_HANDS_CHUNK,
+    features_of,
+    heal_cost,
+    heal_dice,
+    remaining,
+    usable,
 )
 from jdr.rules.dnd5e.progression import xp_events
 from jdr.rules.dnd5e.rules import (
@@ -279,6 +290,84 @@ class Dnd5e:
 
         self._execute_on(game_id, character_id, decide)
         return self.character(game_id, character_id)
+
+    def use_feature(
+        self, game_id: str, character_id: str, feature_id: str, target_id: str | None = None
+    ) -> Healed:
+        """Capacité de soin de classe : Second souffle, Imposition des mains, sorts de soin."""
+        feature = FEATURES.get(feature_id)
+        if feature is None:
+            raise CommandError("Capacité inconnue.")
+        target_id = target_id or character_id
+        healed: list[Healed] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            sys = system_state(state)
+            user = sys.characters.get(character_id)
+            target = sys.characters.get(target_id)
+            if user is None or target is None:
+                raise CommandError("Personnage introuvable.")
+            if feature not in features_of(user):
+                raise CommandError(f"{user.name} ne connaît pas cette capacité.")
+            if feature.reach_feet == 0 and target_id != character_id:
+                raise CommandError("Cette capacité ne soigne que toi.")
+            if not usable(user, feature):
+                raise CommandError(f"{feature.label} : plus d'utilisation avant un repos.")
+            hp = target.hp
+            enc = sys.encounter
+            if enc is not None and not enc.over and character_id in enc.combatants:
+                me = enc.combatants[character_id]
+                if enc.active.combatant_id != character_id or not me.can_act:
+                    raise CommandError("Ce n'est pas ton tour.")
+                if feature.timing == "bonus" and me.bonus_used:
+                    raise CommandError("Tu as déjà utilisé ton action bonus ce tour-ci.")
+                if feature.timing == "action" and me.action_used:
+                    raise CommandError("Tu as déjà utilisé ton action ce tour-ci.")
+                other = enc.combatants.get(target_id)
+                if other is not None:
+                    if distance(me.pos, other.pos) > max(feature.reach_feet, 0):
+                        raise CommandError(f"{other.name} est hors de portée.")
+                    if other.dead:
+                        raise CommandError(f"{other.name} est mort.")
+                    hp = other.hp
+            missing = target.hp_max - max(0, hp)
+            dice = heal_dice(user, feature)
+            cost = heal_cost(feature)
+            if dice is None:  # Imposition des mains : on puise dans la réserve
+                cost = min(remaining(user, feature.resource), LAY_ON_HANDS_CHUNK, max(1, missing))
+                rolled = cost
+            else:
+                rolled = max(0, roller.roll(character_id, dice, reason=feature_id).total)
+            hp_after = min(target.hp_max, max(0, hp) + rolled)
+            event = Healed(
+                character_id=target_id,
+                amount=hp_after - max(0, hp),
+                hp_after=hp_after,
+                by_id=character_id,
+                source=feature_id,
+            )
+            healed.append(event)
+            used = AbilityUsed(
+                character_id=character_id,
+                feature_id=feature_id,
+                target_id=target_id,
+                resource=feature.resource,
+                cost=cost,
+                timing=feature.timing,
+            )
+            return [used, event]
+
+        self.service.execute(game_id, decide)
+        return healed[0]
+
+    def rest(self, game_id: str, kind: Literal["short", "long"]) -> None:
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            enc = system_state(state).encounter
+            if enc is not None and not enc.over:
+                raise CommandError("On ne se repose pas en plein combat.")
+            return [Rested(kind=kind)]
+
+        self.service.execute(game_id, decide)
 
     def hand_over(
         self, game_id: str, character_id: str, item_id: str, target_id: str, quantity: int = 1

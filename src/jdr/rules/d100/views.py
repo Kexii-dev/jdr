@@ -6,9 +6,11 @@ Même format que les vues 5e : le téléphone affiche des sections et des action
 from typing import Any
 
 from jdr.core.state import GameState
+from jdr.core.zones import zone
 from jdr.i18n import t
+from jdr.rules.d100.abilities import remaining, talents_of, uses_label
 from jdr.rules.d100.character import Character, InventoryItem
-from jdr.rules.d100.combat.engine import reachable, targets
+from jdr.rules.d100.combat.engine import reachable, targets, weapon_of
 from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
@@ -359,6 +361,75 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
     return items
 
 
+def heal_sources(state: GameState, enc: Encounter, me: Fighter) -> list[View]:
+    """Ce qui soigne en combat ce tour-ci : consommables au contact, talents de vocation."""
+    c = system_state(state).characters.get(me.ref)
+    if c is None or me.action_used:
+        return []
+    allies = [
+        o for o in enc.fighters.values() if o.team == me.team and o.kind == "pc" and not o.dead
+    ]
+
+    def in_range(reach: int) -> list[str]:
+        return [o.fighter_id for o in allies if cells_between(me.pos, o.pos) <= reach]
+
+    def cells(reach: int) -> list[list[int]]:
+        return [list(me.pos), *zone(me.pos, reach, enc.width, enc.height, enc.walls)]
+
+    data = catalog()
+    sources: list[View] = [
+        {
+            "value": f"item:{i.item_id}",
+            "label": label("items", i.item_id),
+            "zone": cells(1),
+            "targets": in_range(1),
+        }
+        for i in c.inventory.values()
+        if i.item_id in data.consumables
+    ]
+    for tal in talents_of(c):
+        if remaining(c, tal) < 1:
+            continue
+        sources.append(
+            {
+                "value": f"ability:{tal.talent_id}",
+                "label": f"{tal.label} ({uses_label(c, tal)})",
+                "zone": cells(tal.reach),
+                "targets": in_range(tal.reach),
+            }
+        )
+    return sources
+
+
+def abilities_view(state: GameState, c: Character) -> list[View]:
+    """Les talents de vocation au téléphone (même forme que l'inventaire)."""
+    sys = system_state(state)
+    enc = sys.encounter
+    fighting = enc is not None and not enc.over and c.character_id in enc.fighters
+    everyone = [{"value": c.character_id, "label": "Moi"}] + [
+        {"value": o.character_id, "label": o.name}
+        for o in sys.characters.values()
+        if o.character_id != c.character_id
+    ]
+    items: list[View] = []
+    for tal in talents_of(c):
+        actions: list[View] = []
+        if not fighting and c.alive and remaining(c, tal) > 0:
+            targets = everyone if tal.reach else everyone[:1]
+            actions.append({"op": "heal", "label": "Utiliser", "targets": targets})
+        items.append(
+            {
+                "id": f"ability:{tal.talent_id}",
+                "label": tal.label,
+                "quantity": 1,
+                "equipped": False,
+                "note": f"{uses_label(c, tal).capitalize()}. {tal.help}",
+                "actions": actions,
+            }
+        )
+    return items
+
+
 def _offers(c: Character, last: TestMade | None) -> list[View]:
     """Relancer son dernier test raté, contre un point de sursis."""
     if (
@@ -394,6 +465,13 @@ def player_view(state: GameState, player_id: str) -> View:
             }
             if enc.active.fighter_id == me.fighter_id and me.can_act:
                 actions = _actions(enc, me)
+                reach = weapon_of(me).reach
+                status["attack_zone"] = zone(me.pos, reach, enc.width, enc.height, enc.walls)
+                if sources := heal_sources(state, enc, me):
+                    actions.insert(
+                        -1,
+                        {"id": "heal", "label": "Soigner", "param": "target", "sources": sources},
+                    )
         characters.append(
             {
                 "id": c.character_id,
@@ -401,6 +479,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "appearance": _look(state, c.character_id),
                 "sections": sheet(c),
                 "inventory": inventory_view(state, c),
+                "abilities": abilities_view(state, c),
                 "progress": None if status else progress_view(c),
                 "combat": status,
                 "your_turn": bool(actions),

@@ -8,11 +8,13 @@ dans le même format.
 from typing import Any
 
 from jdr.core.state import GameState
+from jdr.core.zones import zone
 from jdr.i18n import t
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter, distance
 from jdr.rules.dnd5e.data import label, srd
+from jdr.rules.dnd5e.features import features_of, usable, uses_label
 from jdr.rules.dnd5e.progression import next_threshold
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
@@ -240,6 +242,98 @@ def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[Vie
     return actions
 
 
+def attack_radius(enc: Encounter, me: Combatant, state: GameState) -> int:
+    """Portée maximale des attaques du combattant, en cases."""
+    feet = 0
+    for p in attack_profiles(enc, me, system_state(state)):
+        far = p.reach if p.kind == "melee" else 0
+        if p.long_range is not None:
+            far = max(far, p.long_range)
+        feet = max(feet, far)
+    return feet // FEET_PER_CELL
+
+
+def heal_sources(state: GameState, enc: Encounter, me: Combatant) -> list[View]:
+    """Ce qui permet de soigner en combat ce tour-ci : objets au contact, capacités de classe."""
+    data = srd()
+    sys = system_state(state)
+    c = sys.characters.get(me.ref)
+    if c is None:
+        return []
+    allies = [
+        o for o in enc.combatants.values() if o.team == me.team and o.kind == "pc" and not o.dead
+    ]
+
+    def in_range(feet: int) -> list[str]:
+        if feet == 0:
+            return [me.combatant_id]
+        return [o.combatant_id for o in allies if distance(me.pos, o.pos) <= feet]
+
+    def cells(feet: int) -> list[list[int]]:
+        if feet == 0:
+            return [list(me.pos)]
+        around = zone(me.pos, feet // FEET_PER_CELL, enc.width, enc.height, enc.walls)
+        return [list(me.pos), *around]
+
+    sources: list[View] = []
+    if not me.bonus_used:
+        sources += [
+            {
+                "value": f"item:{i.item_id}",
+                "label": label("items", i.item_id, data.consumables[i.item_id].name),
+                "zone": cells(FEET_PER_CELL),
+                "targets": in_range(FEET_PER_CELL),
+            }
+            for i in c.inventory.values()
+            if i.item_id in data.consumables
+        ]
+    for f in features_of(c):
+        spent = me.bonus_used if f.timing == "bonus" else me.action_used
+        if spent or not usable(c, f):
+            continue
+        sources.append(
+            {
+                "value": f"ability:{f.feature_id}",
+                "label": f"{f.label} ({uses_label(c, f)})",
+                "zone": cells(f.reach_feet),
+                "targets": in_range(f.reach_feet),
+            }
+        )
+    return sources
+
+
+def abilities_view(state: GameState, c: Character) -> list[View]:
+    """Les capacités de soin au téléphone (même forme que l'inventaire).
+
+    Hors combat, on les utilise d'ici ; en combat, elles passent par l'action Soigner.
+    """
+    sys = system_state(state)
+    enc = sys.encounter
+    fighting = enc is not None and not enc.over and c.character_id in enc.combatants
+    everyone = [{"value": c.character_id, "label": "Moi"}] + [
+        {"value": o.character_id, "label": o.name}
+        for o in sys.characters.values()
+        if o.character_id != c.character_id
+    ]
+    items: list[View] = []
+    for f in features_of(c):
+        actions: list[View] = []
+        if not fighting and usable(c, f):
+            targets = everyone if f.reach_feet else everyone[:1]
+            actions.append({"op": "heal", "label": "Utiliser", "targets": targets})
+        items.append(
+            {
+                "id": f"ability:{f.feature_id}",
+                "label": f.label,
+                "quantity": 1,
+                "equipped": False,
+                "note": f"{uses_label(c, f).capitalize()}. {f.help}",
+                "actions": actions,
+            }
+        )
+    return items
+
+
 def player_view(state: GameState, player_id: str) -> View:
     sys = system_state(state)
     mine = [c for c in sys.characters.values() if c.player_id == player_id]
@@ -254,6 +348,13 @@ def player_view(state: GameState, player_id: str) -> View:
             status = {"hp": me.hp, "hp_max": me.hp_max, "conditions": sorted(me.conditions)}
             if enc.active.combatant_id == me.combatant_id and me.can_act:
                 actions = _combat_actions(state, enc, me)
+                radius = attack_radius(enc, me, state)
+                status["attack_zone"] = zone(me.pos, radius, enc.width, enc.height, enc.walls)
+                if sources := heal_sources(state, enc, me):
+                    actions.insert(
+                        -1,
+                        {"id": "heal", "label": "Soigner", "param": "target", "sources": sources},
+                    )
         characters.append(
             {
                 "id": c.character_id,
@@ -261,6 +362,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "appearance": _look(state, c.character_id),
                 "sections": _sheet(c),
                 "inventory": inventory_view(state, c),
+                "abilities": abilities_view(state, c),
                 "combat": status,
                 "your_turn": bool(actions),
                 "actions": actions,

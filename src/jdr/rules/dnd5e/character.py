@@ -25,6 +25,7 @@ class Character(BaseModel):
     background_id: str
     level: int
     xp: int = 0
+    spent: dict[str, int] = Field(default_factory=dict, description="Utilisations dépensées")
     base_scores: dict[str, int]
     ability_bonus: dict[str, int]
     skills: frozenset[str]

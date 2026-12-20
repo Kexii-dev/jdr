@@ -4,10 +4,14 @@
   let {
     items,
     purse,
+    title = "Inventaire",
+    empty = "Ton sac est vide.",
     onAct,
   }: {
     items: InventoryItem[];
     purse?: string;
+    title?: string;
+    empty?: string;
     onAct: (op: ItemAction["op"], item: string, target?: string) => void;
   } = $props();
 
@@ -37,13 +41,13 @@
 </script>
 
 <section class="inventory">
-  <h3>Inventaire</h3>
+  <h3>{title}</h3>
   {#if purse}<p class="purse small">Bourse : {purse}</p>{/if}
   {#if !items.length}
-    <p class="muted small">Ton sac est vide.</p>
+    <p class="muted small">{empty}</p>
   {/if}
   {#each items as item (item.id)}
-    <div class={["item", { open: open === item.id, usable: item.actions.some((a) => a.op === "use") }]}>
+    <div class={["item", { open: open === item.id, usable: item.actions.some((a) => a.op === "use" || a.op === "heal") }]}>
       <button class="row" onclick={() => toggle(item.id)}>
         <span class="name">
           {item.label}
@@ -68,7 +72,7 @@
             </div>
           {/if}
         {:else}
-          <p class="muted small">Rien à faire avec cet objet pour l'instant.</p>
+          <p class="muted small">Rien à faire avec ceci pour l'instant.</p>
         {/if}
       {/if}
     </div>

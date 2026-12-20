@@ -12,9 +12,22 @@
     /** Combattants que le joueur peut attaquer (cliquables). */
     targets?: string[];
     onToken?: (id: string) => void;
+    /** Portée de l'action en cours, teintée (rouge : attaque, bleu : soin). */
+    zone?: [number, number][];
+    zoneKind?: "attack" | "heal";
   }
-  let { encounter, highlight = null, onCell, reach = [], targets = [], onToken }: Props = $props();
+  let {
+    encounter,
+    highlight = null,
+    onCell,
+    reach = [],
+    targets = [],
+    onToken,
+    zone = [],
+    zoneKind = "attack",
+  }: Props = $props();
   let reachable = $derived(new Set(reach.map(([x, y]) => `${x},${y}`)));
+  let inZone = $derived(new Set(zone.map(([x, y]) => `${x},${y}`)));
 
   // Tuiles « Tiny Dungeon » de Kenney (CC0) : une planche de 12 × 11 tuiles de 16 px.
   const TILE = 16;
@@ -113,7 +126,14 @@
       y={c.y * cell}
       width={cell}
       height={cell}
-      class={["cell", { wall: c.wall, reach: reachable.has(`${c.x},${c.y}`) }]}
+      class={[
+        "cell",
+        {
+          wall: c.wall,
+          [`zone-${zoneKind}`]: inZone.has(`${c.x},${c.y}`),
+          reach: reachable.has(`${c.x},${c.y}`),
+        },
+      ]}
       onclick={() => reachable.has(`${c.x},${c.y}`) && onCell?.(c.x, c.y)}
       role="presentation"
     />
@@ -126,6 +146,7 @@
         active: t.id === encounter.active,
         mine: t.id === highlight,
         target: targets.includes(t.id),
+        heal: zoneKind === "heal" && targets.includes(t.id),
       }]}
       onclick={() => targets.includes(t.id) && onToken?.(t.id)}
       role="presentation"
@@ -180,6 +201,14 @@
   rect.cell.wall {
     stroke: none;
   }
+  rect.zone-attack {
+    fill: #d9583f40;
+    stroke: #d9583f66;
+  }
+  rect.zone-heal {
+    fill: #1e8fffa0;
+    stroke: #7cc4ffcc;
+  }
   rect.reach {
     fill: #7bd38955;
     stroke: #7bd389aa;
@@ -221,6 +250,9 @@
     stroke: #ff8a73;
     stroke-width: 4;
     animation: pulse 1.2s infinite;
+  }
+  .target.heal .ring {
+    stroke: #7cc4ff;
   }
   .faded {
     opacity: 0.4;
