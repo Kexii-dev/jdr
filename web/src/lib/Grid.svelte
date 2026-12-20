@@ -28,16 +28,16 @@
   // Monstres du SRD vers les sprites de la planche (repli : brigand encapuchonné).
   const MONSTERS: [RegExp, number][] = [
     [/goblin|bandit|thug/, 112],
-    [/orc|hobgoblin|cultist|bugbear/, 111],
+    [/orc|hobgoblin|cultist|zealot|bugbear/, 111],
     [/ooze|slime|jelly|pudding/, 108],
-    [/ogre|troll|giant|cyclops/, 109],
+    [/ogre|troll|giant|cyclops|lurker/, 109],
     [/crab|scorpion/, 110],
     [/bat/, 120],
     [/ghost|specter|wraith|shadow/, 121],
     [/spider/, 122],
     [/rat/, 123],
     [/wolf|dog|jackal|hyena|boar/, 124],
-    [/skeleton|zombie|ghoul/, 100],
+    [/skeleton|zombie|ghoul|risen/, 100],
   ];
   // Décor (même planche). Portes et bannières s'accrochent au mur ; le reste pose sur le sol.
   const DECOR: Record<string, number> = {

@@ -1,0 +1,71 @@
+"""Événements du combat d100."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from jdr.core.events import Event, register_event
+from jdr.core.grid import Cell, Decor
+from jdr.rules.d100.combat.model import Fighter, Injury, Team
+
+
+@register_event("d100.encounter_started")
+class EncounterStarted(Event):
+    width: int
+    height: int
+    walls: list[Cell]
+    fighters: list[Fighter]
+    order: list[str]
+    decor: list[Decor] = Field(default_factory=list)
+
+
+@register_event("d100.turn_started")
+class TurnStarted(Event):
+    fighter_id: str
+    round: int
+    turn: int
+
+
+@register_event("d100.moved")
+class Moved(Event):
+    fighter_id: str
+    path: list[Cell]
+
+
+@register_event("d100.stance_taken")
+class StanceTaken(Event):
+    """Action sans attaque : viser, se défendre, courir."""
+
+    fighter_id: str
+    stance: Literal["aim", "defend", "run"]
+
+
+@register_event("d100.attack_resolved")
+class AttackResolved(Event):
+    attacker_id: str
+    target_id: str
+    weapon: str
+    roll: int
+    target_value: int
+    success: bool
+    margin: int
+    defence: Literal["dodge", "parry", "none"] = "none"
+    defence_roll: int | None = None
+    defence_value: int | None = None
+    defence_success: bool | None = None
+    hit: bool
+    location: str | None = None
+    damage: int = 0
+    wounds_after: int | None = None
+
+
+@register_event("d100.fighter_down")
+class FighterDown(Event):
+    fighter_id: str
+    dead: bool = False
+    injury: Injury | None = None
+
+
+@register_event("d100.encounter_ended")
+class EncounterEnded(Event):
+    winner: Team

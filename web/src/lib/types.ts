@@ -30,6 +30,8 @@ export interface Token {
   hp: number;
   hp_max: number;
   ac: number;
+  /** Résumé affiché sur la TV (dépend du système de règles). */
+  summary?: string;
   down: boolean;
   dead: boolean;
   conditions: string[];

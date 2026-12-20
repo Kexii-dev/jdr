@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
+from jdr.core.grid import Decor, MapSpec
 from jdr.core.state import GameState
+from jdr.rules.d100.combat import reducers as _reducers  # noqa: F401
+from jdr.rules.d100.combat.commands import Combat, FighterSpec
+from jdr.rules.d100.combat.events import EncounterEnded, EncounterStarted, FighterDown
+from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import ItemGiven, ItemRemoved, TestMade
@@ -47,6 +52,17 @@ class SearchInput(_Input):
     query: str = Field(min_length=1, max_length=60)
 
 
+class CreatureGroup(_Input):
+    creature_id: str
+    count: int = Field(ge=1, le=8)
+    name: str | None = Field(max_length=40)
+
+
+class EncounterInput(_Input):
+    map_id: str
+    creatures: list[CreatureGroup] = Field(min_length=1, max_length=8)
+
+
 class TestInput(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     __test__ = False  # pas un test pytest
@@ -76,7 +92,36 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "give_item": _ITEM,
     "remove_item": _ITEM,
     "search_items": obj_schema({"query": {"type": "string"}}),
+    "search_creatures": obj_schema({"query": {"type": "string"}}),
+    "start_encounter": obj_schema(
+        {
+            "map_id": {"type": "string"},
+            "creatures": {
+                "type": "array",
+                "items": obj_schema(
+                    {
+                        "creature_id": {"type": "string"},
+                        "count": {"type": "integer"},
+                        "name": NULLABLE_STR,
+                    }
+                ),
+            },
+        }
+    ),
 }
+
+DEMO_MAP = MapSpec(
+    width=10,
+    height=7,
+    walls=[(4, 0), (4, 1), (4, 5), (4, 6)],
+    decor=[
+        Decor(kind="cart", at=(1, 0)),
+        Decor(kind="barrel", at=(2, 6)),
+        Decor(kind="tombstone", at=(7, 1)),
+        Decor(kind="grave", at=(8, 5)),
+        Decor(kind="rocks", at=(6, 3)),
+    ],
+)
 
 
 def describe_test(e: TestMade) -> str:
@@ -110,7 +155,8 @@ class D100System(RuleSystem):
         ]
 
     def in_combat(self, state: GameState) -> bool:
-        return False
+        enc = system_state(state).encounter
+        return enc is not None and not enc.over
 
     def tv_view(self, state: GameState, log: list[str]) -> dict[str, Any]:
         return tv_view(state, log)
@@ -119,7 +165,16 @@ class D100System(RuleSystem):
         return player_view(state, player_id)
 
     def battle_log(self, service: GameService, state: GameState) -> list[str]:
-        return []
+        enc = system_state(state).encounter
+        if enc is None:
+            return []
+        lines: list[str] = []
+        for stored in service.store.load(state.game_id):
+            if isinstance(stored.event, EncounterStarted):
+                lines = []
+            if line := narrate(enc, stored.event):
+                lines.append(line)
+        return lines
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
@@ -135,6 +190,13 @@ class D100System(RuleSystem):
                 qty = f" x{event.quantity}" if event.quantity > 1 else ""
                 item = label("items", event.item_id)
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
+            case EncounterStarted():
+                return "info", "Le combat commence !"
+            case EncounterEnded():
+                won = event.winner == "party"
+                return "info", "Victoire du groupe !" if won else "Le groupe est vaincu."
+            case FighterDown() if event.injury is not None:
+                return "info", f"{name(event.fighter_id)} : {event.injury.name}."
             case ItemRemoved() if in_scene:
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
         return None
@@ -153,7 +215,39 @@ class D100System(RuleSystem):
         msg: dict[str, Any],
         monster_ai: MonsterTurn | None,
     ) -> None:
-        raise CommandError("Action inconnue.")
+        combat = Combat(service)
+        match msg.get("action"):
+            case "move":
+                combat.move_to(game_id, character_id, (int(msg["x"]), int(msg["y"])))
+            case "attack":
+                combat.attack(game_id, character_id, str(msg["target"]))
+            case "aim" | "defend" | "run" as stance:
+                combat.stance(game_id, character_id, stance)
+            case "end_turn":
+                combat.end_turn(game_id, character_id)
+            case _:
+                raise CommandError("Action inconnue.")
+
+    def start_demo(
+        self, service: GameService, game_id: str, monster_ai: MonsterTurn | None
+    ) -> None:
+        """Embuscade dans un cimetière : les prétirés contre des coupe-jarrets et une goule."""
+        self.create_pregens(service, game_id)
+        if self.in_combat(service.load(game_id)):
+            return
+        pcs = [c for c in self.characters(service.load(game_id)) if c.alive]
+        starts = [(1, 2), (1, 4), (2, 3), (0, 3)]
+        specs = [
+            FighterSpec(fighter_id=c.character_id, character_id=c.character_id, pos=pos)
+            for c, pos in zip(pcs, starts, strict=False)
+        ]
+        foes = [("bandit", (8, 2)), ("bandit", (8, 4)), ("ghoul", (9, 3))]
+        names = {k: label("creatures", k) for k, _ in foes}
+        specs += [
+            FighterSpec(fighter_id=f"m{i + 1}", creature_id=k, name=f"{names[k]} {i + 1}", pos=p)
+            for i, (k, p) in enumerate(foes)
+        ]
+        Combat(service).start(game_id, DEMO_MAP, specs, names)
 
     def gm_rules(self, locale: str) -> str:
         return package_text(PACKAGE, "rules.md", locale)
@@ -181,6 +275,16 @@ class D100System(RuleSystem):
             )
         if not sys.characters:
             parts.append("Aucun personnage.")
+        enc = sys.encounter
+        if enc is None:
+            parts.append("Pas de combat.")
+        elif enc.over:
+            parts.append(f"Dernier combat terminé, vainqueur : {enc.winner}.")
+            fallen = [f.name for f in enc.fighters.values() if f.down and f.kind == "pc"]
+            if fallen:
+                parts.append(f"À terre : {', '.join(fallen)}.")
+        else:
+            parts.append(f"Combat en cours, round {enc.round}, au tour de {enc.active.name}.")
         return parts
 
     def gm_tool_definitions(self, locale: str) -> list[dict[str, Any]]:
@@ -220,8 +324,67 @@ class D100System(RuleSystem):
             ]
             return "\n".join(found) or f"Aucun résultat. Objets connus : {', '.join(ids)}."
 
+        def search_creatures(args: SearchInput) -> str:
+            q = args.query.lower()
+            found = []
+            for cid, m in catalog().creatures.items():
+                name = label("creatures", cid)
+                if q in cid or q in name.lower() or q == "*":
+                    found.append(
+                        f"{cid} ({name}, mêlée {m.melee}, blessures {m.wounds}, armure {m.armor})"
+                    )
+            known = ", ".join(catalog().creatures)
+            return "\n".join(found) or f"Aucun résultat. Créatures : {known}."
+
+        def start_encounter(args: EncounterInput) -> str:
+            scene = ctx.scene
+            if scene is None:
+                raise CommandError("Aucune scène en cours : pas de carte de combat.")
+            battle = scene.battle_map(args.map_id)
+            if battle is None:
+                maps = ", ".join(m.map_id for m in scene.maps)
+                raise CommandError(f"Carte inconnue. Cartes de la scène : {maps}.")
+            state = ctx.service.load(ctx.game_id)
+            party = [c for c in self.characters(state) if c.alive]
+            if not party:
+                raise CommandError("Aucun personnage en état de combattre.")
+            if len(party) > len(battle.party_spawns):
+                raise CommandError("Trop de personnages pour cette carte.")
+            if sum(g.count for g in args.creatures) > len(battle.enemy_spawns):
+                raise CommandError(f"Au plus {len(battle.enemy_spawns)} créatures ici.")
+            specs = [
+                FighterSpec(fighter_id=c.character_id, character_id=c.character_id, pos=pos)
+                for c, pos in zip(party, battle.party_spawns, strict=False)
+            ]
+            spawns = iter(battle.enemy_spawns)
+            names: dict[str, str] = {}
+            n = 0
+            for g in args.creatures:
+                if g.creature_id not in catalog().creatures:
+                    raise CommandError(
+                        f"Créature inconnue : {g.creature_id}. Utilise search_creatures."
+                    )
+                base = g.name or label("creatures", g.creature_id)
+                names[g.creature_id] = base
+                for i in range(g.count):
+                    n += 1
+                    specs.append(
+                        FighterSpec(
+                            fighter_id=f"m{n}",
+                            creature_id=g.creature_id,
+                            name=f"{base} {i + 1}" if g.count > 1 else base,
+                            pos=next(spawns),
+                        )
+                    )
+            enc = Combat(ctx.service).start(ctx.game_id, battle.spec, specs, names)
+            order = ", ".join(enc.fighters[f].name for f in enc.order)
+            status = "terminé" if enc.over else f"au tour de {enc.active.name}"
+            return f"Combat lancé. Ordre : {order}. Maintenant : {status}."
+
         return {
             "skill_test": (TestInput, skill_test),
+            "search_creatures": (SearchInput, search_creatures),
+            "start_encounter": (EncounterInput, start_encounter),
             "give_item": (ItemInput, give_item),
             "remove_item": (ItemInput, remove_item),
             "search_items": (SearchInput, search_items),

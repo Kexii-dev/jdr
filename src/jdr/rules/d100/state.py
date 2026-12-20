@@ -4,6 +4,7 @@ from pydantic import Field
 
 from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.d100.character import Character, InventoryItem
+from jdr.rules.d100.combat.model import Encounter
 from jdr.rules.d100.events import (
     CharacterClaimed,
     CharacterCreated,
@@ -15,6 +16,7 @@ from jdr.rules.d100.events import (
 
 class D100State(SystemState):
     characters: dict[str, Character] = Field(default_factory=dict)
+    encounter: Encounter | None = None
 
 
 register_system("d100", D100State)

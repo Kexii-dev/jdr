@@ -1,0 +1,10 @@
+{
+  "bandit": {"melee": 40, "ranged": 30, "dodge": 30, "str_bonus": 3, "toughness": 3, "wounds": 10, "armor": 1, "weapon": "club", "speed": 4, "agi": 35},
+  "cultist": {"melee": 35, "ranged": 25, "dodge": 25, "str_bonus": 3, "toughness": 3, "wounds": 9, "armor": 0, "weapon": "dagger", "speed": 4, "agi": 30},
+  "zealot": {"melee": 50, "ranged": 25, "dodge": 30, "str_bonus": 4, "toughness": 4, "wounds": 13, "armor": 2, "weapon": "mace", "speed": 4, "agi": 32},
+  "ghoul": {"melee": 45, "ranged": 0, "dodge": 30, "str_bonus": 3, "toughness": 4, "wounds": 12, "armor": 0, "weapon": "claws", "speed": 5, "agi": 40},
+  "risen": {"melee": 35, "ranged": 0, "dodge": 10, "str_bonus": 4, "toughness": 5, "wounds": 14, "armor": 0, "weapon": "claws", "speed": 3, "agi": 20},
+  "wolf": {"melee": 40, "ranged": 0, "dodge": 40, "str_bonus": 3, "toughness": 3, "wounds": 10, "armor": 0, "weapon": "bite", "speed": 6, "agi": 45},
+  "rat": {"melee": 30, "ranged": 0, "dodge": 40, "str_bonus": 1, "toughness": 2, "wounds": 5, "armor": 0, "weapon": "bite", "speed": 5, "agi": 40},
+  "fen_lurker": {"melee": 55, "ranged": 0, "dodge": 35, "str_bonus": 5, "toughness": 5, "wounds": 18, "armor": 1, "weapon": "claws", "speed": 4, "agi": 38}
+}

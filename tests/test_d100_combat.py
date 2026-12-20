@@ -1,0 +1,151 @@
+"""Combat d100 : localisation, défense, armure, blessures, séquelles, tours."""
+
+import pytest
+
+import jdr.rules.d100  # noqa: F401
+from jdr.core.game import CommandError, GameService
+from jdr.core.grid import MapSpec
+from jdr.core.store import InMemoryEventStore
+from jdr.rules.d100 import D100
+from jdr.rules.d100.combat.commands import Combat, FighterSpec
+from jdr.rules.d100.combat.engine import hit_location, reachable, severity
+from jdr.rules.d100.combat.events import AttackResolved, EncounterEnded, FighterDown
+from jdr.rules.d100.pregens import create_pregens
+from jdr.rules.system import rule_systems
+
+CARTE = MapSpec(width=8, height=5, walls=[(3, 0), (3, 1)])
+
+
+def partie(seed: int = 3) -> tuple[GameService, str]:
+    service = GameService(InMemoryEventStore())
+    game = service.create_game("Test", seed=seed, rules_system="d100").game_id
+    create_pregens(D100(service), game)
+    return service, game
+
+
+def events[T](service: GameService, game: str, cls: type[T]) -> list[T]:
+    return [s.event for s in service.store.load(game) if isinstance(s.event, cls)]
+
+
+def test_localisation_et_gravite() -> None:
+    assert hit_location(51) == "head"  # 15
+    assert hit_location(12) == "arms"  # 21
+    assert hit_location(47) == "torso"  # 74
+    assert hit_location(100) == "legs"  # 00
+    assert hit_location(9) == "legs"  # 90
+    assert severity(30) == "light" and severity(75) == "grave" and severity(95) == "fatal"
+
+
+def test_un_combat_complet_se_termine() -> None:
+    service, game = partie()
+    combat = Combat(service)
+    specs = [
+        FighterSpec(fighter_id="edda", character_id="edda", pos=(1, 2)),
+        FighterSpec(fighter_id="m1", creature_id="rat", pos=(2, 2)),
+    ]
+    enc = combat.start(game, CARTE, specs, {"rat": "Rat"})
+    assert set(enc.order) == {"edda", "m1"}
+    edda = enc.fighters["edda"]
+    assert edda.weapon == "sword" and edda.armor["head"] == 2 and edda.armor["torso"] == 1
+    for _ in range(60):
+        enc = combat.encounter(game)
+        if enc.over:
+            break
+        assert enc.active.fighter_id == "edda"
+        if not enc.active.action_used:
+            combat.attack(game, "edda", "m1")
+        else:
+            combat.end_turn(game, "edda")
+    enc = combat.encounter(game)
+    assert enc.over
+    assert events(service, game, EncounterEnded)[-1].winner == enc.winner
+    attacks = events(service, game, AttackResolved)
+    assert attacks and any(a.hit for a in attacks)
+    hit = next(a for a in attacks if a.hit)
+    assert hit.location is not None and hit.wounds_after is not None
+
+
+def test_regles_du_tour() -> None:
+    service, game = partie()
+    combat = Combat(service)
+    specs = [
+        FighterSpec(fighter_id="jasse", character_id="jasse", pos=(0, 4)),
+        FighterSpec(fighter_id="m1", creature_id="risen", pos=(7, 0)),
+    ]
+    enc = combat.start(game, CARTE, specs, {"risen": "Mort-levé"})
+    if enc.active.fighter_id != "jasse":
+        pytest.skip("graine : la créature commence")
+    me = enc.active
+    cells = reachable(enc, me)
+    assert cells and (3, 0) not in cells
+    assert all(max(abs(x - 0), abs(y - 4)) <= me.speed for x, y in cells)
+    with pytest.raises(CommandError):
+        combat.attack(game, "jasse", "m1")  # hors de portée
+    with pytest.raises(CommandError):
+        combat.move_to(game, "jasse", (7, 4))
+    combat.stance(game, "jasse", "run")
+    enc = combat.encounter(game)
+    assert enc.fighters["jasse"].moves_left == 2 * me.speed
+    with pytest.raises(CommandError):
+        combat.stance(game, "jasse", "aim")
+    with pytest.raises(CommandError):
+        combat.end_turn(game, "m1")
+
+
+def test_les_blessures_restent_sur_la_fiche() -> None:
+    for seed in range(40):
+        service, game = partie(seed)
+        combat = Combat(service)
+        specs = [
+            FighterSpec(fighter_id="jasse", character_id="jasse", pos=(1, 1)),
+            FighterSpec(fighter_id="m1", creature_id="fen_lurker", pos=(2, 1)),
+        ]
+        combat.start(game, CARTE, specs, {"fen_lurker": "Rôdeur"})
+        for _ in range(40):
+            enc = combat.encounter(game)
+            if enc.over:
+                break
+            combat.end_turn(game, enc.active.fighter_id)
+        downs = events(service, game, FighterDown)
+        if downs and downs[0].injury is not None:
+            jasse = D100(service).character(game, "jasse")
+            assert jasse.wounds == 0 and jasse.injuries == [downs[0].injury]
+            assert combat.encounter(game).winner == "enemies"
+            return
+    pytest.fail("Jasse n'est jamais tombé")
+
+
+def test_demo_et_vues() -> None:
+    service, game = partie()
+    service.join(game, "p1", "David")
+    d100 = rule_systems()["d100"]
+    for c in ("edda", "anselme", "tiphaine", "jasse"):
+        d100.claim(service, game, c, "p1")
+    d100.start_demo(service, game, None)
+    state = service.load(game)
+    assert d100.in_combat(state)
+    tv = d100.tv_view(state, d100.battle_log(service, state))
+    assert len(tv["encounter"]["tokens"]) == 7 and tv["encounter"]["decor"]
+    assert "blessures" in tv["encounter"]["tokens"][0]["summary"]
+    assert any(line.startswith("— Round 1") for line in tv["log"])
+    view = d100.player_view(state, "p1")
+    mine = view["characters"][0]
+    assert mine["your_turn"] and {a["id"] for a in mine["actions"]} >= {"aim", "end_turn"}
+    d100.player_action(service, game, mine["id"], {"action": "defend"}, None)
+    d100.player_action(service, game, mine["id"], {"action": "end_turn"}, None)
+    assert "Combat en cours" in "\n".join(d100.gm_state(service.load(game)))
+
+
+def test_les_creatures_ne_s_arretent_pas_sur_un_allie() -> None:
+    for seed in range(15):
+        service = GameService(InMemoryEventStore())
+        game = service.create_game("t", seed=seed, rules_system="d100").game_id
+        d100 = rule_systems()["d100"]
+        d100.start_demo(service, game, None)
+        combat = Combat(service)
+        for _ in range(12):
+            enc = combat.encounter(game)
+            if enc.over:
+                break
+            combat.end_turn(game, enc.active.fighter_id)
+        assert events(service, game, AttackResolved)  # les créatures sont venues frapper
