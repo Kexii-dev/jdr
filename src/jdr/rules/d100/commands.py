@@ -24,7 +24,9 @@ from jdr.rules.d100.events import (
     ReprieveSpent,
     TaintGained,
     TestMade,
+    XpGained,
 )
+from jdr.rules.d100.progression import advance_event, wounds_for
 from jdr.rules.d100.rules import CHARACTERISTICS, DIFFICULTIES, MAX_RANK, SKILLS, resolve
 from jdr.rules.d100.state import system_state
 
@@ -39,12 +41,6 @@ INTENSITIES: dict[str, tuple[str, int]] = {
     "serious": ("hard", 2),
     "terrible": ("harsh", 3),
 }
-
-
-def wounds_for(characteristics: dict[str, int]) -> int:
-    """Seuil de blessures : la carrure et le cran comptent, l'endurance deux fois."""
-    c = characteristics
-    return c["str"] // 10 + 2 * (c["end"] // 10) + c["wil"] // 10
 
 
 class CharacterSpec(BaseModel):
@@ -440,5 +436,32 @@ class D100:
                 ItemRemoved(character_id=character_id, item_id=item_id, quantity=quantity),
                 ItemGiven(character_id=target_id, item_id=item_id, quantity=quantity),
             ]
+
+        self.service.execute(game_id, decide)
+
+    # --- Expérience ----------------------------------------------------------------
+
+    def award_xp(self, game_id: str, character_id: str, amount: int, reason: str = "") -> None:
+        if amount < 1:
+            raise CommandError("L'expérience donnée doit être positive.")
+
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            self._owned(state, character_id)
+            return [XpGained(character_id=character_id, amount=amount, reason=reason)]
+
+        self.service.execute(game_id, decide)
+
+    def advance(self, game_id: str, character_id: str, kind: str, key: str) -> None:
+        """Le joueur dépense son XP : un rang de compétence ou +5 à une caractéristique."""
+
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            sys = system_state(state)
+            c = self._owned(state, character_id)
+            if sys.encounter is not None and not sys.encounter.over:
+                raise CommandError("On progresse entre les combats, pas pendant.")
+            event = advance_event(c, kind, key)
+            if event is None:
+                raise CommandError("Achat impossible : pas assez d'XP ou déjà au maximum.")
+            return [event]
 
         self.service.execute(game_id, decide)

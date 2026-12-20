@@ -20,3 +20,5 @@
 - Les soins sont rares : bandages (test de Soins), herbes et élixirs soignent des blessures, la
   gnôle apaise l'effroi. Les joueurs les utilisent depuis leur téléphone ; si l'un d'eux le
   dit à voix haute, appelle `use_item`. Laisse-en parfois dans le butin, mais avec parcimonie.
+- Les créatures abattues rapportent leur XP toutes seules à chaque survivant. Récompense aussi les
+  épreuves, les quêtes et les belles idées avec `award_xp`. Les joueurs la dépensent eux-mêmes.

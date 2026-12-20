@@ -17,6 +17,7 @@ from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import (
+    Advanced,
     DreadEased,
     DreadGained,
     Healed,
@@ -25,6 +26,7 @@ from jdr.rules.d100.events import (
     ReprieveSpent,
     TaintGained,
     TestMade,
+    XpGained,
 )
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
@@ -77,6 +79,12 @@ class SoulInput(_Input):
     intensity: Literal["minor", "serious", "terrible"]
 
 
+class XpInput(_Input):
+    character_id: str
+    amount: int = Field(ge=1, le=10_000)
+    reason: str = Field(max_length=200)
+
+
 class UseInput(_Input):
     character_id: str
     item_id: str
@@ -111,6 +119,13 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "give_item": _ITEM,
     "remove_item": _ITEM,
+    "award_xp": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "amount": {"type": "integer"},
+            "reason": {"type": "string"},
+        }
+    ),
     "use_item": obj_schema(
         {
             "character_id": {"type": "string"},
@@ -276,6 +291,15 @@ class D100System(RuleSystem):
                 return "info", f"{name(event.fighter_id)} : {event.injury.name}."
             case ItemRemoved() if in_scene:
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case XpGained():
+                return "info", f"{name(event.character_id)} gagne {event.amount} XP."
+            case Advanced():
+                what = (
+                    label("skills", event.key)
+                    if event.kind == "skill"
+                    else label("characteristics", event.key)
+                )
+                return "info", f"{name(event.character_id)} progresse : {what}."
             case Healed() if in_scene:
                 return "info", (
                     f"{name(event.by_id)} soigne {name(event.character_id)} "
@@ -317,6 +341,10 @@ class D100System(RuleSystem):
                 combat.end_turn(game_id, character_id)
             case "item":
                 self._item_action(service, game_id, character_id, msg)
+            case "advance":
+                D100(service).advance(
+                    game_id, character_id, str(msg.get("kind", "")), str(msg.get("key", ""))
+                )
             case _:
                 raise CommandError("Action inconnue.")
 
@@ -379,7 +407,7 @@ class D100System(RuleSystem):
                 f"- `{c.character_id}` : {c.name}, {label('origins', c.origin)} "
                 f"{label('vocations', c.vocation)} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
-                f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve}, "
+                f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve}, XP {c.xp}, "
                 f"effroi {c.dread}/{c.dread_threshold}, souillure {c.taint} ; "
                 f"séquelles : {', '.join(i.name for i in c.injuries) or 'aucune'} ; "
                 f"troubles : {', '.join(c.troubles) or 'aucun'} ; "
@@ -426,6 +454,11 @@ class D100System(RuleSystem):
         def remove_item(args: ItemInput) -> str:
             rules.remove_item(ctx.game_id, args.character_id, args.item_id, args.quantity)
             return "Objet retiré."
+
+        def award_xp(args: XpInput) -> str:
+            rules.award_xp(ctx.game_id, args.character_id, args.amount, args.reason)
+            c = rules.character(ctx.game_id, args.character_id)
+            return f"{c.name} : {c.xp} XP à dépenser ({c.xp_total} en tout)."
 
         def use_item(args: UseInput) -> str:
             events = rules.use_item(ctx.game_id, args.character_id, args.item_id, args.target_id)
@@ -536,6 +569,7 @@ class D100System(RuleSystem):
             "give_item": (ItemInput, give_item),
             "remove_item": (ItemInput, remove_item),
             "use_item": (UseInput, use_item),
+            "award_xp": (XpInput, award_xp),
             "search_items": (SearchInput, search_items),
         }
 

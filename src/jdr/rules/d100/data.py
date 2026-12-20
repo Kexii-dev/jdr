@@ -55,6 +55,7 @@ class Creature(_Data):
     weapon: str
     speed: int  # cases par déplacement
     agi: int
+    xp: int = 0  # expérience rapportée à chaque survivant
 
 
 class Consumable(_Data):

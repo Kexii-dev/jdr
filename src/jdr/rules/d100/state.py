@@ -6,6 +6,7 @@ from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.model import Encounter
 from jdr.rules.d100.events import (
+    Advanced,
     CharacterClaimed,
     CharacterCreated,
     DreadEased,
@@ -18,7 +19,9 @@ from jdr.rules.d100.events import (
     ReprieveSpent,
     TaintGained,
     TestMade,
+    XpGained,
 )
+from jdr.rules.d100.progression import CHARACTERISTIC_STEP
 
 
 class D100State(SystemState):
@@ -157,3 +160,25 @@ def _(event: ReprieveSpent, state: GameState) -> GameState:
 def _(event: TestMade, state: GameState) -> GameState:
     sys = system_state(state)
     return state.model_copy(update={"system": sys.model_copy(update={"last_test": event})})
+
+
+@reducer(XpGained)
+def _(event: XpGained, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    changes = {"xp": c.xp + event.amount, "xp_total": c.xp_total + event.amount}
+    return _with(state, c.model_copy(update=changes))
+
+
+@reducer(Advanced)
+def _(event: Advanced, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    changes: dict[str, object] = {"xp": c.xp - event.cost}
+    if event.kind == "skill":
+        changes["skills"] = {**c.skills, event.key: c.skills.get(event.key, 0) + 1}
+    else:
+        value = c.characteristics[event.key] + CHARACTERISTIC_STEP
+        changes["characteristics"] = {**c.characteristics, event.key: value}
+        changes["advances"] = {**c.advances, event.key: c.advances.get(event.key, 0) + 1}
+        changes["wounds_max"] = c.wounds_max + event.wounds_gain
+        changes["wounds"] = c.wounds + event.wounds_gain
+    return _with(state, c.model_copy(update=changes))

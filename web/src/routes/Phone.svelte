@@ -4,6 +4,7 @@
   import { randomLook } from "../lib/avatar";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
+  import Progress from "../lib/Progress.svelte";
   import Shop from "../lib/Shop.svelte";
   import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
@@ -285,6 +286,12 @@
                   items={sheet.inventory}
                   purse={sheet.purse}
                   onAct={(op, item, target) => send(sheet, "item", { op, item, target })}
+                />
+              {/if}
+              {#if i === 0 && sheet.progress}
+                <Progress
+                  progress={sheet.progress}
+                  onBuy={(o) => send(sheet, "advance", { kind: o.kind, key: o.key })}
                 />
               {/if}
             {/each}

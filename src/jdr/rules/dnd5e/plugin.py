@@ -16,7 +16,14 @@ from jdr.rules.dnd5e.combat.narration import narrate
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.commands import Dnd5e
 from jdr.rules.dnd5e.data import label, srd
-from jdr.rules.dnd5e.events import CheckMade, Healed, ItemGiven, ItemRemoved
+from jdr.rules.dnd5e.events import (
+    CheckMade,
+    Healed,
+    ItemGiven,
+    ItemRemoved,
+    LevelGained,
+    XpGained,
+)
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import player_view, tv_view
@@ -68,6 +75,12 @@ class ItemInput(_Input):
     quantity: int = Field(ge=1, le=999)
 
 
+class XpInput(_Input):
+    character_id: str
+    amount: int = Field(ge=1, le=100_000)
+    reason: str = Field(max_length=200)
+
+
 class UseInput(_Input):
     character_id: str
     item_id: str
@@ -117,6 +130,13 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "give_item": _ITEM,
     "remove_item": _ITEM,
+    "award_xp": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "amount": {"type": "integer"},
+            "reason": {"type": "string"},
+        }
+    ),
     "use_item": obj_schema(
         {
             "character_id": {"type": "string"},
@@ -175,6 +195,7 @@ class Dnd5eTools:
             "give_item": (ItemInput, self.give_item),
             "remove_item": (ItemInput, self.remove_item),
             "use_item": (UseInput, self.use_item),
+            "award_xp": (XpInput, self.award_xp),
             "search_srd": (SearchInput, self.search_srd),
             "start_encounter": (EncounterInput, self.start_encounter),
         }
@@ -205,6 +226,10 @@ class Dnd5eTools:
     def remove_item(self, args: ItemInput) -> str:
         self.rules.remove_item(self.game_id, args.character_id, args.item_id, args.quantity)
         return "Objet retiré."
+
+    def award_xp(self, args: XpInput) -> str:
+        c = self.rules.award_xp(self.game_id, args.character_id, args.amount, args.reason)
+        return f"{c.name} : {c.xp} XP, niveau {c.level}."
 
     def use_item(self, args: UseInput) -> str:
         made = self.rules.use_item(self.game_id, args.character_id, args.item_id, args.target_id)
@@ -368,6 +393,13 @@ class Dnd5eSystem(RuleSystem):
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
             case ItemRemoved() if in_scene:
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case XpGained():
+                return "info", f"{name(event.character_id)} gagne {event.amount} XP."
+            case LevelGained():
+                return "info", (
+                    f"{name(event.character_id)} passe au niveau {event.level} ! "
+                    f"(+{event.hp_gain} PV max)"
+                )
             case Healed() if in_scene:
                 item = label("items", event.source)
                 who, by = name(event.character_id), name(event.by_id)
@@ -455,7 +487,7 @@ class Dnd5eSystem(RuleSystem):
                 f"- `{c.character_id}` : {c.name}, {label('species', c.species_id)} "
                 f"{label('classes', c.class_id)} niv. {c.level} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
-                f"PV {c.hp}/{c.hp_max}, CA {c.armor_class} ; compétences : {skills} ; "
+                f"PV {c.hp}/{c.hp_max}, CA {c.armor_class}, {c.xp} XP ; compétences : {skills} ; "
                 f"inventaire : {items or 'vide'}"
             )
         if not sys.characters:

@@ -14,7 +14,7 @@ from jdr.rules.dnd5e.combat.events import (
 )
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.data import label
-from jdr.rules.dnd5e.events import Healed
+from jdr.rules.dnd5e.events import Healed, LevelGained, XpGained
 
 CONDITIONS = {"dead": "meurt", "unconscious": "tombe inconscient", "stable": "est stabilisé"}
 ACTIONS = {"dash": "fonce", "dodge": "se met en garde", "disengage": "se désengage"}
@@ -52,6 +52,10 @@ def narrate(enc: Encounter, e: Event) -> str | None:
         case Healed() if e.character_id in enc.combatants:
             item = label("items", e.source, e.source)
             return f"  {name(enc, e.character_id)} : {item}, +{e.amount} PV ({e.hp_after} PV)"
+        case XpGained() if e.character_id in enc.combatants:
+            return f"  {name(enc, e.character_id)} gagne {e.amount} XP"
+        case LevelGained() if e.character_id in enc.combatants:
+            return f"  {name(enc, e.character_id)} passe au niveau {e.level} !"
         case DeathSaveMade():
             return (
                 f"  {name(enc, e.combatant_id)} lutte contre la mort : "

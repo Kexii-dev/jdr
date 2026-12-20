@@ -238,3 +238,51 @@ def test_relever_un_allie_au_contact_en_combat() -> None:
         rules.use_item(game, "tiphaine", "herbs")
     with pytest.raises(CommandError, match="pendant le combat"):
         rules.hand_over(game, "tiphaine", "herbs", "edda")
+
+
+# --- Expérience ----------------------------------------------------------------
+
+
+def test_victoire_xp_et_progression() -> None:
+    from jdr.rules.d100.views import progress_view
+
+    service, game = partie()
+    rules = D100(service)
+    combat = Combat(service)
+    specs = [
+        FighterSpec(fighter_id="edda", character_id="edda", pos=(1, 2)),
+        FighterSpec(fighter_id="m1", creature_id="rat", pos=(2, 2)),
+    ]
+    combat.start(game, CARTE, specs, {"rat": "Rat"})
+    for _ in range(60):
+        enc = combat.encounter(game)
+        if enc.over:
+            break
+        if not enc.active.action_used:
+            combat.attack(game, "edda", "m1")
+        else:
+            combat.end_turn(game, "edda")
+    assert combat.encounter(game).winner == "party"
+    assert rules.character(game, "edda").xp == 5  # un rat
+    with pytest.raises(CommandError, match="Achat impossible"):
+        rules.advance(game, "edda", "skill", "melee")
+    rules.award_xp(game, "edda", 495, "le pont tenu")
+    edda = rules.character(game, "edda")
+    assert edda.xp == 500 and edda.xp_total == 500
+    melee = edda.skill_value("melee")
+    rules.advance(game, "edda", "skill", "melee")  # rang 2 -> 3 : 300 XP
+    edda = rules.character(game, "edda")
+    assert edda.skills["melee"] == 3 and edda.skill_value("melee") == melee + 10 and edda.xp == 200
+    with pytest.raises(CommandError, match="Achat impossible"):
+        rules.advance(game, "edda", "skill", "melee")  # déjà au rang maximal
+    end, wounds = edda.characteristics["end"], edda.wounds_max
+    rules.advance(game, "edda", "characteristic", "end")
+    edda = rules.character(game, "edda")
+    gain = 2 * ((end + 5) // 10 - end // 10)  # l'Endurance compte double
+    assert edda.characteristics["end"] == end + 5 and edda.wounds_max == wounds + gain
+    assert edda.xp == 100 and edda.advances == {"end": 1}
+    view = progress_view(edda)
+    assert view["xp"] == 100 and all(o["cost"] <= 100 for o in view["options"])
+    assert {"kind": "skill", "key": "stealth"} in [
+        {"kind": o["kind"], "key": o["key"]} for o in view["options"]
+    ]

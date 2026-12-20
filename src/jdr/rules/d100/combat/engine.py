@@ -27,7 +27,7 @@ from jdr.rules.d100.combat.events import (
 from jdr.rules.d100.combat.model import Encounter, Fighter, Injury, Severity, cells_between
 from jdr.rules.d100.combat.reducers import encounter
 from jdr.rules.d100.data import Location, Weapon, catalog
-from jdr.rules.d100.events import ReprieveSpent
+from jdr.rules.d100.events import ReprieveSpent, XpGained
 from jdr.rules.d100.rules import Outcome, clamp, opposed, resolve
 from jdr.rules.d100.state import system_state
 
@@ -263,8 +263,26 @@ def check_end(draft: Draft) -> bool:
     for team, other in (("party", "enemies"), ("enemies", "party")):
         if not any(f.can_act for f in enc.fighters.values() if f.team == team):
             draft.emit(EncounterEnded(winner=other))  # type: ignore[arg-type]
+            if other == "party":
+                _reward(draft, enc)
             return True
     return False
+
+
+def _reward(draft: Draft, enc: Encounter) -> None:
+    """Victoire : chaque survivant gagne l'XP des créatures abattues."""
+    creatures = catalog().creatures
+    total = sum(
+        creatures[f.ref].xp
+        for f in enc.fighters.values()
+        if f.kind == "creature" and (f.down or f.dead) and f.ref in creatures
+    )
+    if not total:
+        return
+    characters = system_state(draft.state).characters
+    for f in enc.fighters.values():
+        if f.kind == "pc" and not f.dead and f.ref in characters:
+            draft.emit(XpGained(character_id=f.ref, amount=total, reason="victoire"))
 
 
 def advance(draft: Draft, creature_turn: FighterTurn) -> None:

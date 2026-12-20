@@ -7,3 +7,6 @@
   avant `give_item` ou `start_encounter`.
 - Les potions de soins (`potion-of-healing` et plus fortes) se boivent depuis le téléphone ; si
   un joueur dit qu'il en boit une, appelle `use_item`. Elles font un bon butin.
+- Les monstres vaincus rapportent leur XP tout seuls. Récompense aussi les quêtes et les épreuves
+  surmontées sans combat avec `award_xp`. Le niveau monte automatiquement ; annonce-le avec
+  fierté dans le récit.

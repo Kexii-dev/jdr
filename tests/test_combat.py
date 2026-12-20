@@ -353,3 +353,30 @@ def test_inventaire_au_telephone() -> None:
     items = {i["id"]: i for i in inventory_view(state, rules.character(gid, "aria"))}
     assert [a["op"] for a in items["potion-of-healing"]["actions"]] == ["use"]
     assert items["shield"]["actions"] == []
+
+
+# --- Expérience et niveaux ---
+
+
+def test_la_victoire_rapporte_l_xp_des_monstres() -> None:
+    combat, rules, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)), loup("w2", (9, 1)))
+    _degats(combat, gid, "w1", 50)
+    _degats(combat, gid, "w2", 50)
+    assert combat.encounter(gid).over
+    assert rules.character(gid, "aria").xp == 100  # 2 loups à 50 XP
+
+
+def test_recompense_et_montee_de_niveau() -> None:
+    _, rules, gid = partie()
+    aria = rules.character(gid, "aria")
+    assert aria.level == 1 and aria.hp_max == 12
+    aria = rules.award_xp(gid, "aria", 350, "le pont sauvé")
+    # Guerrier : d10 -> 6 + Con (+2) = 8 PV par niveau.
+    assert aria.level == 2 and aria.xp == 350 and aria.hp_max == 20 and aria.hp == 20
+    aria = rules.award_xp(gid, "aria", 3000)
+    assert aria.level == 4 and aria.proficiency == 2 and aria.hp_max == 36
+    aria = rules.award_xp(gid, "aria", 3200)
+    assert aria.level == 5 and aria.proficiency == 3
+    with pytest.raises(CommandError):
+        rules.award_xp(gid, "aria", 0)

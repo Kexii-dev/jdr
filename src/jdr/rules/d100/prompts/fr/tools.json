@@ -24,6 +24,14 @@
       "quantity": "Quantité (1 ou plus)."
     }
   },
+  "award_xp": {
+    "description": "Donne de l'expérience à un personnage pour une quête accomplie, une épreuve surmontée sans combat, une belle idée ou un moment d'horreur traversé. Les créatures abattues rapportent déjà leur XP toutes seules : ne les compte pas deux fois. Le joueur la dépense lui-même depuis son téléphone.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "amount": "Points d'expérience (repère : 20 à 50 pour une épreuve, 100 pour la fin d'une aventure).",
+      "reason": "Raison courte."
+    }
+  },
   "use_item": {
     "description": "Fait utiliser un objet de soin ou de réconfort qu'un personnage possède (bandages, herbes, élixir, gnôle). Le moteur fait le test de Soins ou lance les dés, soigne les blessures ou apaise l'effroi, et consomme l'objet. En combat, c'est l'action du tour, et la cible doit être au contact.",
     "params": {

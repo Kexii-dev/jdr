@@ -26,6 +26,7 @@ from jdr.rules.dnd5e.combat.events import (
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter, distance
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
+from jdr.rules.dnd5e.progression import xp_events
 from jdr.rules.dnd5e.rules import modifier
 from jdr.rules.dnd5e.state import system_state
 
@@ -142,8 +143,31 @@ def check_end(draft: Draft) -> bool:
     for team, other in (("party", "enemies"), ("enemies", "party")):
         if not any(c.team == other and not c.down for c in enc.combatants.values()):
             draft.emit(EncounterEnded(winner=team))  # type: ignore[arg-type]
+            if team == "party":
+                share_xp(draft, enc)
             return True
     return False
+
+
+def share_xp(draft: Draft, enc: Encounter) -> None:
+    """Victoire : l'XP des monstres vaincus est partagée entre les survivants."""
+    data = srd()
+    total = sum(
+        data.monsters[c.ref].xp or 0
+        for c in enc.combatants.values()
+        if c.kind == "monster" and c.down and c.ref in data.monsters
+    )
+    sys = system_state(draft.state)
+    survivors = [
+        sys.characters[c.ref]
+        for c in enc.combatants.values()
+        if c.kind == "pc" and not c.dead and c.ref in sys.characters
+    ]
+    if not total or not survivors:
+        return
+    for c in survivors:
+        for event in xp_events(c, total // len(survivors), "victoire"):
+            draft.emit(event)
 
 
 def _apply_damage(

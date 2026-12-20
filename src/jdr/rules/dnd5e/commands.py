@@ -25,6 +25,7 @@ from jdr.rules.dnd5e.events import (
     ItemUnequipped,
     ItemUsed,
 )
+from jdr.rules.dnd5e.progression import xp_events
 from jdr.rules.dnd5e.rules import (
     ABILITIES,
     POINT_BUY_BUDGET,
@@ -267,6 +268,17 @@ class Dnd5e:
 
         self.service.execute(game_id, decide)
         return healed[0]
+
+    def award_xp(self, game_id: str, character_id: str, amount: int, reason: str = "") -> Character:
+        """Récompense du MJ (quête, idée brillante, épreuve surmontée)."""
+        if amount < 1:
+            raise CommandError("L'expérience donnée doit être positive.")
+
+        def decide(c: Character, _: Roller) -> list[Event]:
+            return xp_events(c, amount, reason)
+
+        self._execute_on(game_id, character_id, decide)
+        return self.character(game_id, character_id)
 
     def hand_over(
         self, game_id: str, character_id: str, item_id: str, target_id: str, quantity: int = 1

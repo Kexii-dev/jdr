@@ -12,7 +12,8 @@ from jdr.rules.d100.combat.engine import reachable, targets
 from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
-from jdr.rules.d100.rules import CHARACTERISTICS, SKILLS
+from jdr.rules.d100.progression import CHARACTERISTIC_STEP, characteristic_cost, skill_cost
+from jdr.rules.d100.rules import CHARACTERISTICS, RANK_BONUS, SKILLS, UNTRAINED
 from jdr.rules.d100.state import system_state
 
 View = dict[str, Any]
@@ -182,6 +183,11 @@ def sheet(c: Character) -> list[View]:
                     "help": t("d100.help.dread"),
                 },
                 {"label": "Souillure", "value": c.taint, "help": t("d100.help.taint")},
+                {
+                    "label": "Expérience",
+                    "value": f"{c.xp} à dépenser ({c.xp_total} en tout)",
+                    "help": t("d100.help.xp"),
+                },
                 *(
                     [
                         {
@@ -255,6 +261,42 @@ def sheet(c: Character) -> list[View]:
             ],
         },
     ]
+
+
+def progress_view(c: Character) -> View:
+    """Ce que le joueur peut acheter avec son XP, du moins cher au plus cher."""
+    options: list[View] = []
+    for skill in SKILLS:
+        cost = skill_cost(c, skill)
+        if cost is not None:
+            rank = c.skills.get(skill, 0) + 1
+            after = c.skill_value(skill) + (RANK_BONUS if rank > 1 else RANK_BONUS - UNTRAINED)
+            options.append(
+                {
+                    "kind": "skill",
+                    "key": skill,
+                    "label": f"{label('skills', skill)}, rang {rank}",
+                    "detail": f"{c.skill_value(skill)} → {min(100, after)}",
+                    "cost": cost,
+                }
+            )
+    for ch in CHARACTERISTICS:
+        cost = characteristic_cost(c, ch)
+        if cost is not None:
+            value = c.characteristics[ch]
+            options.append(
+                {
+                    "kind": "characteristic",
+                    "key": ch,
+                    "label": f"{label('characteristics', ch)} +{CHARACTERISTIC_STEP}",
+                    "detail": f"{value} → {value + CHARACTERISTIC_STEP}",
+                    "cost": cost,
+                }
+            )
+    options.sort(key=lambda o: (o["cost"], o["label"]))
+    affordable = [o for o in options if o["cost"] <= c.xp]
+    cheapest = options[0]["cost"] if options else None
+    return {"xp": c.xp, "options": affordable, "next": cheapest}
 
 
 def _item_note(item_id: str) -> str:
@@ -359,6 +401,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "appearance": _look(state, c.character_id),
                 "sections": sheet(c),
                 "inventory": inventory_view(state, c),
+                "progress": None if status else progress_view(c),
                 "combat": status,
                 "your_turn": bool(actions),
                 "actions": actions,

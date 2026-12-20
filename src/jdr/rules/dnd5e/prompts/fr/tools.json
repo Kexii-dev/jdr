@@ -34,6 +34,14 @@
       "quantity": "Quantité, au moins 1."
     }
   },
+  "award_xp": {
+    "description": "Donne de l'expérience à un personnage pour une quête accomplie, une épreuve surmontée sans combat ou une idée brillante. Les monstres vaincus en combat rapportent déjà leur XP tout seuls : ne les compte pas deux fois. Le niveau monte automatiquement au seuil.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "amount": "Points d'expérience (repère : 50 à 100 pour une petite épreuve au niveau 1, 300 pour une quête).",
+      "reason": "Raison courte."
+    }
+  },
   "use_item": {
     "description": "Fait boire une potion de soins à un personnage (le moteur lance les dés et rend les PV). Utilise-le quand un joueur dit qu'il boit ou fait boire une potion qu'il possède. En combat, c'est son action bonus, et la cible doit être au contact.",
     "params": {
