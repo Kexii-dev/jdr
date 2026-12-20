@@ -64,6 +64,10 @@ le rôle du MJ.
   faut une page en https (voir ci-dessous) ; sinon le micro du clavier fait
   l'affaire.
 
+- **Cartes** : la grille est dessinée avec les tuiles « Tiny Dungeon » de
+  Kenney (CC0, `web/src/lib/tiles/`) : sol, murs en briques, sprites des
+  monstres choisis d'après leur identifiant SRD (`ref` du pion).
+
 ### https sur le réseau local
 
 La dictée du navigateur n'existe que sur une page sécurisée. Avec

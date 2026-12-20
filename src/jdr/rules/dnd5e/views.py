@@ -29,6 +29,7 @@ def _token(c: Combatant, state: GameState | None) -> View:
         "appearance": _look(state, c.combatant_id) if state and c.team == "party" else None,
         "id": c.combatant_id,
         "name": c.name,
+        "ref": c.ref,
         "team": c.team,
         "x": c.pos[0],
         "y": c.pos[1],
