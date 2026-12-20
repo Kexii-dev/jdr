@@ -1,0 +1,54 @@
+{
+  "ability_check": {
+    "description": "Fait lancer un jet de caractéristique ou de compétence à un personnage, par le moteur de règles. Utilise-le dès que l'issue d'une action est incertaine et qu'un échec aurait une conséquence. Le résultat (réussite ou échec) s'impose à toi.",
+    "params": {
+      "character_id": "Identifiant du personnage qui fait le jet.",
+      "skill": "Compétence (identifiant SRD : perception, stealth, persuasion…), ou null pour un jet de caractéristique pur.",
+      "ability": "Caractéristique (str, dex, con, int, wis, cha) : obligatoire si skill est null, sinon null pour celle par défaut.",
+      "dc": "Degré de difficulté : 10 facile, 13 moyen, 15 difficile, 20 très difficile. null pour un jet en opposition dont tu compares toi-même le total.",
+      "advantage": "advantage, disadvantage ou none."
+    }
+  },
+  "saving_throw": {
+    "description": "Fait lancer un jet de sauvegarde à un personnage (piège, poison, chute…), par le moteur de règles.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "ability": "Caractéristique de la sauvegarde (str, dex, con, int, wis, cha).",
+      "dc": "Degré de difficulté.",
+      "advantage": "advantage, disadvantage ou none."
+    }
+  },
+  "give_item": {
+    "description": "Donne un objet du SRD à un personnage (butin, achat, cadeau). Cherche d'abord son identifiant avec search_srd si tu ne le connais pas.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant SRD de l'objet.",
+      "quantity": "Quantité, au moins 1."
+    }
+  },
+  "remove_item": {
+    "description": "Retire un objet de l'inventaire d'un personnage (consommé, perdu, donné, volé).",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant SRD de l'objet.",
+      "quantity": "Quantité, au moins 1."
+    }
+  },
+  "search_srd": {
+    "description": "Cherche des monstres ou des objets du SRD par mot-clé (en anglais ou en français). Renvoie leurs identifiants.",
+    "params": {
+      "kind": "monster ou item.",
+      "query": "Mot-clé, par exemple goblin, épée, rope."
+    }
+  },
+  "start_encounter": {
+    "description": "Lance un combat sur une des cartes de la scène. Le moteur place le groupe et les monstres, tire l'initiative et joue les monstres ; les joueurs jouent ensuite leurs tours sur leur téléphone. Après cet appel, raconte le début du combat en une ou deux phrases et termine ton tour.",
+    "params": {
+      "map_id": "Identifiant d'une carte de la scène.",
+      "monsters": "Les monstres présents.",
+      "monster_id": "Identifiant SRD du monstre.",
+      "count": "Combien de monstres de ce type.",
+      "name": "Nom affiché (par exemple Grisdent), ou null pour le nom du SRD numéroté."
+    }
+  }
+}

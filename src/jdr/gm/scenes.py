@@ -19,8 +19,7 @@ from importlib.resources.abc import Traversable
 
 from pydantic import BaseModel, ConfigDict
 
-from jdr.rules.dnd5e.combat import MapSpec
-from jdr.rules.dnd5e.combat.model import Cell, Decor
+from jdr.core.grid import Cell, Decor, MapSpec
 
 
 class BattleMap(BaseModel):
@@ -83,6 +82,10 @@ class Adventure(BaseModel):
         return _localized(
             _packs() / self.universe_id / "adventures" / self.adventure_id, scene.brief, locale
         )
+
+    @property
+    def rules_system(self) -> str:
+        return universes()[self.universe_id].rules_system
 
     def lore(self, locale: str = "fr") -> str:
         universe = universes()[self.universe_id]

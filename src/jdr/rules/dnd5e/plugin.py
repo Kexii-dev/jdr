@@ -1,0 +1,412 @@
+"""Le système compatible 5e, branché sur le salon et le MJ IA."""
+
+import json
+from functools import cache
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from jdr.core.events import Event
+from jdr.core.game import CommandError, GameService
+from jdr.core.state import GameState
+from jdr.rules.dnd5e.combat import Combat, CombatantSpec
+from jdr.rules.dnd5e.combat.ai import monster_turn
+from jdr.rules.dnd5e.combat.events import EncounterEnded, EncounterStarted
+from jdr.rules.dnd5e.combat.narration import narrate
+from jdr.rules.dnd5e.combat.reducers import encounter
+from jdr.rules.dnd5e.commands import Dnd5e
+from jdr.rules.dnd5e.data import label, srd
+from jdr.rules.dnd5e.events import CheckMade, ItemGiven, ItemRemoved
+from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
+from jdr.rules.dnd5e.state import system_state
+from jdr.rules.dnd5e.views import player_view, tv_view
+from jdr.rules.system import (
+    NULLABLE_STR,
+    CharacterRef,
+    GmContext,
+    GmHandler,
+    MonsterTurn,
+    RuleSystem,
+    StoryKind,
+    obj_schema,
+    package_text,
+    register_rules,
+    tool_definitions,
+)
+
+PACKAGE = "jdr.rules.dnd5e"
+KINDS = {"ability": "caractéristique", "skill": "compétence", "save": "sauvegarde"}
+ADVANTAGE = {"type": "string", "enum": ["advantage", "disadvantage", "none"]}
+Advantage = Literal["advantage", "disadvantage", "none"]
+
+
+# --- Paramètres des outils du MJ ----------------------------------------------
+
+
+class _Input(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class CheckInput(_Input):
+    character_id: str
+    skill: str | None
+    ability: str | None
+    dc: int | None = Field(ge=1, le=40)
+    advantage: Advantage
+
+
+class SaveInput(_Input):
+    character_id: str
+    ability: str
+    dc: int = Field(ge=1, le=40)
+    advantage: Advantage
+
+
+class ItemInput(_Input):
+    character_id: str
+    item_id: str
+    quantity: int = Field(ge=1, le=999)
+
+
+class SearchInput(_Input):
+    kind: Literal["monster", "item"]
+    query: str = Field(min_length=1, max_length=60)
+
+
+class MonsterGroup(_Input):
+    monster_id: str
+    count: int = Field(ge=1, le=8)
+    name: str | None = Field(max_length=40)
+
+
+class EncounterInput(_Input):
+    map_id: str
+    monsters: list[MonsterGroup] = Field(min_length=1, max_length=8)
+
+
+_ITEM = obj_schema(
+    {
+        "character_id": {"type": "string"},
+        "item_id": {"type": "string"},
+        "quantity": {"type": "integer"},
+    }
+)
+SCHEMAS: dict[str, dict[str, Any]] = {
+    "ability_check": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "skill": NULLABLE_STR,
+            "ability": NULLABLE_STR,
+            "dc": {"type": ["integer", "null"]},
+            "advantage": ADVANTAGE,
+        }
+    ),
+    "saving_throw": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "ability": {"type": "string"},
+            "dc": {"type": "integer"},
+            "advantage": ADVANTAGE,
+        }
+    ),
+    "give_item": _ITEM,
+    "remove_item": _ITEM,
+    "search_srd": obj_schema(
+        {"kind": {"type": "string", "enum": ["monster", "item"]}, "query": {"type": "string"}}
+    ),
+    "start_encounter": obj_schema(
+        {
+            "map_id": {"type": "string"},
+            "monsters": {
+                "type": "array",
+                "items": obj_schema(
+                    {
+                        "monster_id": {"type": "string"},
+                        "count": {"type": "integer"},
+                        "name": NULLABLE_STR,
+                    }
+                ),
+            },
+        }
+    ),
+}
+
+
+def _advantage(value: Advantage) -> Literal["advantage", "disadvantage"] | None:
+    return None if value == "none" else value
+
+
+def _check_result(natural: int, bonus: int, total: int, dc: int | None, ok: bool | None) -> str:
+    text = f"d20 = {natural}, bonus {bonus:+d}, total {total}"
+    if dc is not None:
+        text += f" contre DD {dc} : {'RÉUSSITE' if ok else 'ÉCHEC'}"
+    return text
+
+
+class Dnd5eTools:
+    """Outils du MJ propres à la 5e : jets, objets, recherche dans le SRD, combat."""
+
+    def __init__(self, ctx: GmContext) -> None:
+        self.ctx = ctx
+        self.rules = Dnd5e(ctx.service)
+        self.combat = Combat(ctx.service, ctx.monster_ai or monster_turn)
+
+    @property
+    def game_id(self) -> str:
+        return self.ctx.game_id
+
+    def handlers(self) -> dict[str, GmHandler]:
+        return {
+            "ability_check": (CheckInput, self.ability_check),
+            "saving_throw": (SaveInput, self.saving_throw),
+            "give_item": (ItemInput, self.give_item),
+            "remove_item": (ItemInput, self.remove_item),
+            "search_srd": (SearchInput, self.search_srd),
+            "start_encounter": (EncounterInput, self.start_encounter),
+        }
+
+    def ability_check(self, args: CheckInput) -> str:
+        if args.skill is None and args.ability is None:
+            raise CommandError("Donne une compétence ou une caractéristique.")
+        made = self.rules.check(
+            self.game_id,
+            args.character_id,
+            ability=args.ability,
+            skill=args.skill,
+            dc=args.dc,
+            advantage=_advantage(args.advantage),
+        )
+        return _check_result(made.natural, made.bonus, made.total, made.dc, made.success)
+
+    def saving_throw(self, args: SaveInput) -> str:
+        made = self.rules.saving_throw(
+            self.game_id, args.character_id, args.ability, args.dc, _advantage(args.advantage)
+        )
+        return _check_result(made.natural, made.bonus, made.total, made.dc, made.success)
+
+    def give_item(self, args: ItemInput) -> str:
+        self.rules.give_item(self.game_id, args.character_id, args.item_id, args.quantity)
+        return "Objet donné."
+
+    def remove_item(self, args: ItemInput) -> str:
+        self.rules.remove_item(self.game_id, args.character_id, args.item_id, args.quantity)
+        return "Objet retiré."
+
+    def search_srd(self, args: SearchInput) -> str:
+        data = srd()
+        q = args.query.lower()
+        found: list[str] = []
+        if args.kind == "monster":
+            for m in data.monsters.values():
+                if q in m.id or q in m.name.lower():
+                    found.append(f"{m.id} ({m.name}, FP {m.cr}, {m.hp} PV, CA {m.ac})")
+        else:
+            for kind, table in (
+                ("weapons", data.weapons),
+                ("armor", data.armor),
+                ("gear", data.gear),
+            ):
+                for item in table.values():
+                    fr = label("items", item.id, item.name).lower()
+                    if q in item.id or q in item.name.lower() or q in fr:
+                        found.append(f"{item.id} ({label('items', item.id, item.name)}, {kind})")
+        if not found:
+            return "Aucun résultat."
+        return "\n".join(found[:15])
+
+    def start_encounter(self, args: EncounterInput) -> str:
+        scene = self.ctx.scene
+        if scene is None:
+            raise CommandError("Aucune scène en cours : pas de carte de combat.")
+        battle = scene.battle_map(args.map_id)
+        if battle is None:
+            maps = ", ".join(m.map_id for m in scene.maps)
+            raise CommandError(f"Carte inconnue. Cartes de la scène : {maps}.")
+        data = srd()
+        state = self.ctx.service.load(self.game_id)
+        party = [c for c in system_state(state).characters.values() if c.hp > 0]
+        if not party:
+            raise CommandError("Aucun personnage en état de combattre.")
+        if len(party) > len(battle.party_spawns):
+            raise CommandError("Trop de personnages pour cette carte.")
+        total = sum(g.count for g in args.monsters)
+        if total > len(battle.enemy_spawns):
+            raise CommandError(f"Au plus {len(battle.enemy_spawns)} monstres sur cette carte.")
+        specs = [
+            CombatantSpec(combatant_id=c.character_id, character_id=c.character_id, pos=pos)
+            for c, pos in zip(party, battle.party_spawns, strict=False)
+        ]
+        spawns = iter(battle.enemy_spawns)
+        n = 0
+        for group in args.monsters:
+            m = data.monsters.get(group.monster_id)
+            if m is None:
+                raise CommandError(f"Monstre inconnu : {group.monster_id}. Utilise search_srd.")
+            for i in range(group.count):
+                n += 1
+                base = group.name or m.name
+                name = f"{base} {i + 1}" if group.count > 1 else base
+                specs.append(
+                    CombatantSpec(
+                        combatant_id=f"m{n}", monster_id=m.id, name=name, pos=next(spawns)
+                    )
+                )
+        enc = self.combat.start(self.game_id, battle.spec, specs)
+        order = ", ".join(
+            f"{enc.combatants[c].name} ({enc.combatants[c].initiative})" for c in enc.order
+        )
+        status = "terminé" if enc.over else f"au tour de {enc.active.name}"
+        return f"Combat lancé. Initiative : {order}. Maintenant : {status}."
+
+
+# --- Le greffon ---------------------------------------------------------------
+
+
+class Dnd5eSystem(RuleSystem):
+    system_id = "dnd5e"
+    title = "Compatible 5e (SRD 5.2)"
+
+    def characters(self, state: GameState) -> list[CharacterRef]:
+        return [
+            CharacterRef(c.character_id, c.name, c.player_id, c.hp > 0)
+            for c in system_state(state).characters.values()
+        ]
+
+    def in_combat(self, state: GameState) -> bool:
+        enc = system_state(state).encounter
+        return enc is not None and not enc.over
+
+    def tv_view(self, state: GameState, log: list[str]) -> dict[str, Any]:
+        return tv_view(state, log)
+
+    def player_view(self, state: GameState, player_id: str) -> dict[str, Any]:
+        return player_view(state, player_id)
+
+    def battle_log(self, service: GameService, state: GameState) -> list[str]:
+        if system_state(state).encounter is None:
+            return []
+        enc = encounter(state)
+        lines: list[str] = []
+        started = False
+        for stored in service.store.load(state.game_id):
+            if isinstance(stored.event, EncounterStarted):
+                lines, started = [], True
+            if started and (line := narrate(enc, stored.event)):
+                lines.append(line.strip())
+        return lines
+
+    def story_line(
+        self, state: GameState, event: Event, in_scene: bool
+    ) -> tuple[StoryKind, str] | None:
+        def name(cid: str) -> str:
+            c = system_state(state).characters.get(cid)
+            return c.name if c else cid
+
+        match event:
+            case CheckMade():
+                what = (
+                    label("skills", event.skill)
+                    if event.skill
+                    else label("abilities", event.ability)
+                )
+                text = f"{name(event.character_id)} — {KINDS[event.kind]} {what} : "
+                text += f"{event.natural}{event.bonus:+d} = {event.total}"
+                if event.dc is not None:
+                    text += f" (DD {event.dc}, {'réussite' if event.success else 'échec'})"
+                return "roll", text
+            case ItemGiven() if in_scene:
+                qty = f" x{event.quantity}" if event.quantity > 1 else ""
+                item = label("items", event.item_id)
+                return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
+            case ItemRemoved() if in_scene:
+                return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case EncounterStarted():
+                return "info", "Le combat commence !"
+            case EncounterEnded():
+                won = event.winner == "party"
+                return "info", "Victoire du groupe !" if won else "Le groupe est vaincu."
+        return None
+
+    def create_pregens(self, service: GameService, game_id: str) -> None:
+        create_pregens(Dnd5e(service), game_id)
+
+    def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
+        Dnd5e(service).claim(game_id, character_id, player_id)
+
+    def player_action(
+        self,
+        service: GameService,
+        game_id: str,
+        character_id: str,
+        msg: dict[str, Any],
+        monster_ai: MonsterTurn | None,
+    ) -> None:
+        combat = Combat(service, monster_ai or monster_turn)
+        action = msg.get("action")
+        match action:
+            case "move":
+                combat.move_to(game_id, character_id, (int(msg["x"]), int(msg["y"])))
+            case "attack":
+                combat.attack(game_id, character_id, str(msg["target"]))
+            case "dash" | "dodge" | "disengage":
+                combat.take_action(game_id, character_id, action)
+            case "end_turn":
+                combat.end_turn(game_id, character_id)
+            case _:
+                raise CommandError("Action inconnue.")
+
+    def start_demo(
+        self, service: GameService, game_id: str, monster_ai: MonsterTurn | None
+    ) -> None:
+        self.create_pregens(service, game_id)
+        if not self.in_combat(service.load(game_id)):
+            start_ambush(Combat(service, monster_ai or monster_turn), game_id)
+
+    def gm_rules(self, locale: str) -> str:
+        return package_text(PACKAGE, "rules.md", locale)
+
+    def gm_state(self, state: GameState) -> list[str]:
+        sys = system_state(state)
+        parts: list[str] = []
+        for c in sys.characters.values():
+            player = state.players.get(c.player_id or "")
+            items = ", ".join(
+                f"{label('items', i.item_id)} [{i.item_id}]" + (" (équipé)" if i.equipped else "")
+                for i in c.inventory.values()
+            )
+            skills = ", ".join(f"{s} {c.skill_bonus(s):+d}" for s in sorted(c.skills))
+            parts.append(
+                f"- `{c.character_id}` : {c.name}, {label('species', c.species_id)} "
+                f"{label('classes', c.class_id)} niv. {c.level} ; "
+                f"joueur : {player.name if player else 'aucun'} ; "
+                f"PV {c.hp}/{c.hp_max}, CA {c.armor_class} ; compétences : {skills} ; "
+                f"inventaire : {items or 'vide'}"
+            )
+        if not sys.characters:
+            parts.append("Aucun personnage.")
+        enc = sys.encounter
+        if enc is None:
+            parts.append("Pas de combat.")
+        elif enc.over:
+            parts.append(f"Dernier combat terminé, vainqueur : {enc.winner}.")
+            down = [c.name for c in enc.combatants.values() if c.down]
+            if down:
+                parts.append(f"Hors de combat : {', '.join(down)}.")
+        else:
+            parts.append(f"Combat en cours, round {enc.round}, au tour de {enc.active.name}.")
+        return parts
+
+    def gm_tool_definitions(self, locale: str) -> list[dict[str, Any]]:
+        return _definitions(locale)
+
+    def gm_tools(self, ctx: GmContext) -> dict[str, GmHandler]:
+        return Dnd5eTools(ctx).handlers()
+
+
+@cache
+def _definitions(locale: str) -> list[dict[str, Any]]:
+    texts = json.loads(package_text(PACKAGE, "tools.json", locale))
+    return tool_definitions(SCHEMAS, texts)
+
+
+register_rules(Dnd5eSystem())

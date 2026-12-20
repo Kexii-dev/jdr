@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from jdr.core.draft import Draft
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.grid import MapSpec
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import (
@@ -27,7 +28,6 @@ from jdr.rules.dnd5e.combat.model import (
     FEET_PER_CELL,
     Cell,
     Combatant,
-    Decor,
     Encounter,
     Team,
     distance,
@@ -49,21 +49,6 @@ class CombatantSpec(BaseModel):
     name: str | None = None
     team: Team | None = None
     initiative: int | None = None
-
-
-class MapSpec(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    width: int
-    height: int
-    walls: list[Cell] = []
-    decor: list[Decor] = []
-
-    @property
-    def blocked(self) -> list[Cell]:
-        """Murs et décor qui bloque : les cases où l'on ne peut ni aller ni passer."""
-        extra = [d.at for d in self.decor if d.blocks and d.at not in self.walls]
-        return [*self.walls, *extra]
 
 
 class Combat:

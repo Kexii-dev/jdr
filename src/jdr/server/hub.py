@@ -9,10 +9,7 @@ from fastapi import WebSocket
 from jdr.core.game import GameService
 from jdr.core.state import GameState
 from jdr.gm.story import Story, build_story
-from jdr.rules.dnd5e.combat.narration import narrate
-from jdr.rules.dnd5e.combat.reducers import encounter
-from jdr.rules.dnd5e.state import system_state
-from jdr.rules.dnd5e.views import player_view, tv_view
+from jdr.rules.system import rules_for
 
 
 @dataclass(eq=False)
@@ -51,10 +48,12 @@ class Hub:
 
 
 def view_for(client: Client, state: GameState, log: list[str]) -> dict[str, Any]:
+    system = rules_for(state)
     if client.role == "tv":
-        return {"type": "tv", "view": tv_view(state, log)}
+        return {"type": "tv", "view": {**system.tv_view(state, log), "system": system.system_id}}
     assert client.player_id is not None
-    return {"type": "player", "view": player_view(state, client.player_id)}
+    view = system.player_view(state, client.player_id)
+    return {"type": "player", "view": {**view, "system": system.system_id}}
 
 
 def add_story(
@@ -71,21 +70,10 @@ def add_story(
     view["gm"] = {"enabled": gm_enabled, "busy": busy, "scene": story.scene_id}
     view["journal"] = story.journal()
     if client.role == "player":
-        enc = system_state(state).encounter
-        in_combat = enc is not None and not enc.over
+        in_combat = rules_for(state).in_combat(state)
         view["can_speak"] = gm_enabled and bool(view["characters"]) and not in_combat
 
 
 def journal(service: GameService, state: GameState) -> list[str]:
     """Narration de la dernière rencontre, pour la TV."""
-    if system_state(state).encounter is None:
-        return []
-    enc = encounter(state)
-    lines: list[str] = []
-    started = False
-    for stored in service.store.load(state.game_id):
-        if stored.event.type == "dnd5e.encounter_started":
-            lines, started = [], True
-        if started and (line := narrate(enc, stored.event)):
-            lines.append(line.strip())
-    return lines
+    return rules_for(state).battle_log(service, state)
