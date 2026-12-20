@@ -121,3 +121,12 @@ def test_tutoriel_premiers_pas_et_detroussage() -> None:
     assert state.purses["aria"] == 0
     assert set(system.inventory(state, "aria")) == set(keep)
     assert system.inventory(state, "aria")["chain-mail"][1]  # toujours équipée
+
+
+def test_outils_du_mj_sans_grammaire_stricte() -> None:
+    """Trop d'outils stricts font refuser l'appel par l'API (grammaire trop grande)."""
+    from jdr.gm.tools import all_tool_definitions
+
+    for system in rule_systems().values():
+        tools = all_tool_definitions(system)
+        assert tools and not any(t.get("strict") for t in tools)
