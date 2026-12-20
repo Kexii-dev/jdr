@@ -1,0 +1,210 @@
+import pytest
+
+from jdr.core.draft import Draft
+from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.store import EventStore, InMemoryEventStore
+from jdr.rules.dnd5e import CharacterSpec, Dnd5e
+from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
+from jdr.rules.dnd5e.combat.engine import apply_damage, find_path
+from jdr.rules.dnd5e.combat.events import AttackMade, DeathSaveMade, EncounterEnded
+from jdr.rules.dnd5e.combat.model import distance
+
+ARIA = CharacterSpec(
+    character_id="aria",
+    player_id=None,
+    name="Aria",
+    class_id="fighter",
+    species_id="human",
+    background_id="soldier",
+    base_scores={"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
+    ability_bonus={"str": 2, "con": 1},
+    class_skills=["perception", "survival"],
+)
+CARTE = MapSpec(width=10, height=6, walls=[(4, 0), (4, 1), (4, 2), (4, 3)])
+
+
+def partie(store: EventStore | None = None, seed: int = 1) -> tuple[Combat, Dnd5e, str]:
+    service = GameService(store or InMemoryEventStore())
+    gid = service.create_game("Test", seed=seed).game_id
+    rules = Dnd5e(service)
+    rules.create_character(gid, ARIA)
+    for item in ("chain-mail", "longsword", "shield"):
+        rules.give_item(gid, "aria", item)
+        rules.equip(gid, "aria", item)
+    return Combat(service), rules, gid
+
+
+def debut(combat: Combat, gid: str, aria: tuple[int, int], *monstres: CombatantSpec) -> None:
+    combat.start(
+        gid,
+        CARTE,
+        [
+            CombatantSpec(combatant_id="aria", character_id="aria", pos=aria, initiative=30),
+            *monstres,
+        ],
+    )
+
+
+def loup(cid: str, pos: tuple[int, int]) -> CombatantSpec:
+    return CombatantSpec(combatant_id=cid, monster_id="wolf", pos=pos, initiative=1)
+
+
+def events_of[T](combat: Combat, gid: str, cls: type[T]) -> list[T]:
+    return [s.event for s in combat.service.store.load(gid) if isinstance(s.event, cls)]
+
+
+def test_distance_en_pieds() -> None:
+    assert distance((0, 0), (1, 1)) == 5
+    assert distance((0, 0), (3, 1)) == 15
+
+
+def test_debut_initiative_et_tour_du_joueur() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    enc = combat.encounter(gid)
+    assert enc.order == ["aria", "w1"]
+    assert enc.active.combatant_id == "aria"
+    assert enc.combatants["aria"].ac == 18
+    assert enc.combatants["aria"].movement_left == 30
+    assert enc.combatants["w1"].hp == 11
+
+
+def test_initiative_tiree_aux_des() -> None:
+    combat, _, gid = partie()
+    combat.start(
+        gid,
+        CARTE,
+        [
+            CombatantSpec(combatant_id="aria", character_id="aria", pos=(0, 5)),
+            CombatantSpec(combatant_id="w1", monster_id="wolf", pos=(9, 0)),
+        ],
+    )
+    enc = combat.encounter(gid)
+    assert sorted(enc.order) == ["aria", "w1"]
+    first, second = (enc.combatants[c].initiative for c in enc.order)
+    assert first >= second
+
+
+def test_deplacement_et_refus() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    combat.move(gid, "aria", [(1, 5), (2, 4)])
+    assert combat.encounter(gid).combatants["aria"].pos == (2, 4)
+    assert combat.encounter(gid).combatants["aria"].movement_left == 20
+    with pytest.raises(CommandError, match="une case à la fois"):
+        combat.move(gid, "aria", [(4, 4)])
+    with pytest.raises(CommandError, match="infranchissable"):
+        combat.move(gid, "aria", [(3, 3), (4, 3)])
+    with pytest.raises(CommandError, match="mouvement"):
+        combat.move(gid, "aria", [(3, 4), (4, 4), (5, 4), (6, 4), (7, 4)])
+    with pytest.raises(CommandError, match="tour"):
+        combat.move(gid, "w1", [(8, 0)])
+
+
+def test_chemin_contourne_le_mur() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (2, 0), loup("w1", (9, 0)))
+    enc = combat.encounter(gid)
+    path = find_path(enc, enc.combatants["aria"], lambda c: c == (6, 0))
+    assert path is not None and (4, 4) in path and path[-1] == (6, 0)
+
+
+def test_attaque_hors_de_portee_et_action_unique() -> None:
+    combat, _, gid = partie()
+    ogre = CombatantSpec(combatant_id="w1", monster_id="ogre", pos=(9, 5), initiative=1)
+    debut(combat, gid, (5, 5), ogre)
+    with pytest.raises(CommandError, match="atteindre"):
+        combat.attack(gid, "aria", "w1")
+    combat.move(gid, "aria", [(6, 5), (7, 5), (8, 5)])
+    combat.attack(gid, "aria", "w1")
+    with pytest.raises(CommandError, match="déjà utilisée"):
+        combat.attack(gid, "aria", "w1")
+    attack = events_of(combat, gid, AttackMade)[-1]
+    assert attack.bonus == 5 and attack.total == attack.natural + 5
+
+
+def test_attaque_d_opportunite_et_desengagement() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (5, 5), loup("w1", (6, 5)))
+    combat.move(gid, "aria", [(4, 5)])
+    opportunites = [a for a in events_of(combat, gid, AttackMade) if a.opportunity]
+    assert len(opportunites) == 1 and opportunites[0].attacker_id == "w1"
+    assert combat.encounter(gid).combatants["w1"].reaction_used
+
+    combat2, _, gid2 = partie()
+    debut(combat2, gid2, (5, 5), loup("w1", (6, 5)))
+    combat2.take_action(gid2, "aria", "disengage")
+    combat2.move(gid2, "aria", [(4, 5)])
+    assert not [a for a in events_of(combat2, gid2, AttackMade) if a.opportunity]
+
+
+def _degats(combat: Combat, gid: str, target: str, amount: int, critical: bool = False) -> None:
+    def decide(state, roller: Roller):  # type: ignore[no-untyped-def]
+        apply_damage(Draft(state, roller), target, amount, "slashing", critical)
+        return []
+
+    combat.service.execute(gid, decide)
+
+
+def test_degats_inconscience_et_sauvegardes_contre_la_mort() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    _degats(combat, gid, "aria", 12)
+    aria = combat.encounter(gid).combatants["aria"]
+    assert aria.hp == 0 and "unconscious" in aria.conditions and not aria.dead
+    _degats(combat, gid, "aria", 3, critical=True)
+    assert events_of(combat, gid, DeathSaveMade)[-1].failures == 2
+    _degats(combat, gid, "aria", 3)
+    assert combat.encounter(gid).combatants["aria"].dead
+
+
+def test_degats_massifs_tuent_net() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    _degats(combat, gid, "aria", 24)  # 12 PV + 12 au-delà = PV max
+    assert combat.encounter(gid).combatants["aria"].dead
+
+
+def test_victoire_et_pv_reportes_sur_la_fiche() -> None:
+    combat, rules, gid = partie()
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    _degats(combat, gid, "aria", 5)
+    _degats(combat, gid, "w1", 50)
+    enc = combat.encounter(gid)
+    assert enc.over and enc.winner == "party"
+    assert events_of(combat, gid, EncounterEnded)[-1].winner == "party"
+    assert rules.character(gid, "aria").hp == 7
+    with pytest.raises(CommandError, match="terminée"):
+        combat.end_turn(gid, "aria")
+
+
+def test_le_monstre_approche_et_attaque() -> None:
+    combat, _, gid = partie()
+    debut(combat, gid, (5, 5), loup("w1", (9, 5)))
+    combat.end_turn(gid, "aria")
+    enc = combat.encounter(gid)
+    assert distance(enc.combatants["w1"].pos, (5, 5)) == 5
+    assert events_of(combat, gid, AttackMade)[-1].attacker_id == "w1"
+    assert enc.active.combatant_id == "aria" and enc.round == 2
+
+
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_combat_complet_rejoue_a_l_identique(store: EventStore, seed: int) -> None:
+    combat, _, gid = partie(store, seed)
+    debut(combat, gid, (2, 4), loup("w1", (8, 1)), loup("w2", (8, 4)))
+    for _ in range(200):
+        enc = combat.encounter(gid)
+        if enc.over:
+            break
+        me = enc.combatants["aria"]
+        target = min(enc.enemies_of(me), key=lambda t: distance(me.pos, t.pos))
+        try:
+            combat.attack(gid, "aria", target.combatant_id)
+        except CommandError:
+            path = find_path(enc, me, lambda c, t=target: distance(c, t.pos) <= 5) or []
+            if path[: me.movement_left // 5]:
+                combat.move(gid, "aria", path[: me.movement_left // 5])
+        if not combat.encounter(gid).over:
+            combat.end_turn(gid, "aria")
+    assert combat.encounter(gid).over
+    assert GameService(store).load(gid) == combat.service.load(gid)

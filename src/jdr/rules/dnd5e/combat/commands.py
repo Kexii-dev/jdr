@@ -1,0 +1,214 @@
+"""Commandes de combat : ce qu'un joueur (ou, plus tard, le MJ IA) peut demander."""
+
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from jdr.core.draft import Draft
+from jdr.core.events import Event
+from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.state import GameState
+from jdr.rules.dnd5e.combat.ai import monster_turn
+from jdr.rules.dnd5e.combat.engine import (
+    advance,
+    in_reach,
+    initiative_bonus,
+    move,
+    needs_input,
+    profiles,
+    resolve_attack,
+    start_turn,
+)
+from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted
+from jdr.rules.dnd5e.combat.model import Cell, Combatant, Encounter, Team, distance
+from jdr.rules.dnd5e.combat.reducers import encounter
+from jdr.rules.dnd5e.data import srd
+from jdr.rules.dnd5e.state import system_state
+
+
+class CombatantSpec(BaseModel):
+    """Un participant : un personnage (`character_id`) ou un monstre du SRD (`monster_id`)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    combatant_id: str
+    pos: Cell
+    character_id: str | None = None
+    monster_id: str | None = None
+    name: str | None = None
+    team: Team | None = None
+    initiative: int | None = None
+
+
+class MapSpec(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    width: int
+    height: int
+    walls: list[Cell] = []
+
+
+class Combat:
+    def __init__(self, service: GameService) -> None:
+        self.service = service
+
+    def encounter(self, game_id: str) -> Encounter:
+        enc = system_state(self.service.load(game_id)).encounter
+        if enc is None:
+            raise CommandError("Aucune rencontre en cours.")
+        return enc
+
+    def _run(self, game_id: str, body: Callable[[Draft], None]) -> Encounter:
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            body(Draft(state, roller))
+            return []
+
+        state = self.service.execute(game_id, decide)
+        enc = system_state(state).encounter
+        assert enc is not None
+        return enc
+
+    def start(self, game_id: str, battle_map: MapSpec, specs: list[CombatantSpec]) -> Encounter:
+        data = srd()
+
+        def body(draft: Draft) -> None:
+            sys = system_state(draft.state)
+            if sys.encounter is not None and not sys.encounter.over:
+                raise CommandError("Une rencontre est déjà en cours.")
+            ids = [s.combatant_id for s in specs]
+            if len(set(ids)) != len(ids) or len({s.pos for s in specs}) != len(specs):
+                raise CommandError("Identifiants ou positions en double.")
+            combatants = []
+            for s in specs:
+                if not (0 <= s.pos[0] < battle_map.width and 0 <= s.pos[1] < battle_map.height):
+                    raise CommandError(f"{s.combatant_id} est hors de la carte.")
+                if s.character_id is not None:
+                    pc = sys.characters.get(s.character_id)
+                    if pc is None:
+                        raise CommandError(f"Personnage inconnu : {s.character_id}.")
+                    combatants.append(
+                        Combatant(
+                            combatant_id=s.combatant_id,
+                            name=s.name or pc.name,
+                            team=s.team or "party",
+                            kind="pc",
+                            ref=pc.character_id,
+                            pos=s.pos,
+                            hp=pc.hp,
+                            hp_max=pc.hp_max,
+                            ac=pc.armor_class,
+                            speed=pc.speed,
+                        )
+                    )
+                elif s.monster_id is not None and s.monster_id in data.monsters:
+                    m = data.monsters[s.monster_id]
+                    combatants.append(
+                        Combatant(
+                            combatant_id=s.combatant_id,
+                            name=s.name or m.name,
+                            team=s.team or "enemies",
+                            kind="monster",
+                            ref=m.id,
+                            pos=s.pos,
+                            hp=m.hp or 1,
+                            hp_max=m.hp or 1,
+                            ac=m.ac or 10,
+                            speed=m.speed or 30,
+                        )
+                    )
+                else:
+                    raise CommandError(f"Monstre ou personnage manquant pour {s.combatant_id}.")
+            rolled = []
+            for c, s in zip(combatants, specs, strict=True):
+                total = s.initiative
+                if total is None:
+                    bonus = initiative_bonus(c, sys)
+                    expr = f"1d20{bonus:+d}"
+                    total = draft.roll(c.combatant_id, expr, reason="initiative").total
+                rolled.append(c.model_copy(update={"initiative": total}))
+            order = [
+                c.combatant_id
+                for c in sorted(
+                    rolled, key=lambda c: (-c.initiative, -initiative_bonus(c, sys), c.combatant_id)
+                )
+            ]
+            draft.emit(
+                EncounterStarted(
+                    width=battle_map.width,
+                    height=battle_map.height,
+                    walls=list(battle_map.walls),
+                    combatants=rolled,
+                    order=order,
+                )
+            )
+            start_turn(draft, order[0], 1)
+            first = encounter(draft.state).active
+            if not needs_input(first):
+                if first.kind == "monster":
+                    monster_turn(draft, first.combatant_id)
+                advance(draft, monster_turn)
+
+        return self._run(game_id, body)
+
+    # --- Actions du combattant actif ------------------------------------------
+
+    def _turn_of(self, draft: Draft, combatant_id: str) -> Combatant:
+        enc = encounter(draft.state)
+        if enc.over:
+            raise CommandError("La rencontre est terminée.")
+        if enc.active.combatant_id != combatant_id:
+            raise CommandError(f"Ce n'est pas le tour de {combatant_id}.")
+        c = enc.active
+        if not c.can_act:
+            raise CommandError("Ce combattant ne peut pas agir.")
+        return c
+
+    def move(self, game_id: str, combatant_id: str, path: list[Cell]) -> Encounter:
+        def body(draft: Draft) -> None:
+            self._turn_of(draft, combatant_id)
+            if not path:
+                raise CommandError("Chemin vide.")
+            move(draft, combatant_id, path)
+
+        return self._run(game_id, body)
+
+    def attack(
+        self, game_id: str, combatant_id: str, target_id: str, weapon: str | None = None
+    ) -> Encounter:
+        def body(draft: Draft) -> None:
+            c = self._turn_of(draft, combatant_id)
+            if c.action_used:
+                raise CommandError("L'action de ce tour est déjà utilisée.")
+            target = encounter(draft.state).combatants.get(target_id)
+            if target is None or target.dead:
+                raise CommandError("Cible invalide.")
+            options = [p for p in profiles(draft, c) if weapon in (None, p.weapon)]
+            usable = [p for p in options if in_reach(c, target, p)]
+            if not usable:
+                raise CommandError("Aucune arme équipée ne peut atteindre cette cible.")
+            draft.emit(ActionTaken(combatant_id=combatant_id, action="attack"))
+            resolve_attack(draft, combatant_id, target_id, usable[0])
+
+        return self._run(game_id, body)
+
+    def take_action(
+        self, game_id: str, combatant_id: str, action: Literal["dash", "dodge", "disengage"]
+    ) -> Encounter:
+        def body(draft: Draft) -> None:
+            c = self._turn_of(draft, combatant_id)
+            if c.action_used:
+                raise CommandError("L'action de ce tour est déjà utilisée.")
+            draft.emit(ActionTaken(combatant_id=combatant_id, action=action))
+
+        return self._run(game_id, body)
+
+    def end_turn(self, game_id: str, combatant_id: str) -> Encounter:
+        def body(draft: Draft) -> None:
+            self._turn_of(draft, combatant_id)
+            advance(draft, monster_turn)
+
+        return self._run(game_id, body)
+
+
+__all__ = ["Combat", "CombatantSpec", "MapSpec", "distance"]

@@ -1,0 +1,100 @@
+"""Rencontre, carte et combattants."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Cell = tuple[int, int]
+Team = Literal["party", "enemies"]
+FEET_PER_CELL = 5
+
+
+def distance(a: Cell, b: Cell) -> int:
+    """Distance en pieds : chaque case, diagonale comprise, vaut 5 pieds."""
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1])) * FEET_PER_CELL
+
+
+class Combatant(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    combatant_id: str
+    name: str
+    team: Team
+    kind: Literal["pc", "monster"]
+    ref: str = Field(description="Identifiant du personnage ou du monstre du SRD")
+    pos: Cell
+    hp: int
+    hp_max: int
+    ac: int
+    speed: int
+    initiative: int = 0
+    conditions: frozenset[str] = frozenset()
+    movement_left: int = 0
+    action_used: bool = False
+    reaction_used: bool = False
+    death_successes: int = 0
+    death_failures: int = 0
+
+    @property
+    def dead(self) -> bool:
+        return "dead" in self.conditions
+
+    @property
+    def down(self) -> bool:
+        """Hors de combat : mort ou à 0 PV."""
+        return self.dead or self.hp <= 0
+
+    @property
+    def can_act(self) -> bool:
+        return not self.down
+
+
+class Encounter(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    width: int
+    height: int
+    walls: frozenset[Cell] = frozenset()
+    combatants: dict[str, Combatant]
+    order: list[str] = Field(default_factory=list, description="Ordre d'initiative")
+    turn: int = 0
+    round: int = 1
+    winner: Team | None = None
+
+    @property
+    def active(self) -> Combatant:
+        return self.combatants[self.order[self.turn]]
+
+    @property
+    def over(self) -> bool:
+        return self.winner is not None
+
+    def at(self, cell: Cell) -> Combatant | None:
+        for c in self.combatants.values():
+            if c.pos == cell and not c.dead:
+                return c
+        return None
+
+    def inside(self, cell: Cell) -> bool:
+        return 0 <= cell[0] < self.width and 0 <= cell[1] < self.height
+
+    def enemies_of(self, c: Combatant) -> list[Combatant]:
+        return [o for o in self.combatants.values() if o.team != c.team and not o.down]
+
+    def render(self, coords: bool = True) -> str:
+        """Carte en texte : # mur, lettre = combattant (majuscule = groupe), _ = à terre."""
+        rows = ["   " + "".join(str(x % 10) for x in range(self.width))] if coords else []
+        for y in range(self.height):
+            row = ""
+            for x in range(self.width):
+                who = self.at((x, y))
+                if (x, y) in self.walls:
+                    row += "#"
+                elif who is not None:
+                    letter = who.name[0]
+                    letter = letter.upper() if who.team == "party" else letter.lower()
+                    row += "_" if who.down else letter
+                else:
+                    row += "."
+            rows.append(f"{y:2} {row}" if coords else row)
+        return "\n".join(rows)
