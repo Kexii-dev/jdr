@@ -217,13 +217,17 @@ def _describe(schema: dict[str, Any], params: dict[str, str]) -> dict[str, Any]:
 def tool_definitions(
     schemas: dict[str, dict[str, Any]], texts: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Définitions d'outils pour l'API, dans l'ordre des schémas (stable, pour le cache)."""
+    """Définitions d'outils pour l'API, dans l'ordre des schémas (stable, pour le cache).
+
+    Pas de `strict` : avec une trentaine d'outils, la grammaire compilée dépasse la limite
+    de l'API (400 « compiled grammar is too large »). Les arguments sont validés côté
+    serveur par pydantic, et une erreur est renvoyée au modèle, qui corrige son appel.
+    """
     return [
         {
             "name": name,
             "description": texts[name]["description"],
             "input_schema": _describe(schema, texts[name]["params"]),
-            "strict": True,
         }
         for name, schema in schemas.items()
     ]

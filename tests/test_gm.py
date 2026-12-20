@@ -81,11 +81,11 @@ def play(gm: GameMaster, service: GameService, game: str, trigger: Any = "start"
 # --- Outils ---------------------------------------------------------------
 
 
-def test_definitions_strictes_et_traduites() -> None:
+def test_definitions_completes_et_traduites() -> None:
     defs = all_tool_definitions(rule_systems()["dnd5e"])
     assert [d["name"] for d in defs] == [*SCHEMAS, *DND_SCHEMAS]
     for d in defs:
-        assert d["strict"] is True and d["description"]
+        assert "strict" not in d and d["description"]
         schema = d["input_schema"]
         assert schema["additionalProperties"] is False
         assert set(schema["required"]) == set(schema["properties"])
