@@ -13,6 +13,7 @@ from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter, distance
 from jdr.rules.dnd5e.data import label, srd
+from jdr.rules.dnd5e.progression import next_threshold
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
 
@@ -111,6 +112,7 @@ def _sheet(c: Character, hp: int | None = None) -> list[View]:
                     "value": f"+{c.proficiency}",
                     "help": t("dnd5e.help.proficiency"),
                 },
+                {"label": "Expérience", "value": _xp_value(c), "help": t("dnd5e.help.xp")},
             ],
         },
         {
@@ -136,6 +138,11 @@ def _sheet(c: Character, hp: int | None = None) -> list[View]:
             ],
         },
     ]
+
+
+def _xp_value(c: Character) -> str:
+    goal = next_threshold(c.level)
+    return f"{c.xp} XP" if goal is None else f"{c.xp} / {goal} XP"
 
 
 def _item_note(item_id: str) -> str:

@@ -296,5 +296,7 @@
   "dnd5e.items.potion-of-superior-healing": "Potion de soins majeurs",
   "dnd5e.items.potion-of-supreme-healing": "Potion de soins suprêmes",
   "d100.items.tonic": "Élixir d'apothicaire",
-  "d100.items.gnole": "Gnôle de tourbe"
+  "d100.items.gnole": "Gnôle de tourbe",
+  "dnd5e.help.xp": "Points d'expérience. On en gagne en battant des monstres (partagés entre les survivants) et en accomplissant des quêtes. Au seuil indiqué, le personnage monte de niveau : plus de PV, et un meilleur bonus de maîtrise tous les quatre niveaux.",
+  "d100.help.xp": "Expérience. Chaque survivant d'un combat gagné reçoit l'expérience des créatures abattues, et le MJ récompense les épreuves et les quêtes. Hors combat, dépense-la dans « Progression » : un rang de compétence (100 XP par rang visé) ou +5 à une caractéristique."
 }

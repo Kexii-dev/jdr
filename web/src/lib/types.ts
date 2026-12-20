@@ -147,6 +147,21 @@ export interface ShopView {
   sell: ShopLine[];
 }
 
+export interface ProgressOption {
+  kind: string;
+  key: string;
+  label: string;
+  detail: string;
+  cost: number;
+}
+
+export interface ProgressView {
+  xp: number;
+  options: ProgressOption[];
+  /** Coût du moins cher des achats possibles, même hors de portée. */
+  next: number | null;
+}
+
 export interface CharacterView {
   id: string;
   name: string;
@@ -157,6 +172,8 @@ export interface CharacterView {
   purse?: string;
   /** Boutique ouverte par le MJ, hors combat. */
   shop?: ShopView | null;
+  /** Dépense de l'expérience (d100), hors combat. */
+  progress?: ProgressView | null;
   combat: { hp: number; hp_max: number; conditions: string[]; unit?: string } | null;
   your_turn: boolean;
   actions: Action[];

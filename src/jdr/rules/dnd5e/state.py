@@ -15,6 +15,8 @@ from jdr.rules.dnd5e.events import (
     ItemRemoved,
     ItemUnequipped,
     ItemUsed,
+    LevelGained,
+    XpGained,
 )
 
 
@@ -154,3 +156,20 @@ def _check(event: CheckMade, state: GameState) -> GameState:
 def _claimed(event: CharacterClaimed, state: GameState) -> GameState:
     c = _character(state, event.character_id)
     return _with_character(state, c.model_copy(update={"player_id": event.player_id}))
+
+
+@reducer(XpGained)
+def _xp(event: XpGained, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    return _with_character(state, c.model_copy(update={"xp": event.total}))
+
+
+@reducer(LevelGained)
+def _level(event: LevelGained, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    changes = {
+        "level": event.level,
+        "hp_max": c.hp_max + event.hp_gain,
+        "hp": c.hp + event.hp_gain,
+    }
+    return _with_character(state, c.model_copy(update=changes))

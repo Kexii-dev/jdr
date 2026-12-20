@@ -24,6 +24,7 @@ class Character(BaseModel):
     species_id: str
     background_id: str
     level: int
+    xp: int = 0
     base_scores: dict[str, int]
     ability_bonus: dict[str, int]
     skills: frozenset[str]

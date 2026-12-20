@@ -87,3 +87,18 @@ class Healed(Event):
     hp_after: int
     by_id: str
     source: str = Field(description="Objet ou effet qui soigne")
+
+
+@register_event("dnd5e.xp_gained")
+class XpGained(Event):
+    character_id: str
+    amount: int
+    total: int
+    reason: str = ""
+
+
+@register_event("dnd5e.level_gained")
+class LevelGained(Event):
+    character_id: str
+    level: int
+    hp_gain: int

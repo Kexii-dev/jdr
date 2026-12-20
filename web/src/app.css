@@ -196,3 +196,6 @@ input {
 .phone .shop .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
 .phone .purse { color: var(--muted); }
 .phone .shop-banner { display: block; width: 100%; margin: 0.6rem 0; }
+.phone .progress .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }
+.phone .progress .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
+.phone .progress .deal button:not(.primary) { background: var(--panel); color: var(--text); border: 1px solid var(--accent); }

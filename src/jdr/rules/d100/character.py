@@ -32,6 +32,9 @@ class Character(BaseModel):
     dread: int = 0
     taint: int = 0
     troubles: list[str] = []
+    xp: int = 0  # à dépenser
+    xp_total: int = 0
+    advances: dict[str, int] = {}  # achats de +5 par caractéristique
     stigmas: list[str] = []
 
     @property

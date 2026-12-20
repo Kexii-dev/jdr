@@ -116,3 +116,21 @@ class DreadEased(Event):
     dread_after: int
     by_id: str
     source: str
+
+
+@register_event("d100.xp_gained")
+class XpGained(Event):
+    character_id: str
+    amount: int
+    reason: str = ""
+
+
+@register_event("d100.advanced")
+class Advanced(Event):
+    """Expérience dépensée : un rang de compétence ou +5 à une caractéristique."""
+
+    character_id: str
+    kind: Literal["skill", "characteristic"]
+    key: str
+    cost: int
+    wounds_gain: int = 0
