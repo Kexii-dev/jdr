@@ -20,7 +20,7 @@ from importlib.resources.abc import Traversable
 from pydantic import BaseModel, ConfigDict
 
 from jdr.rules.dnd5e.combat import MapSpec
-from jdr.rules.dnd5e.combat.model import Cell
+from jdr.rules.dnd5e.combat.model import Cell, Decor
 
 
 class BattleMap(BaseModel):
@@ -33,12 +33,13 @@ class BattleMap(BaseModel):
     width: int
     height: int
     walls: list[Cell] = []
+    decor: list[Decor] = []
     party_spawns: list[Cell]
     enemy_spawns: list[Cell]
 
     @property
     def spec(self) -> MapSpec:
-        return MapSpec(width=self.width, height=self.height, walls=self.walls)
+        return MapSpec(width=self.width, height=self.height, walls=self.walls, decor=self.decor)
 
 
 class Scene(BaseModel):

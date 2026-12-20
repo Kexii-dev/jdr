@@ -228,3 +228,31 @@ def test_cases_accessibles_pour_le_telephone() -> None:
     assert all(max(abs(x - me.pos[0]), abs(y - me.pos[1])) <= steps for x, y in cells)
     assert not set(cells) & set(enc.walls)
     assert all(enc.at(c) is None for c in cells)
+
+
+def test_le_decor_habille_la_carte_et_bloque_le_passage() -> None:
+    from jdr.rules.dnd5e.combat.engine import reachable
+    from jdr.rules.dnd5e.combat.model import Decor
+    from jdr.rules.dnd5e.views import encounter_view
+
+    carte = MapSpec(
+        width=6,
+        height=3,
+        decor=[Decor(kind="barrel", at=(1, 1)), Decor(kind="door", at=(1, 0))],
+    )
+    assert carte.blocked == [(1, 1)]
+    combat, _, gid = partie()
+    combat.start(
+        gid,
+        carte,
+        [
+            CombatantSpec(combatant_id="aria", character_id="aria", pos=(0, 1), initiative=30),
+            loup("w1", (5, 2)),
+        ],
+    )
+    enc = combat.encounter(gid)
+    assert (1, 1) not in reachable(enc, enc.active)
+    assert (1, 0) in reachable(enc, enc.active)
+    view = encounter_view(enc)
+    assert {"kind": "barrel", "x": 1, "y": 1} in view["decor"]
+    assert [1, 1] in view["walls"] or (1, 1) in view["walls"]

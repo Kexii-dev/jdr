@@ -371,6 +371,10 @@ def test_packs_en_donnees() -> None:
         for m in scene.maps:
             assert len(m.party_spawns) >= 2 and len(m.enemy_spawns) >= 4
             assert not set(m.walls) & set(m.party_spawns + m.enemy_spawns)
+            assert m.decor, "chaque carte a un peu de décor"
+            assert not set(m.spec.blocked) & set(m.party_spawns + m.enemy_spawns)
+            assert len({d.at for d in m.decor}) == len(m.decor)
+            assert all(0 <= x < m.width and 0 <= y < m.height for x, y in (d.at for d in m.decor))
     assert [s.scene_id for s in ADV.scenes if s.ending] == ["brumeval"]
     assert "Brumeval" in ADV.lore()
 

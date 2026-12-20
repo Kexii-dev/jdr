@@ -49,6 +49,7 @@ def encounter_view(enc: Encounter | None, state: GameState | None = None) -> Vie
         "width": enc.width,
         "height": enc.height,
         "walls": [list(w) for w in sorted(enc.walls)],
+        "decor": [{"kind": d.kind, "x": d.at[0], "y": d.at[1]} for d in enc.decor],
         "tokens": [_token(c, state) for c in enc.combatants.values()],
         "order": enc.order,
         "active": enc.active.combatant_id if enc.order else None,

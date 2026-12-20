@@ -23,7 +23,15 @@ from jdr.rules.dnd5e.combat.engine import (
     start_turn,
 )
 from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted
-from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter, Team, distance
+from jdr.rules.dnd5e.combat.model import (
+    FEET_PER_CELL,
+    Cell,
+    Combatant,
+    Decor,
+    Encounter,
+    Team,
+    distance,
+)
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.state import system_state
@@ -49,6 +57,13 @@ class MapSpec(BaseModel):
     width: int
     height: int
     walls: list[Cell] = []
+    decor: list[Decor] = []
+
+    @property
+    def blocked(self) -> list[Cell]:
+        """Murs et décor qui bloque : les cases où l'on ne peut ni aller ni passer."""
+        extra = [d.at for d in self.decor if d.blocks and d.at not in self.walls]
+        return [*self.walls, *extra]
 
 
 class Combat:
@@ -142,8 +157,9 @@ class Combat:
                 EncounterStarted(
                     width=battle_map.width,
                     height=battle_map.height,
-                    walls=list(battle_map.walls),
+                    walls=battle_map.blocked,
                     combatants=rolled,
+                    decor=list(battle_map.decor),
                     order=order,
                 )
             )
