@@ -20,6 +20,8 @@ services:
     environment:
       JDR_DATABASE_URL: postgresql://jdr:jdr@db:5432/jdr
       JDR_SECRET_KEY: ${JDR_SECRET_KEY:-change-moi}
+      # Le MJ IA appelle Claude : clé de l'API Anthropic (voir README).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8000:8000"
     depends_on:

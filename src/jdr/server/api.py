@@ -10,15 +10,22 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from jdr.core.game import CommandError, GameService
+from jdr.gm.events import PlayerSpoke, SceneStarted
+from jdr.gm.scenes import BRUMEVAL
+from jdr.gm.story import build_story
 from jdr.rules.dnd5e import Dnd5e
 from jdr.rules.dnd5e.combat import Combat
+from jdr.rules.dnd5e.combat.ai import monster_turn
+from jdr.rules.dnd5e.combat.engine import MonsterTurn
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import tv_view
+from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
 from jdr.server.tokens import device_token, new_room_code, read_token
 
 router = APIRouter()
+MAX_SPEECH = 500
 
 
 def get_service(request: Request) -> GameService:
@@ -86,6 +93,23 @@ async def join(code: str, body: Join, request: Request, service: Service) -> dic
     return {"player_id": player_id, "token": device_token(secret, code, player_id)}
 
 
+@router.post("/api/games/{code}/adventure")
+async def adventure(code: str, request: Request, service: Service) -> dict[str, str]:
+    """Prépare les prétirés et confie la scène du col de Brumeval au MJ IA."""
+    _existing(service, code)
+    desk: GmDesk = request.app.state.desk
+    if not desk.enabled:
+        raise HTTPException(409, "Le MJ IA est désactivé sur ce serveur (JDR_GM=off).")
+    state = service.load(code)
+    events = [s.event for s in service.store.load(code)]
+    if build_story(state, events).scene_id is None:
+        create_pregens(Dnd5e(service), code)
+        service.execute(code, lambda _s, _r: [SceneStarted(scene_id=BRUMEVAL.scene_id)])
+        desk.request(code, "start")
+    await request.app.state.hub.broadcast(service, code)
+    return {"status": "ok"}
+
+
 @router.post("/api/games/{code}/demo")
 async def demo_setup(code: str, request: Request, service: Service) -> dict[str, str]:
     """Le MJ humain prépare les prétirés et lance l'embuscade de gobelins."""
@@ -94,11 +118,16 @@ async def demo_setup(code: str, request: Request, service: Service) -> dict[str,
         create_pregens(Dnd5e(service), code)
         enc = system_state(service.load(code)).encounter
         if enc is None or enc.over:
-            start_ambush(Combat(service), code)
+            start_ambush(Combat(service, request.app.state.monster_ai), code)
     except CommandError as exc:
         raise HTTPException(409, str(exc)) from exc
     await request.app.state.hub.broadcast(service, code)
     return {"status": "ok"}
+
+
+def _fighting(service: GameService, code: str) -> bool:
+    enc = system_state(service.load(code)).encounter
+    return enc is not None and not enc.over
 
 
 def _owns(service: GameService, code: str, player_id: str, character_id: str) -> None:
@@ -108,8 +137,24 @@ def _owns(service: GameService, code: str, player_id: str, character_id: str) ->
         raise CommandError("Ce personnage n'est pas le tien.")
 
 
+def say(service: GameService, code: str, player_id: str, cid: str, text: str) -> None:
+    """Un joueur écrit au MJ ce que fait ou dit son personnage (hors combat)."""
+    text = text.strip()
+    if not text or len(text) > MAX_SPEECH:
+        raise CommandError(f"Message vide ou trop long ({MAX_SPEECH} caractères au plus).")
+    enc = system_state(service.load(code)).encounter
+    if enc is not None and not enc.over:
+        raise CommandError("Pendant le combat, joue ton tour avec les boutons.")
+    event = PlayerSpoke(player_id=player_id, character_id=cid, text=text)
+    service.execute(code, lambda _s, _r: [event])
+
+
 def run_player_command(
-    service: GameService, code: str, player_id: str, msg: dict[str, Any]
+    service: GameService,
+    code: str,
+    player_id: str,
+    msg: dict[str, Any],
+    monster_ai: MonsterTurn = monster_turn,
 ) -> None:
     """Exécute une commande envoyée par un téléphone."""
     action = msg.get("action")
@@ -118,7 +163,10 @@ def run_player_command(
         Dnd5e(service).claim(code, cid, player_id)
         return
     _owns(service, code, player_id, cid)
-    combat = Combat(service)
+    if action == "say":
+        say(service, code, player_id, cid, str(msg.get("text", "")))
+        return
+    combat = Combat(service, monster_ai)
     match action:
         case "move":
             combat.move_to(code, cid, (int(msg["x"]), int(msg["y"])))
@@ -137,6 +185,8 @@ async def websocket(ws: WebSocket, code: str, token: str | None = None) -> None:
     app = ws.app
     service: GameService = app.state.service
     hub: Hub = app.state.hub
+    desk: GmDesk = app.state.desk
+    monster_ai: MonsterTurn = app.state.monster_ai
     if not service.load(code).created:
         await ws.close(code=4404)
         return
@@ -158,13 +208,19 @@ async def websocket(ws: WebSocket, code: str, token: str | None = None) -> None:
             assert client.player_id is not None
             try:
                 async with hub.lock:
+                    fighting = _fighting(service, code)
                     await run_in_threadpool(
-                        run_player_command, service, code, client.player_id, msg
+                        run_player_command, service, code, client.player_id, msg, monster_ai
                     )
+                    over = fighting and not _fighting(service, code)
             except (CommandError, KeyError, ValueError) as exc:
                 await ws.send_json({"type": "error", "message": str(exc)})
                 continue
             await hub.broadcast(service, code)
+            if msg.get("action") == "say":
+                desk.request(code, "players")
+            elif over:
+                desk.request(code, "encounter_over")
     except WebSocketDisconnect:
         pass
     finally:

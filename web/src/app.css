@@ -82,3 +82,19 @@ input {
 .phone dl { display: grid; grid-template-columns: 1fr auto; gap: 0.2em 1em; margin: 0; }
 .phone dd { margin: 0; text-align: right; }
 .phone section { margin-top: 1rem; }
+
+/* Récit du MJ */
+.story { overflow: auto; display: flex; flex-direction: column; gap: 0.5em; }
+.story p { margin: 0; line-height: 1.45; }
+.story p.gm { font-size: 1.05rem; }
+.story p.player { color: #8fb8e6; }
+.story p.whisper { color: var(--accent); font-style: italic; }
+.story p.roll, .story p.info { color: var(--muted); font-size: 0.9rem; }
+.story p.busy { color: var(--muted); font-style: italic; animation: pulse 1.6s infinite; }
+.story.large p.gm { font-size: 1.6rem; }
+.story.large p.player { font-size: 1.2rem; }
+.tv .scene { flex: 1; min-height: 0; background: var(--panel); border-radius: 10px; padding: 1.5rem 2rem; display: flex; flex-direction: column; }
+.phone .story { max-height: 45vh; background: var(--panel); border-radius: 10px; padding: 0.8rem; margin: 1rem 0; }
+.phone .speak { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.phone .speak textarea { flex: 1; min-height: 3em; font: inherit; border-radius: 6px; padding: 0.5em; }
+@keyframes pulse { 50% { opacity: 0.4; } }

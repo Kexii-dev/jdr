@@ -11,6 +11,7 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import (
+    MonsterTurn,
     advance,
     find_path,
     in_reach,
@@ -51,8 +52,11 @@ class MapSpec(BaseModel):
 
 
 class Combat:
-    def __init__(self, service: GameService) -> None:
+    """Commandes de combat. `monster_ai` joue les tours des monstres (règles simples par défaut)."""
+
+    def __init__(self, service: GameService, monster_ai: MonsterTurn = monster_turn) -> None:
         self.service = service
+        self.monster_ai = monster_ai
 
     def encounter(self, game_id: str) -> Encounter:
         enc = system_state(self.service.load(game_id)).encounter
@@ -147,8 +151,8 @@ class Combat:
             first = encounter(draft.state).active
             if not needs_input(first):
                 if first.kind == "monster":
-                    monster_turn(draft, first.combatant_id)
-                advance(draft, monster_turn)
+                    self.monster_ai(draft, first.combatant_id)
+                advance(draft, self.monster_ai)
 
         return self._run(game_id, body)
 
@@ -221,7 +225,7 @@ class Combat:
     def end_turn(self, game_id: str, combatant_id: str) -> Encounter:
         def body(draft: Draft) -> None:
             self._turn_of(draft, combatant_id)
-            advance(draft, monster_turn)
+            advance(draft, self.monster_ai)
 
         return self._run(game_id, body)
 

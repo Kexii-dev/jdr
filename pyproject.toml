@@ -12,6 +12,7 @@ dependencies = [
     "pydantic-settings>=2.6",
     "psycopg[binary]>=3.2",
     "segno>=1.6.6",
+    "anthropic>=2.23.0",
 ]
 
 [dependency-groups]
