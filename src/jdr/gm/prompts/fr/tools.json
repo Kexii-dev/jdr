@@ -1,11 +1,16 @@
 {
   "narrate": {
     "description": "Raconte aux joueurs : le texte s'affiche sur la TV et sur tous les téléphones. C'est le seul moyen de parler à la table. 2 à 6 phrases, au présent, en finissant souvent par une question ou une situation ouverte.",
-    "params": {"text": "Le texte du récit, en français."}
+    "params": {
+      "text": "Le texte du récit, en français."
+    }
   },
   "whisper": {
     "description": "Chuchote une information au seul joueur qui contrôle ce personnage (sur son téléphone) : ce que lui seul perçoit, sait ou ressent.",
-    "params": {"character_id": "Identifiant du personnage.", "text": "Le texte privé."}
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "text": "Le texte privé."
+    }
   },
   "ability_check": {
     "description": "Fait lancer un jet de caractéristique ou de compétence à un personnage, par le moteur de règles. Utilise-le dès que l'issue d'une action est incertaine et qu'un échec aurait une conséquence. Le résultat (réussite ou échec) s'impose à toi.",
@@ -28,19 +33,53 @@
   },
   "roll_dice": {
     "description": "Lance des dés pour le MJ (table aléatoire, réaction d'un PNJ, jet caché). Le moteur fait le tirage ; tu reçois le total.",
-    "params": {"expression": "Expression de dés : 1d20, 2d6+3, 2d20kh1…", "reason": "Pourquoi ce jet, en quelques mots."}
+    "params": {
+      "expression": "Expression de dés : 1d20, 2d6+3, 2d20kh1…",
+      "reason": "Pourquoi ce jet, en quelques mots."
+    }
   },
   "give_item": {
     "description": "Donne un objet du SRD à un personnage (butin, achat, cadeau). Cherche d'abord son identifiant avec search_srd si tu ne le connais pas.",
-    "params": {"character_id": "Identifiant du personnage.", "item_id": "Identifiant SRD de l'objet.", "quantity": "Quantité, au moins 1."}
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant SRD de l'objet.",
+      "quantity": "Quantité, au moins 1."
+    }
   },
   "remove_item": {
     "description": "Retire un objet de l'inventaire d'un personnage (consommé, perdu, donné, volé).",
-    "params": {"character_id": "Identifiant du personnage.", "item_id": "Identifiant SRD de l'objet.", "quantity": "Quantité, au moins 1."}
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant SRD de l'objet.",
+      "quantity": "Quantité, au moins 1."
+    }
   },
   "search_srd": {
     "description": "Cherche des monstres ou des objets du SRD par mot-clé (en anglais ou en français). Renvoie leurs identifiants.",
-    "params": {"kind": "monster ou item.", "query": "Mot-clé, par exemple goblin, épée, rope."}
+    "params": {
+      "kind": "monster ou item.",
+      "query": "Mot-clé, par exemple goblin, épée, rope."
+    }
+  },
+  "change_scene": {
+    "description": "Passe à une scène suivante de l'aventure (voir « Scènes suivantes »), quand la scène en cours est finie. Hors combat seulement. Tu reçois la trame de la nouvelle scène.",
+    "params": {
+      "scene_id": "Identifiant de la scène suivante.",
+      "summary": "Résumé de la scène qui se termine, pour la mémoire de campagne : ce qui s'est passé, les choix des joueurs, les PNJ rencontrés, en 3 à 6 phrases."
+    }
+  },
+  "remember": {
+    "description": "Note un fait à retenir pour toute la campagne : un PNJ et son attitude, une promesse, une dette, un indice trouvé. Une phrase, factuelle.",
+    "params": {
+      "text": "Le fait à retenir."
+    }
+  },
+  "end_adventure": {
+    "description": "Termine l'aventure, seulement dans une scène de fin. Affiche l'épilogue à la table.",
+    "params": {
+      "summary": "Résumé de la dernière scène pour la mémoire de campagne.",
+      "epilogue": "L'épilogue raconté aux joueurs, en quelques phrases."
+    }
   },
   "start_encounter": {
     "description": "Lance un combat sur une des cartes de la scène. Le moteur place le groupe et les monstres, tire l'initiative et joue les monstres ; les joueurs jouent ensuite leurs tours sur leur téléphone. Après cet appel, raconte le début du combat en une ou deux phrases et termine ton tour.",

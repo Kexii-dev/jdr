@@ -16,8 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
-from jdr.gm.events import Narrated
-from jdr.gm.scenes import Scene, prompt_text
+from jdr.gm.events import AdventureEnded, Narrated, NoteAdded, SceneEnded, SceneStarted
+from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import MonsterTurn
@@ -80,6 +80,20 @@ class MonsterGroup(_Input):
     name: str | None = Field(max_length=40)
 
 
+class SceneInput(_Input):
+    scene_id: str
+    summary: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
+class NoteInput(_Input):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class EndInput(_Input):
+    summary: str = Field(min_length=1, max_length=MAX_TEXT)
+    epilogue: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
 class EncounterInput(_Input):
     map_id: str
     monsters: list[MonsterGroup] = Field(min_length=1, max_length=8)
@@ -132,6 +146,9 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "search_srd": _obj(
         {"kind": {"type": "string", "enum": ["monster", "item"]}, "query": {"type": "string"}}
     ),
+    "change_scene": _obj({"scene_id": {"type": "string"}, "summary": {"type": "string"}}),
+    "remember": _obj({"text": {"type": "string"}}),
+    "end_adventure": _obj({"summary": {"type": "string"}, "epilogue": {"type": "string"}}),
     "start_encounter": _obj(
         {
             "map_id": {"type": "string"},
@@ -191,11 +208,13 @@ class ToolBox:
         self,
         service: GameService,
         game_id: str,
+        adventure: Adventure | None,
         scene: Scene | None,
         monster_ai: MonsterTurn = monster_turn,
     ) -> None:
         self.service = service
         self.game_id = game_id
+        self.adventure = adventure
         self.scene = scene
         self.rules = Dnd5e(service)
         self.combat = Combat(service, monster_ai)
@@ -208,6 +227,9 @@ class ToolBox:
             "give_item": self.give_item,
             "remove_item": self.remove_item,
             "search_srd": self.search_srd,
+            "change_scene": self.change_scene,
+            "remember": self.remember,
+            "end_adventure": self.end_adventure,
             "start_encounter": self.start_encounter,
         }
         self.inputs: dict[str, type[_Input]] = {
@@ -219,6 +241,9 @@ class ToolBox:
             "give_item": ItemInput,
             "remove_item": ItemInput,
             "search_srd": SearchInput,
+            "change_scene": SceneInput,
+            "remember": NoteInput,
+            "end_adventure": EndInput,
             "start_encounter": EncounterInput,
         }
 
@@ -317,6 +342,50 @@ class ToolBox:
         if not found:
             return "Aucun résultat."
         return "\n".join(found[:15])
+
+    # --- Aventure et mémoire ----------------------------------------------------
+
+    def _no_fight(self) -> None:
+        enc = system_state(self.service.load(self.game_id)).encounter
+        if enc is not None and not enc.over:
+            raise CommandError("Un combat est en cours : finis-le avant de changer de scène.")
+
+    def change_scene(self, args: SceneInput) -> str:
+        if self.adventure is None or self.scene is None:
+            raise CommandError("Aucune aventure en cours.")
+        if args.scene_id not in self.scene.next:
+            options = ", ".join(self.scene.next) or "aucune (c'est la fin : end_adventure)"
+            raise CommandError(f"Scène impossible depuis ici. Scènes suivantes : {options}.")
+        self._no_fight()
+        nxt = self.adventure.scene(args.scene_id)
+        assert nxt is not None
+        self._emit(
+            SceneEnded(scene_id=self.scene.scene_id, summary=args.summary.strip()),
+            SceneStarted(scene_id=nxt.scene_id, adventure_id=self.adventure.adventure_id),
+        )
+        self.scene = nxt
+        brief = self.adventure.brief(nxt)
+        maps = "\n".join(f"- `{m.map_id}` : {m.description}" for m in nxt.maps)
+        return f"Nouvelle scène : {nxt.title}.\n\n{brief}\n\n## Cartes de combat\n{maps}"
+
+    def remember(self, args: NoteInput) -> str:
+        self._emit(NoteAdded(text=args.text.strip()))
+        return "Noté dans la mémoire de campagne."
+
+    def end_adventure(self, args: EndInput) -> str:
+        if self.adventure is None or self.scene is None:
+            raise CommandError("Aucune aventure en cours.")
+        if not self.scene.ending:
+            raise CommandError("Cette scène n'est pas une fin d'aventure.")
+        self._no_fight()
+        self._emit(
+            SceneEnded(scene_id=self.scene.scene_id, summary=args.summary.strip()),
+            Narrated(text=args.epilogue.strip()),
+            AdventureEnded(
+                adventure_id=self.adventure.adventure_id, epilogue=args.epilogue.strip()
+            ),
+        )
+        return "Aventure terminée. L'épilogue est affiché ; termine ton tour."
 
     # --- Combat ------------------------------------------------------------
 

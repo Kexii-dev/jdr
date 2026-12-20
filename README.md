@@ -94,7 +94,14 @@ Claude, via l'API Anthropic, raconte et arbitre ; il ne détient jamais l'état.
   monstre avec l'IA à règles simples.
 - Hors combat, les joueurs écrivent sur leur téléphone ce que font leurs
   personnages. Les textes envoyés au modèle sont dans `gm/prompts/<langue>/`.
-- Scène d'essai : « Le col de Brumeval » (bouton « Commencer l'aventure » sur la TV).
+- Aventures en données (`gm/packs/<univers>/`) : lore de l'univers, scènes,
+  cartes de combat et trame de chaque scène en Markdown par langue. Le MJ passe
+  d'une scène à l'autre (`change_scene`) et termine l'aventure (`end_adventure`).
+  Aventure fournie : « Le sel de Brumeval » (3 scènes), à lancer depuis la TV.
+- Mémoire de campagne : à chaque fin de scène, le MJ en écrit le résumé ; il
+  note aussi les faits à retenir (`remember`). Le prompt ne garde en détail que
+  la scène en cours et résume les précédentes. Le journal s'affiche sur la TV
+  et les téléphones.
 
 Identifiants : `ant auth login` (ou la variable `ANTHROPIC_API_KEY`, seule
 possibilité dans Docker). Réglages : `JDR_GM=off` pour désactiver le MJ IA,

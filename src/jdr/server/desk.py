@@ -6,6 +6,7 @@ du MJ s'exécute sous le verrou du salon, comme les commandes des joueurs.
 """
 
 import asyncio
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -14,6 +15,8 @@ from fastapi.concurrency import run_in_threadpool
 from jdr.core.game import GameService
 from jdr.gm.orchestrator import GameMaster, Trigger
 from jdr.server.hub import Hub
+
+log = logging.getLogger(__name__)
 
 
 class GmDesk:
@@ -40,7 +43,12 @@ class GmDesk:
         self.hub.gm_busy.add(code)
         task = asyncio.create_task(self._work(code))
         self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        task.add_done_callback(self._done)
+
+    def _done(self, task: asyncio.Task[None]) -> None:
+        self.tasks.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            log.error("Tour du MJ en échec", exc_info=task.exception())
 
     async def _run(self, fn: Callable[[], Any]) -> Any:
         async with self.hub.lock:

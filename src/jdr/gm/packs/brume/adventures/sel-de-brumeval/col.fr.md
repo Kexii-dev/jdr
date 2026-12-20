@@ -13,12 +13,12 @@ On leur a promis 10 pièces d'or chacun à l'arrivée.
   de repérer des traces fraîches ou un reflet de lame avant qu'il ne soit trop tard.
 - Négocier est possible : Grisdent veut le sel (il a une valeur énorme là-haut). Un jet de
   Charisme (Persuasion ou Intimidation) DD 15 peut réduire le péage à un seul sac.
-- Dans la bergerie (carte `bergerie`) : Grisdent (un `goblin-boss`) et deux gobelins guerriers.
-  Butin : une bourse de 25 po, une trousse de soins (`healers-kit`) et une carte griffonnée
-  du col.
+- La bergerie de Grisdent est la scène suivante (`bergerie`) si le groupe veut en finir avec
+  la bande ou suit les fuyards.
 - Maëlle cache un secret : sous le sel, elle transporte une lettre scellée pour le bourgmestre
   de Brumeval. Elle ne la révèle que si on la menace ou si on gagne sa confiance.
 
 ## Fin de la scène
 La scène se termine quand le groupe passe le col (en payant, en négociant, en fuyant ou après
-avoir vaincu les gobelins). Décris alors l'arrivée en vue de Brumeval, puis arrête-toi là.
+avoir vaincu les gobelins) : passe alors à `brumeval`. S'il part à l'assaut de la bande, passe
+à `bergerie`.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Grid from "../lib/Grid.svelte";
+  import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect, type Live } from "../lib/socket";
   import type { Action, PlayerView } from "../lib/types";
@@ -97,6 +98,7 @@
       <p class="muted">Le maître du jeu n'a pas encore préparé de personnages.</p>
     {/if}
 
+    <JournalView journal={view.journal} />
     {#if view.gm.enabled && (view.story.length || view.gm.busy)}
       <Story entries={view.story} busy={view.gm.busy} />
     {/if}

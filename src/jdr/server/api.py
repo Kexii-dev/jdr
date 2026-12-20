@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from jdr.core.game import CommandError, GameService
 from jdr.gm.events import PlayerSpoke, SceneStarted
-from jdr.gm.scenes import BRUMEVAL
+from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
 from jdr.gm.story import build_story
 from jdr.rules.dnd5e import Dnd5e
 from jdr.rules.dnd5e.combat import Combat
@@ -93,10 +93,27 @@ async def join(code: str, body: Join, request: Request, service: Service) -> dic
     return {"player_id": player_id, "token": device_token(secret, code, player_id)}
 
 
+class StartAdventure(BaseModel):
+    adventure_id: str = DEFAULT_ADVENTURE
+
+
+@router.get("/api/adventures")
+def list_adventures() -> list[dict[str, str]]:
+    return [
+        {"id": a.adventure_id, "title": a.title, "pitch": a.pitch, "players": a.players}
+        for a in adventures().values()
+    ]
+
+
 @router.post("/api/games/{code}/adventure")
-async def adventure(code: str, request: Request, service: Service) -> dict[str, str]:
-    """Prépare les prétirés et confie la scène du col de Brumeval au MJ IA."""
+async def adventure(
+    code: str, request: Request, service: Service, body: StartAdventure | None = None
+) -> dict[str, str]:
+    """Prépare les prétirés et confie l'aventure choisie au MJ IA."""
     _existing(service, code)
+    chosen = adventures().get((body or StartAdventure()).adventure_id)
+    if chosen is None:
+        raise HTTPException(404, "Aventure inconnue.")
     desk: GmDesk = request.app.state.desk
     if not desk.enabled:
         raise HTTPException(409, "Le MJ IA est désactivé sur ce serveur (JDR_GM=off).")
@@ -104,7 +121,8 @@ async def adventure(code: str, request: Request, service: Service) -> dict[str, 
     events = [s.event for s in service.store.load(code)]
     if build_story(state, events).scene_id is None:
         create_pregens(Dnd5e(service), code)
-        service.execute(code, lambda _s, _r: [SceneStarted(scene_id=BRUMEVAL.scene_id)])
+        start = SceneStarted(scene_id=chosen.first_scene, adventure_id=chosen.adventure_id)
+        service.execute(code, lambda _s, _r: [start])
         desk.request(code, "start")
     await request.app.state.hub.broadcast(service, code)
     return {"status": "ok"}

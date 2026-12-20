@@ -14,7 +14,7 @@ from jdr.core.game import GameService
 from jdr.core.store import InMemoryEventStore
 from jdr.gm.events import GmTurnEnded, Narrated, PlayerSpoke, SceneStarted
 from jdr.gm.orchestrator import GameMaster, GmConfig
-from jdr.gm.scenes import BRUMEVAL
+from jdr.gm.scenes import adventures
 from jdr.gm.story import build_story
 from jdr.gm.tactics import Tactic, describe, llm_monster_ai, play_tactic
 from jdr.gm.tools import SCHEMAS, ToolBox, tool_definitions
@@ -24,6 +24,8 @@ from jdr.rules.dnd5e.combat import Combat
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
+
+ADV = adventures()["sel-de-brumeval"]
 
 
 def tool_use(name: str, args: dict[str, Any], id_: str = "t1") -> SimpleNamespace:
@@ -56,7 +58,9 @@ def setup_game(service: GameService, player: bool = True) -> str:
     create_pregens(Dnd5e(service), game)
     if player:
         Dnd5e(service).claim(game, "aria", "p1")
-    service.execute(game, lambda _s, _r: [SceneStarted(scene_id="brumeval")])
+    service.execute(
+        game, lambda _s, _r: [SceneStarted(scene_id="col", adventure_id="sel-de-brumeval")]
+    )
     return game
 
 
@@ -89,7 +93,7 @@ def test_definitions_strictes_et_traduites() -> None:
 def test_outils_appellent_le_moteur() -> None:
     service = GameService(InMemoryEventStore())
     game = setup_game(service)
-    box = ToolBox(service, game, BRUMEVAL)
+    box = ToolBox(service, game, ADV, ADV.scene("col"))
 
     text, err = box.run("narrate", {"text": "La pluie tombe."})
     assert not err
@@ -141,7 +145,7 @@ def test_outils_appellent_le_moteur() -> None:
 def test_lancer_un_combat_sur_une_carte_de_la_scene() -> None:
     service = GameService(InMemoryEventStore())
     game = setup_game(service)
-    box = ToolBox(service, game, BRUMEVAL)
+    box = ToolBox(service, game, ADV, ADV.scene("col"))
     text, err = box.run(
         "start_encounter",
         {
@@ -211,6 +215,7 @@ def test_tour_du_mj_avec_outils_et_erreur_corrigee() -> None:
     assert first["fallbacks"] == "default"
     assert first["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert "Grisdent" in first["system"][-1]["text"]
+    assert len([b for b in first["system"] if "cache_control" in b]) == 2
     prompt = first["messages"][0]["content"]
     assert "Je scrute le muret." in prompt and "`aria`" in prompt
 
@@ -318,31 +323,33 @@ def test_salon_parler_au_mj() -> None:
     )
     gm = GameMaster(fake, GmConfig())
     app = create_app(Settings(store="memory", secret_key="t"), InMemoryEventStore(), gm=gm)
-    c = TestClient(app)
-    code = c.post("/api/games", json={}).json()["code"]
-    token = c.post(f"/api/games/{code}/join", json={"name": "David"}).json()["token"]
-    assert c.post(f"/api/games/{code}/adventure").status_code == 200
+    with TestClient(app) as c:
+        code = c.post("/api/games", json={}).json()["code"]
+        token = c.post(f"/api/games/{code}/join", json={"name": "David"}).json()["token"]
+        assert c.post(f"/api/games/{code}/adventure").status_code == 200
 
-    def story() -> list[str]:
-        service: GameService = app.state.service
-        state = service.load(code)
-        return [
-            e.text for e in build_story(state, [s.event for s in service.store.load(code)]).entries
-        ]
+        def story() -> list[str]:
+            service: GameService = app.state.service
+            state = service.load(code)
+            return [
+                e.text
+                for e in build_story(state, [s.event for s in service.store.load(code)]).entries
+            ]
 
-    wait(lambda: "Le col vous attend." in story())
-    with c.websocket_connect(f"/ws/{code}?token={token}") as phone:
-        view = phone.receive_json()["view"]
-        assert view["gm"]["enabled"] and view["can_speak"] is False  # pas encore de personnage
-        phone.send_json({"action": "claim", "character_id": "brann"})
-        view = phone.receive_json()["view"]
-        assert view["can_speak"] is True
-        assert any(e["text"] == "Le col vous attend." for e in view["story"])
-        phone.send_json(
-            {"action": "say", "character_id": "brann", "text": "Je cherche des traces."}
-        )
-        wait(lambda: "Brann, tu trouves des traces." in story())
-    assert "Je cherche des traces." in fake.requests[2]["messages"][0]["content"]
+        wait(lambda: "Le col vous attend." in story())
+        wait(lambda: not app.state.desk.tasks)
+        with c.websocket_connect(f"/ws/{code}?token={token}") as phone:
+            view = phone.receive_json()["view"]
+            assert view["gm"]["enabled"] and view["can_speak"] is False  # pas encore de personnage
+            phone.send_json({"action": "claim", "character_id": "brann"})
+            view = phone.receive_json()["view"]
+            assert view["can_speak"] is True
+            assert any(e["text"] == "Le col vous attend." for e in view["story"])
+            phone.send_json(
+                {"action": "say", "character_id": "brann", "text": "Je cherche des traces."}
+            )
+            wait(lambda: "Brann, tu trouves des traces." in story())
+        assert "Je cherche des traces." in fake.requests[2]["messages"][0]["content"]
 
 
 def wait(ok: Callable[[], bool]) -> None:
@@ -351,3 +358,68 @@ def wait(ok: Callable[[], bool]) -> None:
             return
         time.sleep(0.02)
     raise AssertionError("délai dépassé")
+
+
+# --- Aventure et mémoire de campagne ---------------------------------------------
+
+
+def test_packs_en_donnees() -> None:
+    assert ADV.first_scene == "col"
+    for scene in ADV.scenes:
+        assert ADV.brief(scene).startswith("# Scène")
+        assert all(ADV.scene(n) is not None for n in scene.next)
+        for m in scene.maps:
+            assert len(m.party_spawns) >= 2 and len(m.enemy_spawns) >= 4
+            assert not set(m.walls) & set(m.party_spawns + m.enemy_spawns)
+    assert [s.scene_id for s in ADV.scenes if s.ending] == ["brumeval"]
+    assert "Brumeval" in ADV.lore()
+
+
+def test_scenes_memoire_et_fin_d_aventure() -> None:
+    service = GameService(InMemoryEventStore())
+    game = setup_game(service)
+    box = ToolBox(service, game, ADV, ADV.scene("col"))
+
+    text, err = box.run("end_adventure", {"summary": "x", "epilogue": "y"})
+    assert err and "pas une fin" in text
+    text, err = box.run("change_scene", {"scene_id": "nulle-part", "summary": "x"})
+    assert err and "bergerie" in text
+    assert not box.run("remember", {"text": "Grisdent doit une faveur à Aria."})[1]
+    text, err = box.run(
+        "change_scene", {"scene_id": "brumeval", "summary": "Le groupe a payé le péage."}
+    )
+    assert not err and "Anselme Vary" in text
+    assert box.scene is not None and box.scene.scene_id == "brumeval"
+    text, err = box.run(
+        "end_adventure",
+        {"summary": "Vary a avoué.", "epilogue": "La brume retombe sur Brumeval."},
+    )
+    assert not err, text
+
+    state = service.load(game)
+    story = build_story(state, [s.event for s in service.store.load(game)])
+    assert story.over and story.scene_id == "brumeval"
+    journal = story.journal()
+    assert journal["adventure"] == "Le sel de Brumeval"
+    assert [s["title"] for s in journal["scenes"]] == ["Le col de Brumeval", "Brumeval"]
+    assert journal["notes"] == ["Grisdent doit une faveur à Aria."]
+    assert journal["epilogue"] == "La brume retombe sur Brumeval."
+    assert story.current_scene()[0].kind == "scene"
+
+
+def test_le_prompt_resume_les_scenes_passees() -> None:
+    service = GameService(InMemoryEventStore())
+    game = setup_game(service)
+    box = ToolBox(service, game, ADV, ADV.scene("col"))
+    box.run("narrate", {"text": "Détail de la première scène."})
+    box.run("remember", {"text": "Maëlle cache une lettre."})
+    box.run("change_scene", {"scene_id": "bergerie", "summary": "Embuscade repoussée."})
+    fake = FakeClaude(reply(stop="end_turn"))
+    play(GameMaster(fake), service, game, "players")
+    request = fake.requests[0]
+    prompt = request["messages"][0]["content"]
+    assert "Embuscade repoussée." in prompt and "Maëlle cache une lettre." in prompt
+    assert "Détail de la première scène." not in prompt
+    system = request["system"]
+    assert "Terres de Brume" in system[1]["text"] and "cache_control" in system[1]
+    assert "bergerie des gobelins" in system[2]["text"] and "`brumeval`" in system[2]["text"]

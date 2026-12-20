@@ -19,7 +19,7 @@ from typing import Any, Literal, TypeVar
 from jdr.core.game import GameService
 from jdr.core.state import GameState
 from jdr.gm.events import GmTurnEnded, Narrated
-from jdr.gm.scenes import SCENES, Scene, prompt_text
+from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.gm.story import Story, build_story
 from jdr.gm.tools import ToolBox, tool_definitions
 from jdr.i18n import t
@@ -68,13 +68,26 @@ class GameMaster:
 
     # --- Prompt --------------------------------------------------------------
 
-    def system_blocks(self, scene: Scene | None) -> list[dict[str, Any]]:
-        blocks: list[dict[str, Any]] = [
-            {"type": "text", "text": prompt_text("system.md", self.config.locale)}
-        ]
-        if scene is not None:
+    def system_blocks(
+        self, adventure: Adventure | None, scene: Scene | None
+    ) -> list[dict[str, Any]]:
+        """Du plus stable au moins stable : consignes, univers et aventure, scène."""
+        locale = self.config.locale
+        blocks: list[dict[str, Any]] = [{"type": "text", "text": prompt_text("system.md", locale)}]
+        if adventure is not None:
+            scenes = "\n".join(f"- `{s.scene_id}` : {s.title}" for s in adventure.scenes)
+            text = (
+                f"{adventure.lore(locale)}\n\n# Aventure : {adventure.title}\n"
+                f"{adventure.pitch}\n\nScènes prévues :\n{scenes}\n"
+            )
+            blocks.append({"type": "text", "text": text, "cache_control": {"type": "ephemeral"}})
+        if adventure is not None and scene is not None:
             maps = "\n".join(f"- `{m.map_id}` : {m.description}" for m in scene.maps)
-            text = f"{scene.brief(self.config.locale)}\n\n## Cartes de combat\n{maps}\n"
+            following = ", ".join(f"`{n}`" for n in scene.next) or "aucune, c'est la fin"
+            text = (
+                f"{adventure.brief(scene, locale)}\n\n## Cartes de combat\n{maps or 'aucune'}\n"
+                f"\n## Scènes suivantes\n{following}\n"
+            )
             blocks.append({"type": "text", "text": text})
         blocks[-1]["cache_control"] = {"type": "ephemeral"}
         return blocks
@@ -109,17 +122,29 @@ class GameMaster:
         else:
             parts.append(f"Combat en cours, round {enc.round}, au tour de {enc.active.name}.")
 
-        parts.append("\n# Récit récent (du plus ancien au plus récent)")
-        for e in story.entries[-self.config.story_lines :]:
+        if story.summaries or story.notes:
+            parts.append("\n# Mémoire de campagne")
+            for summary in story.summaries:
+                parts.append(f"- Scène « {summary.title} » : {summary.summary}")
+            for note in story.notes:
+                parts.append(f"- À retenir : {note}")
+        if story.over:
+            parts.append(
+                "\nL'aventure est terminée. Réponds brièvement aux joueurs, sans relancer."
+            )
+
+        parts.append("\n# Récit de la scène en cours (du plus ancien au plus récent)")
+        for e in story.current_scene()[-self.config.story_lines :]:
             who = {
                 "gm": "MJ",
                 "whisper": "MJ, en privé",
                 "player": e.who or "joueur",
                 "roll": "jet",
                 "info": "moteur",
+                "scene": "scène",
             }[e.kind]
             parts.append(f"[{who}] {e.text}")
-        if not story.entries:
+        if not story.current_scene():
             parts.append("(rien encore)")
 
         parts.append("\n# À toi")
@@ -163,9 +188,9 @@ class GameMaster:
         state = await run(lambda: service.load(game_id))
         events = await run(lambda: [s.event for s in service.store.load(game_id)])
         story = build_story(state, events)
-        scene = SCENES.get(story.scene_id or "")
-        toolbox = ToolBox(service, game_id, scene, self.monster_ai)
-        system = self.system_blocks(scene)
+        adventure, scene = story.adventure, story.scene
+        toolbox = ToolBox(service, game_id, adventure, scene, self.monster_ai)
+        system = self.system_blocks(adventure, scene)
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": self.turn_prompt(state, story, trigger)}
         ]
