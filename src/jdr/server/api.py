@@ -25,6 +25,7 @@ from jdr.rules.dnd5e.views import tv_view
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
 from jdr.server.tokens import device_token, new_room_code, read_token
+from jdr.tts import MAX_TEXT, Narrator
 
 router = APIRouter()
 MAX_SPEECH = 500
@@ -66,6 +67,28 @@ def get_game(code: str, service: Service) -> dict[str, Any]:
     _existing(service, code)
     state = service.load(code)
     return tv_view(state, journal(service, state))
+
+
+@router.get("/api/server")
+def server_info(request: Request) -> dict[str, int | bool | None]:
+    """Ce que les écrans doivent savoir du serveur : port https, voix du MJ."""
+    return {
+        "https_port": request.app.state.settings.https_port,
+        "voice": request.app.state.narrator.available,
+    }
+
+
+class Speech(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
+@router.post("/api/tts")
+def tts(body: Speech, request: Request) -> Response:
+    """Lit un texte avec la voix du MJ (WAV), pour les TV qui ne savent pas parler."""
+    narrator: Narrator = request.app.state.narrator
+    if not narrator.available:
+        raise HTTPException(503, "Aucune voix installée sur le serveur.")
+    return Response(narrator.speak(body.text), media_type="audio/wav")
 
 
 @router.get("/api/games/{code}/qr.svg")

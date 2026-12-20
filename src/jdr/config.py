@@ -20,6 +20,20 @@ class Settings(BaseSettings):
     gm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     gm_tactics: bool = Field(default=True, description="Les monstres jouent avec Claude")
     gm_tactics_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    port: int = Field(default=8000, description="Port http du salon")
+    https_port: int | None = Field(
+        default=None,
+        description="Port https (certificat local auto-signé) ; nécessaire à la dictée",
+    )
+    https_hosts: list[str] = Field(
+        default_factory=list,
+        description="Noms ou adresses IP en plus dans le certificat (ex. l'IP du PC sur le Wi-Fi)",
+    )
+    cert_dir: str = Field(default="certs", description="Dossier du certificat local")
+    voice_model: str = Field(
+        default="voices/fr_FR-tom-medium.onnx",
+        description="Voix Piper du MJ sur la TV (absente : la TV essaie sa propre voix)",
+    )
     secret_key: str = Field(
         default="dev-change-me", description="Signe les jetons d'appareil (à changer en prod)"
     )

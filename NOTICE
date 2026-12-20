@@ -25,3 +25,8 @@ sont des marques de Wizards of the Coast.
 Les portraits des personnages sont dessinés par la bibliothèque DiceBear
 (https://www.dicebear.com, licence MIT, Florian Körner) avec le style
 « Lorelei » de Lisa Wischofsky, placé dans le domaine public (CC0 1.0).
+
+La voix du maître du jeu est fabriquée par Piper (https://github.com/OHF-Voice/piper1-gpl,
+licence GPL-3.0-or-later) avec la voix « fr_FR-tom-medium »
+(https://huggingface.co/rhasspy/piper-voices), entraînée sur le jeu de
+données French-tts-model-piper de Tjiho, sous licence AGPL-3.0.

@@ -2,7 +2,7 @@
 // Les deux passent par l'API Web Speech du navigateur : rien à installer,
 // aucun service à payer. La qualité dépend des voix du système.
 
-export const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+export const canSpeak = typeof window !== "undefined" && !!window.speechSynthesis;
 
 /** Voix françaises disponibles, les plus naturelles d'abord. */
 export function frenchVoices(): SpeechSynthesisVoice[] {

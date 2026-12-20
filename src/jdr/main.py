@@ -23,6 +23,7 @@ from jdr.rules.dnd5e.combat.engine import MonsterTurn
 from jdr.server.api import router
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Hub
+from jdr.tts import Narrator
 
 STATIC = Path(__file__).parent / "static"
 
@@ -60,6 +61,7 @@ def create_app(
     settings: Settings | None = None,
     store: EventStore | None = None,
     gm: GameMaster | None = None,
+    narrator: Narrator | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     monster_ai: MonsterTurn = monster_turn
@@ -85,6 +87,7 @@ def create_app(
     app.state.hub = Hub()
     app.state.monster_ai = monster_ai
     app.state.desk = GmDesk(gm, app.state.hub, app.state.service)
+    app.state.narrator = narrator or Narrator(Path(settings.voice_model))
 
     @app.get("/health")
     def health(settings: Annotated[Settings, Depends(get_settings)]) -> Health:
