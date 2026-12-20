@@ -13,3 +13,7 @@
   sanglant : armure et endurance absorbent les coups, mais à zéro blessure un personnage
   s'effondre avec une séquelle, parfois mortelle. Les séquelles restent : décris-les ensuite.
 - Préfère une issue sans combat quand la fiction s'y prête (fuite, ruse, reddition).
+- Face à l'horreur, fais passer `fear_test` ; face aux ténèbres, `taint_test`. Les troubles et
+  les stigmates qui en sortent sont durables : fais-les vivre dans le récit.
+- Le sursis appartient aux joueurs : ils relancent eux-mêmes un test raté depuis leur
+  téléphone, et le moteur dépense un point tout seul pour leur éviter la mort.

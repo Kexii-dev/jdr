@@ -1,5 +1,7 @@
 """Événements du système d100."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from jdr.core.events import Event, register_event
@@ -39,6 +41,7 @@ class TestMade(Event):
     success: bool
     margin: int
     double: bool = False
+    reroll: bool = Field(default=False, description="Relance payée d'un point de sursis")
 
 
 @register_event("d100.item_given")
@@ -60,3 +63,29 @@ class ItemEquipped(Event):
     character_id: str
     item_id: str
     equipped: bool = True
+
+
+@register_event("d100.dread_gained")
+class DreadGained(Event):
+    """L'horreur ronge le personnage ; au seuil, elle laisse un trouble durable."""
+
+    character_id: str
+    amount: int
+    total: int
+    trouble: str | None = None
+
+
+@register_event("d100.taint_gained")
+class TaintGained(Event):
+    """Les ténèbres marquent le personnage ; tous les 5 points, un stigmate."""
+
+    character_id: str
+    amount: int
+    total: int
+    stigma: str | None = None
+
+
+@register_event("d100.reprieve_spent")
+class ReprieveSpent(Event):
+    character_id: str
+    reason: Literal["death", "reroll"]

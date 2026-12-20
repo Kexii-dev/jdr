@@ -29,6 +29,15 @@ class Character(BaseModel):
     reprieve: int
     inventory: dict[str, InventoryItem] = {}
     injuries: list[Injury] = []
+    dread: int = 0
+    taint: int = 0
+    troubles: list[str] = []
+    stigmas: list[str] = []
+
+    @property
+    def dread_threshold(self) -> int:
+        """Effroi supportable avant un trouble durable : le dixième de la Volonté."""
+        return max(1, self.characteristics["wil"] // 10)
 
     @property
     def alive(self) -> bool:

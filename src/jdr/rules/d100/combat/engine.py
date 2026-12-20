@@ -27,7 +27,9 @@ from jdr.rules.d100.combat.events import (
 from jdr.rules.d100.combat.model import Encounter, Fighter, Injury, Severity, cells_between
 from jdr.rules.d100.combat.reducers import encounter
 from jdr.rules.d100.data import Location, Weapon, catalog
+from jdr.rules.d100.events import ReprieveSpent
 from jdr.rules.d100.rules import Outcome, clamp, opposed, resolve
+from jdr.rules.d100.state import system_state
 
 NEIGHBOURS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 AIM_BONUS = 10
@@ -241,6 +243,11 @@ def _collapse(draft: Draft, f: Fighter, location: Location, after: int) -> None:
         return
     score = _roll(draft, f.fighter_id, "séquelle") + 10 * -after
     sev = severity(score)
+    pc = system_state(draft.state).characters.get(f.ref)
+    if sev == "fatal" and pc is not None and pc.reprieve > 0:
+        # Un point de sursis arrache le personnage à la mort : la séquelle reste grave.
+        draft.emit(ReprieveSpent(character_id=pc.character_id, reason="death"))
+        sev = "grave"
     draft.emit(
         FighterDown(fighter_id=f.fighter_id, dead=sev == "fatal", injury=injury(location, sev))
     )

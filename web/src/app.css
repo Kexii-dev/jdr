@@ -119,6 +119,7 @@ input {
 .phone .actions button { padding: 0.8rem; }
 .phone .actions button.primary { grid-column: 1 / -1; }
 .phone .hpbar { margin: 0.3rem 0; }
+.phone .offer { display: block; width: 100%; margin: 0.6rem 0; }
 .phone .speak { display: flex; gap: 0.5rem; padding: 0.6rem 1rem; border-top: 1px solid #2c2620; background: var(--bg); }
 .phone .speak textarea { flex: 1; font: inherit; border-radius: 8px; padding: 0.5em; resize: none; }
 .phone .speak button { width: 3rem; font-size: 1.3rem; }
