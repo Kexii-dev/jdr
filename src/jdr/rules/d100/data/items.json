@@ -20,5 +20,14 @@
     "breastplate": {"protection": 3, "covers": ["torso"]},
     "helmet": {"protection": 2, "covers": ["head"]}
   },
-  "gear": ["rations", "candles", "bandages", "herbs", "lockpicks", "rope", "lantern", "arrows", "bolts"]
+  "gear": [
+    "rations", "candles", "bandages", "herbs", "tonic", "gnole",
+    "lockpicks", "rope", "lantern", "arrows", "bolts"
+  ],
+  "consumables": {
+    "bandages": {"skill": "medicine"},
+    "herbs": {"heal": "1d3"},
+    "tonic": {"heal": "1d6"},
+    "gnole": {"calm": 1}
+  }
 }

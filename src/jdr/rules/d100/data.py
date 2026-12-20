@@ -57,12 +57,21 @@ class Creature(_Data):
     agi: int
 
 
+class Consumable(_Data):
+    """Effet d'un objet à usage unique : soin sur un test, soin aux dés, ou apaisement."""
+
+    skill: str | None = None
+    heal: str | None = None
+    calm: int = 0
+
+
 class Catalog(_Data):
     origins: dict[str, Origin]
     vocations: dict[str, Vocation]
     weapons: dict[str, Weapon]
     armor: dict[str, Armor]
     gear: list[str]
+    consumables: dict[str, Consumable]
     creatures: dict[str, Creature]
 
     def is_item(self, item_id: str) -> bool:

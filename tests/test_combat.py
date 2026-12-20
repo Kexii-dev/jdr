@@ -8,6 +8,7 @@ from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
 from jdr.rules.dnd5e.combat.engine import apply_damage, find_path
 from jdr.rules.dnd5e.combat.events import AttackMade, DeathSaveMade, EncounterEnded
 from jdr.rules.dnd5e.combat.model import distance
+from jdr.rules.dnd5e.views import inventory_view
 
 ARIA = CharacterSpec(
     character_id="aria",
@@ -256,3 +257,99 @@ def test_le_decor_habille_la_carte_et_bloque_le_passage() -> None:
     view = encounter_view(enc)
     assert {"kind": "barrel", "x": 1, "y": 1} in view["decor"]
     assert [1, 1] in view["walls"] or (1, 1) in view["walls"]
+
+
+# --- Potions, échanges et inventaire au téléphone ---
+
+BRANN = CharacterSpec(
+    character_id="brann",
+    player_id=None,
+    name="Brann",
+    class_id="ranger",
+    species_id="dwarf",
+    background_id="criminal",
+    base_scores={"str": 12, "dex": 15, "con": 14, "int": 10, "wis": 13, "cha": 8},
+    ability_bonus={"dex": 2, "con": 1},
+    class_skills=["perception", "survival", "nature"],
+)
+
+
+def test_boire_une_potion_hors_combat() -> None:
+    _, rules, gid = partie()
+    rules.give_item(gid, "aria", "potion-of-healing", 2)
+    aria = rules.character(gid, "aria")
+    assert aria.hp == aria.hp_max
+    healed = rules.use_item(gid, "aria", "potion-of-healing")
+    assert healed.amount == 0 and healed.hp_after == aria.hp_max  # déjà au max : rien de plus
+    assert rules.character(gid, "aria").inventory["potion-of-healing"].quantity == 1
+    with pytest.raises(CommandError, match="ne s'utilise pas"):
+        rules.use_item(gid, "aria", "longsword")
+
+
+def test_potion_en_combat_action_bonus_et_relever_un_allie() -> None:
+    combat, rules, gid = partie()
+    rules.create_character(gid, BRANN)
+    rules.give_item(gid, "aria", "potion-of-healing", 2)
+    debut(
+        combat,
+        gid,
+        (0, 5),
+        loup("w1", (9, 0)),
+        CombatantSpec(combatant_id="brann", character_id="brann", pos=(1, 5), initiative=2),
+    )
+    _degats(combat, gid, "brann", 14)
+    brann = combat.encounter(gid).combatants["brann"]
+    assert brann.hp == 0 and "unconscious" in brann.conditions
+    healed = rules.use_item(gid, "aria", "potion-of-healing", "brann")
+    brann = combat.encounter(gid).combatants["brann"]
+    assert brann.hp == healed.amount and "unconscious" not in brann.conditions
+    assert brann.death_failures == 0
+    # Une seule action bonus par tour.
+    with pytest.raises(CommandError, match="action bonus"):
+        rules.use_item(gid, "aria", "potion-of-healing")
+    # L'action reste libre : Aria peut encore foncer.
+    combat.take_action(gid, "aria", "dash")
+
+
+def test_potion_trop_loin_en_combat() -> None:
+    combat, rules, gid = partie()
+    rules.create_character(gid, BRANN)
+    rules.give_item(gid, "aria", "potion-of-healing")
+    debut(
+        combat,
+        gid,
+        (0, 5),
+        loup("w1", (9, 0)),
+        CombatantSpec(combatant_id="brann", character_id="brann", pos=(3, 5), initiative=2),
+    )
+    with pytest.raises(CommandError, match="trop loin"):
+        rules.use_item(gid, "aria", "potion-of-healing", "brann")
+
+
+def test_donner_un_objet_hors_combat_seulement() -> None:
+    combat, rules, gid = partie()
+    rules.create_character(gid, BRANN)
+    rules.hand_over(gid, "aria", "longsword", "brann")
+    assert "longsword" not in rules.character(gid, "aria").inventory
+    assert not rules.character(gid, "brann").inventory["longsword"].equipped
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    with pytest.raises(CommandError, match="pendant le combat"):
+        rules.hand_over(gid, "aria", "shield", "brann")
+
+
+def test_inventaire_au_telephone() -> None:
+    combat, rules, gid = partie()
+    rules.create_character(gid, BRANN)
+    rules.give_item(gid, "aria", "potion-of-healing")
+    state = rules.service.load(gid)
+    items = {i["id"]: i for i in inventory_view(state, rules.character(gid, "aria"))}
+    potion = items["potion-of-healing"]
+    assert potion["label"] == "Potion de soins" and potion["note"] == "Rend 2d4+2 PV"
+    ops = {a["op"] for a in potion["actions"]}
+    assert ops == {"use", "give"}
+    assert {a["op"] for a in items["shield"]["actions"]} == {"unequip", "give"}
+    debut(combat, gid, (0, 5), loup("w1", (9, 0)))
+    state = rules.service.load(gid)
+    items = {i["id"]: i for i in inventory_view(state, rules.character(gid, "aria"))}
+    assert [a["op"] for a in items["potion-of-healing"]["actions"]] == ["use"]
+    assert items["shield"]["actions"] == []

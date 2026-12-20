@@ -11,7 +11,7 @@ from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
-from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter
+from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter, distance
 from jdr.rules.dnd5e.data import label, srd
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
@@ -94,7 +94,6 @@ def _skill_help(s: str) -> str:
 
 
 def _sheet(c: Character, hp: int | None = None) -> list[View]:
-    data = srd()
     title = f"{label('species', c.species_id)} {label('classes', c.class_id)} niv. {c.level}"
     return [
         {
@@ -136,18 +135,69 @@ def _sheet(c: Character, hp: int | None = None) -> list[View]:
                 for s in sorted(c.skills)
             ],
         },
-        {
-            "title": "Inventaire",
-            "fields": [
-                {
-                    "label": label("items", i.item_id, (data.item(i.item_id) or c).name),
-                    "value": ("équipé" if i.equipped else "")
-                    + (f" x{i.quantity}" if i.quantity > 1 else ""),
-                }
-                for i in c.inventory.values()
-            ],
-        },
     ]
+
+
+def _item_note(item_id: str) -> str:
+    data = srd()
+    if (potion := data.consumables.get(item_id)) is not None:
+        return f"Rend {potion.dice} PV"
+    if (weapon := data.weapons.get(item_id)) is not None and weapon.damage:
+        return f"Dégâts {weapon.damage}"
+    if (armor := data.armor.get(item_id)) is not None:
+        return f"CA +{armor.base_ac}" if armor.category == "shield" else f"CA {armor.base_ac}"
+    return ""
+
+
+def inventory_view(state: GameState, c: Character) -> list[View]:
+    """L'inventaire au téléphone, avec ce qu'on peut faire de chaque objet maintenant."""
+    data = srd()
+    sys = system_state(state)
+    enc = sys.encounter
+    fighting = enc is not None and not enc.over and c.character_id in enc.combatants
+    others = [o for o in sys.characters.values() if o.character_id != c.character_id]
+    drink_targets: list[View] = []
+    can_drink = True
+    if fighting:
+        assert enc is not None
+        me = enc.combatants[c.character_id]
+        can_drink = enc.active.combatant_id == me.combatant_id and me.can_act and not me.bonus_used
+        near = [
+            o
+            for o in others
+            if (f := enc.combatants.get(o.character_id)) is not None
+            and not f.dead
+            and distance(me.pos, f.pos) <= FEET_PER_CELL
+        ]
+        drink_targets = [{"value": o.character_id, "label": o.name} for o in near]
+    else:
+        drink_targets = [{"value": o.character_id, "label": o.name} for o in others]
+    items: list[View] = []
+    for i in c.inventory.values():
+        info = data.item(i.item_id)
+        actions: list[View] = []
+        if i.item_id in data.consumables and can_drink:
+            targets = [{"value": c.character_id, "label": "Moi"}, *drink_targets]
+            actions.append({"op": "use", "label": "Boire", "targets": targets})
+        if not fighting:
+            if i.item_id in data.weapons or i.item_id in data.armor:
+                op = "unequip" if i.equipped else "equip"
+                actions.append({"op": op, "label": "Ranger" if i.equipped else "Équiper"})
+            if others:
+                give = [{"value": o.character_id, "label": o.name} for o in others]
+                actions.append({"op": "give", "label": "Donner", "targets": give})
+        items.append(
+            {
+                "id": i.item_id,
+                "label": label("items", i.item_id, info.name if info else i.item_id),
+                "quantity": i.quantity,
+                "equipped": i.equipped,
+                "note": _item_note(i.item_id),
+                "actions": actions,
+            }
+        )
+    items.sort(key=lambda v: (not v["equipped"], v["label"]))
+    return items
 
 
 def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[View]:
@@ -203,6 +253,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "name": c.name,
                 "appearance": _look(state, c.character_id),
                 "sections": _sheet(c),
+                "inventory": inventory_view(state, c),
                 "combat": status,
                 "your_turn": bool(actions),
                 "actions": actions,

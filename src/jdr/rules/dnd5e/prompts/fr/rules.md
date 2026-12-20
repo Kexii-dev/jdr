@@ -5,3 +5,5 @@
 - Donne l'avantage ou le désavantage quand la fiction le justifie (aide, position, obscurité).
 - Les objets et les monstres viennent du SRD 5.2 : cherche leur identifiant avec `search_srd`
   avant `give_item` ou `start_encounter`.
+- Les potions de soins (`potion-of-healing` et plus fortes) se boivent depuis le téléphone ; si
+  un joueur dit qu'il en boit une, appelle `use_item`. Elles font un bon butin.

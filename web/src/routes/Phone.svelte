@@ -3,6 +3,7 @@
   import AvatarEditor from "../lib/AvatarEditor.svelte";
   import { randomLook } from "../lib/avatar";
   import Grid from "../lib/Grid.svelte";
+  import Inventory from "../lib/Inventory.svelte";
   import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
   import Tutorial from "../lib/Tutorial.svelte";
@@ -196,6 +197,9 @@
                     {a.label}
                   </button>
                 {/each}
+                {#if active.inventory?.some((i) => i.actions.some((a) => a.op === "use"))}
+                  <button onclick={() => { sheetOf = active.id; tab = "fiche"; }}>🎒 Objets</button>
+                {/if}
               </div>
             {:else}
               <p class="muted center">
@@ -248,7 +252,7 @@
               </div>
             </div>
             <p class="muted small">Touche une ligne pour savoir à quoi elle sert.</p>
-            {#each sheet.sections as s (s.title)}
+            {#each sheet.sections as s, i (s.title)}
               <section>
                 <h3>{s.title}</h3>
                 <dl>
@@ -263,6 +267,12 @@
                   {/each}
                 </dl>
               </section>
+              {#if i === 0 && sheet.inventory}
+                <Inventory
+                  items={sheet.inventory}
+                  onAct={(op, item, target) => send(sheet, "item", { op, item, target })}
+                />
+              {/if}
             {/each}
           </article>
         {/if}

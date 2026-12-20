@@ -1,0 +1,30 @@
+[
+ {
+  "id": "potion-of-healing",
+  "name": "Potion of Healing",
+  "category": "potion",
+  "dice": "2d4+2",
+  "cost_gp": 50
+ },
+ {
+  "id": "potion-of-greater-healing",
+  "name": "Potion of Greater Healing",
+  "category": "potion",
+  "dice": "4d4+4",
+  "cost_gp": 200
+ },
+ {
+  "id": "potion-of-superior-healing",
+  "name": "Potion of Superior Healing",
+  "category": "potion",
+  "dice": "8d4+8",
+  "cost_gp": 2000
+ },
+ {
+  "id": "potion-of-supreme-healing",
+  "name": "Potion of Supreme Healing",
+  "category": "potion",
+  "dice": "10d4+20",
+  "cost_gp": 20000
+ }
+]

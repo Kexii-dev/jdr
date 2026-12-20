@@ -174,3 +174,67 @@ def test_aventure_de_morne_gue() -> None:
     assert not err and text.startswith("Combat lancé"), text
     text, err = box.run("change_scene", {"scene_id": "cimetiere", "summary": "x"})
     assert err and "combat" in text
+
+
+# --- Soins et objets ---------------------------------------------------------
+
+
+def _blesser(service: GameService, game: str, cid: str, wounds: int) -> None:
+    """Met un personnage à `wounds` blessures restantes (raccourci de test)."""
+    from jdr.rules.d100.events import Healed
+
+    hurt = Healed(character_id=cid, amount=0, wounds_after=wounds, by_id=cid, source="test")
+    service.execute(game, lambda _s, _r: [hurt])
+
+
+def test_soins_hors_combat() -> None:
+    from jdr.rules.d100.events import DreadEased, Healed, TestMade
+
+    service, game = partie()
+    rules = D100(service)
+    _blesser(service, game, "edda", 1)
+    events_ = rules.use_item(game, "tiphaine", "herbs", "edda")
+    healed = next(e for e in events_ if isinstance(e, Healed))
+    assert 1 <= healed.amount <= 3 and rules.character(game, "edda").wounds == 1 + healed.amount
+    assert rules.character(game, "tiphaine").inventory["herbs"].quantity == 2
+    made = rules.use_item(game, "tiphaine", "bandages", "edda")
+    test = next(e for e in made if isinstance(e, TestMade))
+    assert test.skill == "medicine"
+    assert any(isinstance(e, Healed) for e in made) == test.success
+    rules.give_item(game, "edda", "gnole")
+    assert not any(isinstance(e, DreadEased) for e in rules.use_item(game, "edda", "gnole"))
+    with pytest.raises(CommandError, match="ne s'utilise pas"):
+        rules.use_item(game, "edda", "sword")
+
+
+def test_relever_un_allie_au_contact_en_combat() -> None:
+    from jdr.rules.d100.events import Healed
+
+    service, game = partie()
+    rules = D100(service)
+    combat = Combat(service)
+    specs = [
+        FighterSpec(fighter_id="tiphaine", character_id="tiphaine", pos=(0, 4)),
+        FighterSpec(fighter_id="edda", character_id="edda", pos=(1, 4)),
+        FighterSpec(fighter_id="jasse", character_id="jasse", pos=(5, 4)),
+        FighterSpec(fighter_id="m1", creature_id="rat", pos=(7, 0)),
+    ]
+    combat.start(game, CARTE, specs, {"rat": "Rat"})
+    for _ in range(10):
+        enc = combat.encounter(game)
+        if enc.active.fighter_id == "tiphaine":
+            break
+        combat.end_turn(game, enc.active.fighter_id)
+    assert combat.encounter(game).active.fighter_id == "tiphaine"
+    _blesser(service, game, "edda", 0)
+    with pytest.raises(CommandError, match="trop loin"):
+        rules.use_item(game, "tiphaine", "herbs", "jasse")
+    made = rules.use_item(game, "tiphaine", "herbs", "edda")
+    healed = next(e for e in made if isinstance(e, Healed))
+    edda = combat.encounter(game).fighters["edda"]
+    assert edda.wounds == healed.amount and not edda.down
+    assert combat.encounter(game).fighters["tiphaine"].action_used
+    with pytest.raises(CommandError, match="déjà agi"):
+        rules.use_item(game, "tiphaine", "herbs")
+    with pytest.raises(CommandError, match="pendant le combat"):
+        rules.hand_over(game, "tiphaine", "herbs", "edda")

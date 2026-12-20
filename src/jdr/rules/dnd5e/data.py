@@ -73,6 +73,14 @@ class GearData(_Data):
     cost_gp: float
 
 
+class ConsumableData(_Data):
+    """Objet qui s'utilise une fois (potions de soins du SRD 5.2)."""
+
+    category: str
+    dice: str
+    cost_gp: float
+
+
 class SpellData(_Data):
     level: int
     school: str | None
@@ -117,8 +125,9 @@ class MonsterData(_Data):
     actions: list[MonsterAction]
 
 
-def _load[D: _Data](name: str, model: type[D]) -> dict[str, D]:
-    raw = resources.files("jdr.rules.dnd5e").joinpath("data", "srd52", f"{name}.json")
+def _load[D: _Data](name: str, model: type[D], folder: str = "srd52") -> dict[str, D]:
+    base = resources.files("jdr.rules.dnd5e").joinpath("data")
+    raw = (base.joinpath(folder) if folder else base).joinpath(f"{name}.json")
     rows = [model.model_validate(r) for r in json.loads(raw.read_text("utf-8"))]
     return {r.id: r for r in rows}
 
@@ -132,11 +141,17 @@ class Srd(BaseModel):
     weapons: dict[str, WeaponData]
     armor: dict[str, ArmorData]
     gear: dict[str, GearData]
+    consumables: dict[str, ConsumableData]
     spells: dict[str, SpellData]
     monsters: dict[str, MonsterData]
 
-    def item(self, item_id: str) -> WeaponData | ArmorData | GearData | None:
-        return self.weapons.get(item_id) or self.armor.get(item_id) or self.gear.get(item_id)
+    def item(self, item_id: str) -> WeaponData | ArmorData | GearData | ConsumableData | None:
+        return (
+            self.weapons.get(item_id)
+            or self.armor.get(item_id)
+            or self.gear.get(item_id)
+            or self.consumables.get(item_id)
+        )
 
 
 @cache
@@ -148,6 +163,7 @@ def srd() -> Srd:
         weapons=_load("weapons", WeaponData),
         armor=_load("armor", ArmorData),
         gear=_load("gear", GearData),
+        consumables=_load("consumables", ConsumableData, folder=""),
         spells=_load("spells", SpellData),
         monsters=_load("monsters", MonsterData),
     )

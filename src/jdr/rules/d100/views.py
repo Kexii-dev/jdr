@@ -9,7 +9,7 @@ from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.engine import reachable, targets
-from jdr.rules.d100.combat.model import Encounter, Fighter
+from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
 from jdr.rules.d100.rules import CHARACTERISTICS, SKILLS
@@ -254,15 +254,67 @@ def sheet(c: Character) -> list[View]:
                 for s in untrained
             ],
         },
-        {
-            "title": "Inventaire",
-            "fields": [
-                {"label": label("items", i.item_id), "value": _item_value(i)}
-                | ({"help": h} if (h := _item_help(i.item_id)) else {})
-                for i in c.inventory.values()
-            ],
-        },
     ]
+
+
+def _item_note(item_id: str) -> str:
+    effect = catalog().consumables.get(item_id)
+    if effect is None:
+        text = (_item_help(item_id) or "").removeprefix("Arme : ").removeprefix("Armure : ")
+        return text[:1].upper() + text[1:].rstrip(".")
+    if effect.skill is not None:
+        return f"Test de {label('skills', effect.skill)} : soigne 1 blessure + la marge"
+    if effect.heal is not None:
+        return f"Soigne {effect.heal} blessures"
+    return f"Effroi -{effect.calm}"
+
+
+def inventory_view(state: GameState, c: Character) -> list[View]:
+    """L'inventaire au téléphone, avec ce qu'on peut faire de chaque objet maintenant."""
+    data = catalog()
+    sys = system_state(state)
+    enc = sys.encounter
+    fighting = enc is not None and not enc.over and c.character_id in enc.fighters
+    others = [o for o in sys.characters.values() if o.character_id != c.character_id]
+    can_use = c.alive
+    near = others
+    if fighting:
+        assert enc is not None
+        me = enc.fighters[c.character_id]
+        can_use = enc.active.fighter_id == me.fighter_id and me.can_act and not me.action_used
+        near = [
+            o
+            for o in others
+            if (f := enc.fighters.get(o.character_id)) is not None
+            and not f.dead
+            and cells_between(me.pos, f.pos) <= 1
+        ]
+    items: list[View] = []
+    for i in c.inventory.values():
+        actions: list[View] = []
+        if i.item_id in data.consumables and can_use:
+            targets = [{"value": c.character_id, "label": "Moi"}]
+            targets += [{"value": o.character_id, "label": o.name} for o in near]
+            actions.append({"op": "use", "label": "Utiliser", "targets": targets})
+        if not fighting:
+            if i.item_id in data.weapons or i.item_id in data.armor:
+                op = "unequip" if i.equipped else "equip"
+                actions.append({"op": op, "label": "Ranger" if i.equipped else "Équiper"})
+            if others:
+                give = [{"value": o.character_id, "label": o.name} for o in others]
+                actions.append({"op": "give", "label": "Donner", "targets": give})
+        items.append(
+            {
+                "id": i.item_id,
+                "label": label("items", i.item_id),
+                "quantity": i.quantity,
+                "equipped": i.equipped,
+                "note": _item_note(i.item_id),
+                "actions": actions,
+            }
+        )
+    items.sort(key=lambda v: (not v["equipped"], v["label"]))
+    return items
 
 
 def _offers(c: Character, last: TestMade | None) -> list[View]:
@@ -306,6 +358,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "name": c.name,
                 "appearance": _look(state, c.character_id),
                 "sections": sheet(c),
+                "inventory": inventory_view(state, c),
                 "combat": status,
                 "your_turn": bool(actions),
                 "actions": actions,

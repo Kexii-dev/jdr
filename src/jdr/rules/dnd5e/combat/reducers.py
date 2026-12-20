@@ -64,6 +64,7 @@ def _turn(e: TurnStarted, state: GameState) -> GameState:
         e.combatant_id,
         movement_left=c.speed,
         action_used=False,
+        bonus_used=False,
         reaction_used=False,
         conditions=c.conditions - {"dodging", "disengaged"},
     )

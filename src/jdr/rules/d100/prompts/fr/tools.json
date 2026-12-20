@@ -24,6 +24,14 @@
       "quantity": "Quantité (1 ou plus)."
     }
   },
+  "use_item": {
+    "description": "Fait utiliser un objet de soin ou de réconfort qu'un personnage possède (bandages, herbes, élixir, gnôle). Le moteur fait le test de Soins ou lance les dés, soigne les blessures ou apaise l'effroi, et consomme l'objet. En combat, c'est l'action du tour, et la cible doit être au contact.",
+    "params": {
+      "character_id": "Personnage qui possède et utilise l'objet.",
+      "item_id": "Identifiant de l'objet (bandages, herbs, tonic, gnole).",
+      "target_id": "Personnage soigné, ou null pour lui-même."
+    }
+  },
   "search_items": {
     "description": "Cherche des objets connus du jeu (armes, armures, matériel) par nom ou identifiant.",
     "params": {
