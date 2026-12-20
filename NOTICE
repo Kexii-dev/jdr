@@ -1,0 +1,19 @@
+JDR — moteur de jeu de rôle avec un maître du jeu IA
+Copyright (C) 2026 les contributeurs de JDR
+
+Le code de ce dépôt est distribué sous la licence GNU Affero General Public
+License, version 3 (voir LICENSE).
+
+Contenu tiers
+-------------
+
+This work includes material from the System Reference Document 5.2
+("SRD 5.2") by Wizards of the Coast LLC, available at
+https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative
+Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Les données issues du SRD 5.2 restent sous CC-BY-4.0, et non sous AGPL.
+Ce projet est compatible avec la 5e édition ; il n'est ni affilié à
+Wizards of the Coast ni approuvé par elle. « Dungeons & Dragons » et « D&D »
+sont des marques de Wizards of the Coast.

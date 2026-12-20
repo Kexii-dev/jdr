@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jdr
+          POSTGRES_PASSWORD: jdr
+          POSTGRES_DB: jdr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jdr"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      JDR_DATABASE_URL: postgresql://jdr:jdr@localhost:5432/jdr
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
