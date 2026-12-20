@@ -4,8 +4,27 @@ Moteur de jeu de rôle multijoueur pour jouer dans un salon : le plateau
 s'affiche sur la TV, chaque joueur utilise son téléphone, et une IA tient le
 rôle de maître du jeu. Les règles de départ sont compatibles 5e (SRD 5.2).
 
-Le projet en est au jalon **J0** : le socle technique (API FastAPI,
-PostgreSQL, tests, CI). Le moteur de règles arrive aux jalons suivants.
+Le projet en est au jalon **J1** : le noyau d'événements. Le moteur de
+règles 5e arrive aux jalons suivants.
+
+## Architecture du noyau
+
+- Tout changement d'une partie est un **événement** (`jdr.core.events`),
+  ajouté à un journal en ajout seul (`jdr.core.store`, table `events`).
+- L'**état** d'une partie n'est jamais stocké : il se reconstruit en
+  rejouant le journal (`jdr.core.state.replay`).
+- Les **dés** sont tirés d'un générateur à graine (`jdr.core.dice`) : même
+  graine, mêmes tirages. Le résultat est enregistré dans l'événement, donc
+  un replay ne relance jamais les dés.
+- Les **commandes** (`jdr.core.game.GameService`) valident, produisent les
+  événements et les enregistrent ; une écriture concurrente est refusée.
+
+Démo :
+
+```sh
+uv run python -m jdr.demo              # journal en mémoire
+uv run python -m jdr.demo --postgres   # journal dans PostgreSQL
+```
 
 ## Lancer le projet
 
