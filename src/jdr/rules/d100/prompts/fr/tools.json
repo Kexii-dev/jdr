@@ -45,5 +45,19 @@
       "count": "Combien (1 à 8).",
       "name": "Nom affiché du groupe, ou null pour le nom par défaut."
     }
+  },
+  "fear_test": {
+    "description": "Test de Sang-froid face à l'horreur (cadavre mutilé, créature des ténèbres, vision impie). Un échec nourrit l'effroi du personnage ; à son seuil, il garde un trouble durable.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "intensity": "minor (inquiétant), serious (horrible), terrible (insoutenable)."
+    }
+  },
+  "taint_test": {
+    "description": "Test de Volonté face aux ténèbres (toucher un objet maudit, assister à un rite, pacte). Un échec souille le personnage ; tous les 5 points, un stigmate apparaît.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "intensity": "minor, serious ou terrible, selon la force des ténèbres."
+    }
   }
 }

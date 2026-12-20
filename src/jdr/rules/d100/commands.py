@@ -1,24 +1,40 @@
 """Commandes d100 sur une partie, au-dessus du service de partie générique."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
+from jdr.i18n import t
 from jdr.rules.d100.character import Character
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import (
     CharacterClaimed,
     CharacterCreated,
+    DreadGained,
     ItemEquipped,
     ItemGiven,
     ItemRemoved,
+    ReprieveSpent,
+    TaintGained,
     TestMade,
 )
 from jdr.rules.d100.rules import CHARACTERISTICS, DIFFICULTIES, MAX_RANK, SKILLS, resolve
 from jdr.rules.d100.state import system_state
 
 DEFAULT_REPRIEVE = 2
+STIGMA_EVERY = 5
+TABLE_SIZE = 6
+
+Intensity = Literal["minor", "serious", "terrible"]
+# Difficulté du test et prix d'un échec, selon l'intensité de l'horreur.
+INTENSITIES: dict[str, tuple[str, int]] = {
+    "minor": ("normal", 1),
+    "serious": ("hard", 2),
+    "terrible": ("harsh", 3),
+}
 
 
 def wounds_for(characteristics: dict[str, int]) -> int:
@@ -181,6 +197,98 @@ class D100:
             )
             made.append(event)
             return [event]
+
+        self.service.execute(game_id, decide)
+        return made[0]
+
+    def _roll_test(
+        self, roller: Roller, c: Character, characteristic: str, skill: str | None, difficulty: str
+    ) -> TestMade:
+        target = c.target(characteristic, skill, difficulty)
+        out = resolve(
+            roller.roll(c.character_id, "1d100", reason=skill or characteristic).total, target
+        )
+        return TestMade(
+            character_id=c.character_id,
+            characteristic=characteristic,
+            skill=skill,
+            difficulty=difficulty,
+            target=out.target,
+            roll=out.roll,
+            success=out.success,
+            margin=out.margin,
+            double=out.double,
+        )
+
+    def fear_test(self, game_id: str, character_id: str, intensity: Intensity) -> list[Event]:
+        """Test de Sang-froid face à l'horreur ; un échec nourrit l'effroi."""
+        difficulty, cost = INTENSITIES[intensity]
+        produced: list[Event] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            c = self._owned(state, character_id)
+            made = self._roll_test(roller, c, "wil", "resolve", difficulty)
+            events: list[Event] = [made]
+            if not made.success:
+                amount = cost + (1 if made.double else 0)
+                total = c.dread + amount
+                trouble = None
+                if total >= c.dread_threshold:
+                    n = roller.roll(character_id, f"1d{TABLE_SIZE}", reason="trouble").total
+                    trouble, total = t(f"d100.troubles.{n}"), 0
+                events.append(
+                    DreadGained(
+                        character_id=character_id, amount=amount, total=total, trouble=trouble
+                    )
+                )
+            produced.extend(events)
+            return events
+
+        self.service.execute(game_id, decide)
+        return produced
+
+    def taint_test(self, game_id: str, character_id: str, intensity: Intensity) -> list[Event]:
+        """Test de Volonté face aux ténèbres ; un échec souille."""
+        difficulty, cost = INTENSITIES[intensity]
+        produced: list[Event] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            c = self._owned(state, character_id)
+            made = self._roll_test(roller, c, "wil", None, difficulty)
+            events: list[Event] = [made]
+            if not made.success:
+                amount = cost + (1 if made.double else 0)
+                total = c.taint + amount
+                stigma = None
+                if total // STIGMA_EVERY > c.taint // STIGMA_EVERY:
+                    n = roller.roll(character_id, f"1d{TABLE_SIZE}", reason="stigmate").total
+                    stigma = t(f"d100.stigmas.{n}")
+                events.append(
+                    TaintGained(
+                        character_id=character_id, amount=amount, total=total, stigma=stigma
+                    )
+                )
+            produced.extend(events)
+            return events
+
+        self.service.execute(game_id, decide)
+        return produced
+
+    def reroll(self, game_id: str, character_id: str) -> TestMade:
+        """Dépense un point de sursis pour relancer le dernier test raté du personnage."""
+        made: list[TestMade] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            c = self._owned(state, character_id)
+            last = system_state(state).last_test
+            if c.reprieve < 1:
+                raise CommandError(f"{c.name} n'a plus de sursis.")
+            if last is None or last.character_id != character_id or last.success or last.reroll:
+                raise CommandError("Seul le dernier test raté peut être relancé, une fois.")
+            again = self._roll_test(roller, c, last.characteristic, last.skill, last.difficulty)
+            again = again.model_copy(update={"reroll": True})
+            made.append(again)
+            return [ReprieveSpent(character_id=character_id, reason="reroll"), again]
 
         self.service.execute(game_id, decide)
         return made[0]

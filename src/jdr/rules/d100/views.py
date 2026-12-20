@@ -11,6 +11,7 @@ from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.engine import reachable, targets
 from jdr.rules.d100.combat.model import Encounter, Fighter
 from jdr.rules.d100.data import catalog
+from jdr.rules.d100.events import TestMade
 from jdr.rules.d100.rules import CHARACTERISTICS, SKILLS
 from jdr.rules.d100.state import system_state
 
@@ -175,6 +176,34 @@ def sheet(c: Character) -> list[View]:
                     "help": t("d100.help.wounds"),
                 },
                 {"label": "Sursis", "value": c.reprieve, "help": t("d100.help.reprieve")},
+                {
+                    "label": "Effroi",
+                    "value": f"{c.dread}/{c.dread_threshold}",
+                    "help": t("d100.help.dread"),
+                },
+                {"label": "Souillure", "value": c.taint, "help": t("d100.help.taint")},
+                *(
+                    [
+                        {
+                            "label": "Troubles",
+                            "value": ", ".join(c.troubles),
+                            "help": t("d100.help.troubles"),
+                        }
+                    ]
+                    if c.troubles
+                    else []
+                ),
+                *(
+                    [
+                        {
+                            "label": "Stigmates",
+                            "value": ", ".join(c.stigmas),
+                            "help": t("d100.help.stigmas"),
+                        }
+                    ]
+                    if c.stigmas
+                    else []
+                ),
                 *(
                     [
                         {
@@ -236,6 +265,22 @@ def sheet(c: Character) -> list[View]:
     ]
 
 
+def _offers(c: Character, last: TestMade | None) -> list[View]:
+    """Relancer son dernier test raté, contre un point de sursis."""
+    if (
+        last is None
+        or last.character_id != c.character_id
+        or last.success
+        or last.reroll
+        or c.reprieve < 1
+    ):
+        return []
+    what = (
+        label("skills", last.skill) if last.skill else label("characteristics", last.characteristic)
+    )
+    return [{"id": "reroll", "label": f"Relancer {what} ({c.name}, 1 sursis sur {c.reprieve})"}]
+
+
 def player_view(state: GameState, player_id: str) -> View:
     sys = system_state(state)
     mine = [c for c in sys.characters.values() if c.player_id == player_id]
@@ -251,6 +296,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "hp": max(0, me.wounds),
                 "hp_max": me.wounds_max,
                 "conditions": [i.name for i in me.injuries],
+                "unit": "blessures",
             }
             if enc.active.fighter_id == me.fighter_id and me.can_act:
                 actions = _actions(enc, me)
@@ -263,6 +309,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "combat": status,
                 "your_turn": bool(actions),
                 "actions": actions,
+                "offers": [] if status else _offers(c, sys.last_test),
             }
         )
     characters.sort(key=lambda v: not v["your_turn"])

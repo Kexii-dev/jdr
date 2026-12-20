@@ -2,7 +2,7 @@
 
 import json
 from functools import cache
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,7 +16,14 @@ from jdr.rules.d100.combat.events import EncounterEnded, EncounterStarted, Fight
 from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
 from jdr.rules.d100.data import catalog
-from jdr.rules.d100.events import ItemGiven, ItemRemoved, TestMade
+from jdr.rules.d100.events import (
+    DreadGained,
+    ItemGiven,
+    ItemRemoved,
+    ReprieveSpent,
+    TaintGained,
+    TestMade,
+)
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
@@ -63,6 +70,11 @@ class EncounterInput(_Input):
     creatures: list[CreatureGroup] = Field(min_length=1, max_length=8)
 
 
+class SoulInput(_Input):
+    character_id: str
+    intensity: Literal["minor", "serious", "terrible"]
+
+
 class TestInput(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     __test__ = False  # pas un test pytest
@@ -93,6 +105,18 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "remove_item": _ITEM,
     "search_items": obj_schema({"query": {"type": "string"}}),
     "search_creatures": obj_schema({"query": {"type": "string"}}),
+    "fear_test": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "intensity": {"type": "string", "enum": ["minor", "serious", "terrible"]},
+        }
+    ),
+    "taint_test": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "intensity": {"type": "string", "enum": ["minor", "serious", "terrible"]},
+        }
+    ),
     "start_encounter": obj_schema(
         {
             "map_id": {"type": "string"},
@@ -190,6 +214,21 @@ class D100System(RuleSystem):
                 qty = f" x{event.quantity}" if event.quantity > 1 else ""
                 item = label("items", event.item_id)
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
+            case DreadGained():
+                who = name(event.character_id)
+                if event.trouble:
+                    return "info", f"{who} garde un trouble : {event.trouble}."
+                return "info", f"{who} est saisi d'effroi (+{event.amount})."
+            case TaintGained():
+                who = name(event.character_id)
+                if event.stigma:
+                    return "info", f"{who} porte un stigmate : {event.stigma}."
+                return "info", f"Les ténèbres souillent {who} (+{event.amount})."
+            case ReprieveSpent():
+                who = name(event.character_id)
+                if event.reason == "death":
+                    return "info", f"{who} échappe de justesse à la mort (sursis)."
+                return "info", f"{who} tente sa chance une seconde fois (sursis)."
             case EncounterStarted():
                 return "info", "Le combat commence !"
             case EncounterEnded():
@@ -215,6 +254,9 @@ class D100System(RuleSystem):
         msg: dict[str, Any],
         monster_ai: MonsterTurn | None,
     ) -> None:
+        if msg.get("action") == "reroll":
+            D100(service).reroll(game_id, character_id)
+            return
         combat = Combat(service)
         match msg.get("action"):
             case "move":
@@ -269,7 +311,11 @@ class D100System(RuleSystem):
                 f"- `{c.character_id}` : {c.name}, {label('origins', c.origin)} "
                 f"{label('vocations', c.vocation)} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
-                f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve} ; "
+                f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve}, "
+                f"effroi {c.dread}/{c.dread_threshold}, souillure {c.taint} ; "
+                f"séquelles : {', '.join(i.name for i in c.injuries) or 'aucune'} ; "
+                f"troubles : {', '.join(c.troubles) or 'aucun'} ; "
+                f"stigmates : {', '.join(c.stigmas) or 'aucun'} ; "
                 f"caractéristiques : {chars} ; compétences : {skills or 'aucune'} ; "
                 f"inventaire : {items or 'vide'}"
             )
@@ -381,8 +427,30 @@ class D100System(RuleSystem):
             status = "terminé" if enc.over else f"au tour de {enc.active.name}"
             return f"Combat lancé. Ordre : {order}. Maintenant : {status}."
 
+        def soul(kind: str) -> Any:
+            def run(args: SoulInput) -> str:
+                test = rules.fear_test if kind == "fear" else rules.taint_test
+                events = test(ctx.game_id, args.character_id, args.intensity)
+                made = events[0]
+                assert isinstance(made, TestMade)
+                text = describe_test(made)
+                for e in events[1:]:
+                    if isinstance(e, DreadGained):
+                        text += f". Effroi +{e.amount} (total {e.total})"
+                        if e.trouble:
+                            text += f", trouble durable : {e.trouble}"
+                    if isinstance(e, TaintGained):
+                        text += f". Souillure +{e.amount} (total {e.total})"
+                        if e.stigma:
+                            text += f", nouveau stigmate : {e.stigma}"
+                return text
+
+            return run
+
         return {
             "skill_test": (TestInput, skill_test),
+            "fear_test": (SoulInput, soul("fear")),
+            "taint_test": (SoulInput, soul("taint")),
             "search_creatures": (SearchInput, search_creatures),
             "start_encounter": (EncounterInput, start_encounter),
             "give_item": (ItemInput, give_item),

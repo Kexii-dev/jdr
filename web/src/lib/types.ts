@@ -121,9 +121,11 @@ export interface CharacterView {
   name: string;
   appearance: Appearance | null;
   sections: Section[];
-  combat: { hp: number; hp_max: number; conditions: string[] } | null;
+  combat: { hp: number; hp_max: number; conditions: string[]; unit?: string } | null;
   your_turn: boolean;
   actions: Action[];
+  /** Actions hors combat proposées au joueur (relancer un test…). */
+  offers?: Action[];
 }
 
 export interface PlayerView {

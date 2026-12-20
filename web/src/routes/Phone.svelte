@@ -206,7 +206,7 @@
             {#each view.characters as c (c.id)}
               {#if c.combat}
                 <p class="hpbar">
-                  {c.name} : {c.combat.hp}/{c.combat.hp_max} PV
+                  {c.name} : {c.combat.hp}/{c.combat.hp_max} {c.combat.unit ?? "PV"}
                   {#if c.combat.conditions.length}· {c.combat.conditions.join(", ")}{/if}
                 </p>
               {/if}
@@ -214,6 +214,11 @@
           </div>
         {:else}
           <Story entries={view.story} busy={view.gm.busy} />
+          {#each view.characters as c (c.id)}
+            {#each c.offers ?? [] as o (o.id)}
+              <button class="offer" onclick={() => send(c, o.id)}>{o.label}</button>
+            {/each}
+          {/each}
         {/if}
         {#if error}<p class="error">{error}</p>{/if}
       {:else if tab === "fiche" && sheet}

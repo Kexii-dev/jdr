@@ -8,15 +8,20 @@ from jdr.rules.d100.combat.model import Encounter
 from jdr.rules.d100.events import (
     CharacterClaimed,
     CharacterCreated,
+    DreadGained,
     ItemEquipped,
     ItemGiven,
     ItemRemoved,
+    ReprieveSpent,
+    TaintGained,
+    TestMade,
 )
 
 
 class D100State(SystemState):
     characters: dict[str, Character] = Field(default_factory=dict)
     encounter: Encounter | None = None
+    last_test: TestMade | None = None
 
 
 register_system("d100", D100State)
@@ -89,3 +94,29 @@ def _(event: ItemEquipped, state: GameState) -> GameState:
     c = system_state(state).characters[event.character_id]
     item = c.inventory[event.item_id].model_copy(update={"equipped": event.equipped})
     return _inventory(state, c.character_id, {**c.inventory, event.item_id: item})
+
+
+@reducer(DreadGained)
+def _(event: DreadGained, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    troubles = [*c.troubles, event.trouble] if event.trouble else c.troubles
+    return _with(state, c.model_copy(update={"dread": event.total, "troubles": troubles}))
+
+
+@reducer(TaintGained)
+def _(event: TaintGained, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    stigmas = [*c.stigmas, event.stigma] if event.stigma else c.stigmas
+    return _with(state, c.model_copy(update={"taint": event.total, "stigmas": stigmas}))
+
+
+@reducer(ReprieveSpent)
+def _(event: ReprieveSpent, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    return _with(state, c.model_copy(update={"reprieve": c.reprieve - 1}))
+
+
+@reducer(TestMade)
+def _(event: TestMade, state: GameState) -> GameState:
+    sys = system_state(state)
+    return state.model_copy(update={"system": sys.model_copy(update={"last_test": event})})
