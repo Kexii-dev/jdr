@@ -40,6 +40,37 @@ def give_money(
     return state.purses.get(character_id, 0)
 
 
+def rob(
+    service: GameService, game_id: str, character_id: str, keep: list[str], reason: str = ""
+) -> tuple[int, list[str]]:
+    """Le personnage est dépouillé : toute sa bourse et ses objets, sauf ceux de `keep`.
+
+    Renvoie l'argent pris et les objets pris. Hors combat seulement.
+    """
+    taken: list[str] = []
+    money: list[int] = []
+
+    def decide(state: GameState, _: Roller) -> list[Event]:
+        system = rules_for(state)
+        _character_name(system, state, character_id)
+        if system.in_combat(state):
+            raise CommandError("Attends la fin du combat pour dépouiller quelqu'un.")
+        events: list[Event] = []
+        purse = state.purses.get(character_id, 0)
+        if purse > 0:
+            events.append(MoneyChanged(character_id=character_id, amount=-purse, reason=reason))
+        money.append(purse)
+        for item_id, (quantity, _equipped) in sorted(system.inventory(state, character_id).items()):
+            if item_id in keep:
+                continue
+            taken.append(item_id)
+            events += system.item_events(character_id, item_id, -quantity)
+        return events
+
+    service.execute(game_id, decide)
+    return money[0], taken
+
+
 def open_shop(
     service: GameService, game_id: str, name: str, items: list[str], markup: int = 100
 ) -> Shop:

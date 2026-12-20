@@ -58,5 +58,13 @@
   "close_shop": {
     "description": "Ferme la boutique ouverte (les personnages quittent le marchand).",
     "params": {}
+  },
+  "rob": {
+    "description": "Dépouille un personnage hors combat : il perd toute sa bourse et tous ses objets, sauf ceux listés dans keep. Réserve-le aux moments où l'histoire l'exige (vol, capture, défaite contre des pillards) : c'est brutal pour les joueurs.",
+    "params": {
+      "character_id": "Personnage dépouillé.",
+      "keep": "Identifiants des objets qu'il garde (par exemple son équipement de départ). Liste vide : il perd tout.",
+      "reason": "Raison courte, montrée aux joueurs."
+    }
   }
 }

@@ -76,6 +76,12 @@ class ShopInput(_Input):
     markup: int = Field(ge=50, le=300)
 
 
+class RobInput(_Input):
+    character_id: str
+    keep: list[str] = Field(default_factory=list, max_length=30)
+    reason: str = Field(max_length=200)
+
+
 class NoInput(_Input):
     pass
 
@@ -102,6 +108,13 @@ SCHEMAS: dict[str, dict[str, Any]] = {
         }
     ),
     "close_shop": obj_schema({}),
+    "rob": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "keep": {"type": "array", "items": {"type": "string"}},
+            "reason": {"type": "string"},
+        }
+    ),
 }
 
 
@@ -142,6 +155,7 @@ class ToolBox:
             "give_money": (MoneyInput, self.give_money),
             "open_shop": (ShopInput, self.open_shop),
             "close_shop": (NoInput, self.close_shop),
+            "rob": (RobInput, self.rob),
         }
 
     def _handlers(self) -> dict[str, GmHandler]:
@@ -182,6 +196,13 @@ class ToolBox:
     def close_shop(self, _: NoInput) -> str:
         trade.close_shop(self.service, self.game_id)
         return "Boutique fermée."
+
+    def rob(self, args: RobInput) -> str:
+        money, items = trade.rob(
+            self.service, self.game_id, args.character_id, args.keep, args.reason
+        )
+        lost = ", ".join(items) or "aucun objet"
+        return f"{args.character_id} perd {self.system.money_label(money)} et : {lost}."
 
     # --- Récit -------------------------------------------------------------
 
