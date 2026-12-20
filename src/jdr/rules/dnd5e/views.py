@@ -9,7 +9,7 @@ from typing import Any
 
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.character import Character
-from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach
+from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter
 from jdr.rules.dnd5e.data import label, srd
 from jdr.rules.dnd5e.rules import ABILITIES
@@ -130,9 +130,16 @@ def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[Vie
             {"id": "disengage", "label": "Se désengager"},
         ]
     if me.movement_left >= FEET_PER_CELL:
-        actions.append(
-            {"id": "move", "label": f"Se déplacer ({me.movement_left} pi)", "param": "cell"}
-        )
+        cells = [list(c) for c in reachable(enc, me)]
+        if cells:
+            actions.append(
+                {
+                    "id": "move",
+                    "label": f"Se déplacer ({me.movement_left} pi)",
+                    "param": "cell",
+                    "cells": cells,
+                }
+            )
     actions.append({"id": "end_turn", "label": "Finir le tour"})
     return actions
 

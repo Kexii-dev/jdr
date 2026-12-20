@@ -5,8 +5,14 @@
     encounter: EncounterView;
     highlight?: string | null;
     onCell?: (x: number, y: number) => void;
+    /** Cases où le joueur peut aller (surbrillance). */
+    reach?: [number, number][];
+    /** Combattants que le joueur peut attaquer (cliquables). */
+    targets?: string[];
+    onToken?: (id: string) => void;
   }
-  let { encounter, highlight = null, onCell }: Props = $props();
+  let { encounter, highlight = null, onCell, reach = [], targets = [], onToken }: Props = $props();
+  let reachable = $derived(new Set(reach.map(([x, y]) => `${x},${y}`)));
 
   const cell = 40;
   let walls = $derived(new Set(encounter.walls.map(([x, y]) => `${x},${y}`)));
@@ -31,15 +37,22 @@
       y={c.y * cell}
       width={cell}
       height={cell}
-      class={{ wall: c.wall, clickable: !!onCell && !c.wall }}
-      onclick={() => !c.wall && onCell?.(c.x, c.y)}
+      class={{ wall: c.wall, reach: reachable.has(`${c.x},${c.y}`) }}
+      onclick={() => reachable.has(`${c.x},${c.y}`) && onCell?.(c.x, c.y)}
       role="presentation"
     />
   {/each}
   {#each encounter.tokens.filter((t) => !t.dead) as t (t.id)}
     <g
       transform={`translate(${t.x * cell + cell / 2} ${t.y * cell + cell / 2})`}
-      class={["token", t.team, { down: t.down, active: t.id === encounter.active, mine: t.id === highlight }]}
+      class={["token", t.team, {
+        down: t.down,
+        active: t.id === encounter.active,
+        mine: t.id === highlight,
+        target: targets.includes(t.id),
+      }]}
+      onclick={() => targets.includes(t.id) && onToken?.(t.id)}
+      role="presentation"
     >
       <circle r={cell * 0.4} />
       <text dy="0.35em">{t.name.slice(0, 1)}{t.name.match(/\d+$/)?.[0] ?? ""}</text>
@@ -70,12 +83,24 @@
   rect.wall {
     fill: #15120f;
   }
-  rect.clickable:hover {
-    fill: #4d4436;
+  rect.reach {
+    fill: #44513a;
     cursor: pointer;
+  }
+  rect.reach:hover {
+    fill: #56684a;
   }
   .token {
     pointer-events: none;
+  }
+  .token.target {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .target circle {
+    stroke: #ff8a73;
+    stroke-width: 4;
+    animation: pulse 1.2s infinite;
   }
   .token circle {
     stroke: #111;

@@ -3,7 +3,7 @@
   import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect, type Live } from "../lib/socket";
-  import type { Action, PlayerView } from "../lib/types";
+  import type { Action, CharacterView, PlayerView } from "../lib/types";
 
   let { code }: { code: string } = $props();
   // Le code du salon ne change pas pendant la vie de la page.
@@ -14,7 +14,8 @@
   let view = $state<PlayerView | null>(null);
   let error = $state("");
   let online = $state(false);
-  let moving = $state(false);
+  let tab = $state<"jeu" | "fiche" | "journal">("jeu");
+  let sheetOf = $state("");
   let live: Live | null = null;
 
   function start() {
@@ -48,20 +49,31 @@
     start();
   }
 
-  function act(characterId: string, a: Action, extra: object = {}) {
-    if (a.id === "move") {
-      moving = !moving;
-      return;
+  let fighting = $derived(!!view?.encounter && !view.encounter.winner);
+  let active = $derived(view?.characters.find((c) => c.your_turn) ?? null);
+  let sheet = $derived(
+    view?.characters.find((c) => c.id === sheetOf) ?? view?.characters[0] ?? null,
+  );
+
+  // Quand vient le tour du joueur : retour sur l'onglet de jeu et petite vibration.
+  let wasMyTurn = false;
+  $effect(() => {
+    const mine = !!active;
+    if (mine && !wasMyTurn) {
+      tab = "jeu";
+      navigator.vibrate?.(200);
     }
-    moving = false;
-    live?.send({ action: a.id, character_id: characterId, ...extra });
+    wasMyTurn = mine;
+  });
+
+  function send(c: CharacterView, action: string, extra: object = {}) {
+    live?.send({ action, character_id: c.id, ...extra });
   }
 
-  function moveTo(characterId: string, x: number, y: number) {
-    if (!moving) return;
-    moving = false;
-    live?.send({ action: "move", character_id: characterId, x, y });
-  }
+  const find = (c: CharacterView | null, id: string): Action | undefined =>
+    c?.actions.find((a) => a.id === id);
+  let atk = $derived(find(active, "attack"));
+  let mv = $derived(find(active, "move"));
 
   let speech = $state("");
   let speaker = $state("");
@@ -81,29 +93,119 @@
 
 <main class="phone">
   {#if !token}
-    <h1>Salon {code}</h1>
-    <form onsubmit={(e) => { e.preventDefault(); join(); }}>
-      <label>Ton prénom <input bind:value={name} maxlength="40" required /></label>
-      <button>Rejoindre</button>
-    </form>
+    <div class="welcome">
+      <h1>Salon {code}</h1>
+      <p class="muted">Entre ton prénom pour rejoindre la partie.</p>
+      <form onsubmit={(e) => { e.preventDefault(); join(); }}>
+        <input bind:value={name} maxlength="40" required placeholder="Ton prénom" />
+        <button>Rejoindre</button>
+      </form>
+      {#if error}<p class="error">{error}</p>{/if}
+    </div>
   {:else if !view}
     <p class="muted">Connexion au salon {code}…</p>
   {:else}
     <header>
-      <span>{view.player.name}</span>
-      <span class={{ error: !online }}>{online ? "connecté" : "reconnexion…"}</span>
+      <span>{view.player.name}{#if view.characters.length} · {view.characters.map((c) => c.name).join(", ")}{/if}</span>
+      <span class={["dot", { off: !online }]} title={online ? "connecté" : "reconnexion…"}></span>
     </header>
 
-    {#if view.characters.length === 0 && view.claimable.length === 0}
-      <p class="muted">Le maître du jeu n'a pas encore préparé de personnages.</p>
-    {/if}
+    <div class="content">
+      {#if tab === "jeu"}
+        {#if view.characters.length === 0}
+          {#if view.claimable.length}
+            <h2>Choisis ton personnage</h2>
+            {#each view.claimable as c (c.id)}
+              <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
+                <strong>{c.name}</strong><span>{c.class}</span>
+              </button>
+            {/each}
+          {:else}
+            <p class="muted center">Le maître du jeu n'a pas encore préparé de personnages.</p>
+          {/if}
+        {:else if fighting && view.encounter}
+          <div class="combat">
+            {#if active}
+              <p class="turn">À toi, {active.name} !</p>
+              <p class="hint">
+                {#if atk}Touche un ennemi entouré de rouge pour l'attaquer.{/if}
+                {#if mv}Touche une case verte pour te déplacer.{/if}
+              </p>
+              <Grid
+                encounter={view.encounter}
+                highlight={active.id}
+                reach={mv?.cells ?? []}
+                targets={(atk?.options ?? []).map((o) => o.value)}
+                onCell={(x, y) => send(active, "move", { x, y })}
+                onToken={(id) => send(active, "attack", { target: id })}
+              />
+              <div class="actions">
+                {#each active.actions.filter((a) => !["attack", "move"].includes(a.id)) as a (a.id)}
+                  <button class={{ primary: a.id === "end_turn" }} onclick={() => send(active, a.id)}>
+                    {a.label}
+                  </button>
+                {/each}
+              </div>
+            {:else}
+              <p class="muted center">
+                Au tour de {view.encounter.tokens.find((t) => t.id === view?.encounter?.active)?.name ?? "…"}
+              </p>
+              <Grid encounter={view.encounter} highlight={view.characters[0].id} />
+            {/if}
+            {#each view.characters as c (c.id)}
+              {#if c.combat}
+                <p class="hpbar">
+                  {c.name} : {c.combat.hp}/{c.combat.hp_max} PV
+                  {#if c.combat.conditions.length}· {c.combat.conditions.join(", ")}{/if}
+                </p>
+              {/if}
+            {/each}
+          </div>
+        {:else}
+          <Story entries={view.story} busy={view.gm.busy} />
+        {/if}
+        {#if error}<p class="error">{error}</p>{/if}
+      {:else if tab === "fiche" && sheet}
+        {#if view.characters.length > 1}
+          <div class="chips">
+            {#each view.characters as c (c.id)}
+              <button class={{ on: c.id === sheet.id }} onclick={() => (sheetOf = c.id)}>{c.name}</button>
+            {/each}
+          </div>
+        {/if}
+        <article>
+          <h1>{sheet.name}</h1>
+          {#each sheet.sections as s (s.title)}
+            <section>
+              <h3>{s.title}</h3>
+              <dl>
+                {#each s.fields as f (f.label)}
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                {/each}
+              </dl>
+            </section>
+          {/each}
+        </article>
+        {#if view.claimable.length}
+          <h3>Jouer aussi un autre personnage</h3>
+          {#each view.claimable as c (c.id)}
+            <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
+              <strong>{c.name}</strong><span>{c.class}</span>
+            </button>
+          {/each}
+        {/if}
+      {:else if tab === "journal"}
+        {#if view.journal.adventure}
+          <JournalView journal={view.journal} open />
+        {:else}
+          <p class="muted center">Le journal de campagne se remplira au fil des scènes.</p>
+        {/if}
+        <button class="link" onclick={leave}>Quitter ce salon sur ce téléphone</button>
+      {/if}
+    </div>
 
-    <JournalView journal={view.journal} />
-    {#if view.gm.enabled && (view.story.length || view.gm.busy)}
-      <Story entries={view.story} busy={view.gm.busy} />
-    {/if}
-    {#if view.can_speak}
-      {#if error}<p class="error">{error}</p>{/if}
+    {#if tab === "jeu" && view.can_speak}
       <form class="speak" onsubmit={(e) => { e.preventDefault(); speak(); }}>
         {#if view.characters.length > 1}
           <select
@@ -113,69 +215,25 @@
             {#each view.characters as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
           </select>
         {/if}
-        <textarea bind:value={speech} maxlength="500" placeholder="Que faites-vous ?"></textarea>
-        <button disabled={!speech.trim()}>Dire</button>
+        <textarea
+          bind:value={speech}
+          maxlength="500"
+          rows="2"
+          placeholder={view.gm.busy ? "Le MJ réfléchit… tu peux déjà écrire" : "Que faites-vous ?"}
+          onkeydown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); speak(); }
+          }}
+        ></textarea>
+        <button disabled={!speech.trim()} aria-label="Envoyer">➤</button>
       </form>
     {/if}
 
-    {#each view.characters as c (c.id)}
-      <article class={{ turn: c.your_turn }}>
-        <h1>{c.name}</h1>
-        {#if c.combat}
-          <p class="hpbar">
-            {c.combat.hp}/{c.combat.hp_max} PV
-            {#if c.combat.conditions.length}· {c.combat.conditions.join(", ")}{/if}
-          </p>
-        {/if}
-
-        {#if c.your_turn}
-          <h2>À toi de jouer</h2>
-          {#if error}<p class="error">{error}</p>{/if}
-          <div class="actions">
-            {#each c.actions as a (a.id)}
-              {#if a.param === "target"}
-                {#each a.options ?? [] as o (o.value)}
-                  <button onclick={() => act(c.id, a, { target: o.value })}>⚔ {o.label}</button>
-                {/each}
-              {:else}
-                <button class={{ on: a.id === "move" && moving }} onclick={() => act(c.id, a)}>
-                  {a.label}
-                </button>
-              {/if}
-            {/each}
-          </div>
-          {#if moving}<p class="muted">Touche la case où aller.</p>{/if}
-        {/if}
-
-        {#if view.encounter && !view.encounter.winner}
-          <Grid
-            encounter={view.encounter}
-            highlight={c.id}
-            onCell={c.your_turn ? (x, y) => moveTo(c.id, x, y) : undefined}
-          />
-        {/if}
-
-        {#each c.sections as s (s.title)}
-          <section>
-            <h3>{s.title}</h3>
-            <dl>
-              {#each s.fields as f (f.label)}
-                <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
-              {/each}
-            </dl>
-          </section>
-        {/each}
-      </article>
-    {/each}
-    {#if view.claimable.length}
-      <h2>{view.characters.length ? "Jouer aussi un autre personnage" : "Choisis ton personnage"}</h2>
-      {#each view.claimable as c (c.id)}
-        <button class="wide" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
-          {c.name} · {c.class}
-        </button>
-      {/each}
-    {/if}
-    <button class="link" onclick={leave}>Quitter ce salon sur ce téléphone</button>
+    <nav class="tabs">
+      <button class={{ on: tab === "jeu", alert: !!active && tab !== "jeu" }} onclick={() => (tab = "jeu")}>
+        {fighting ? "⚔ Combat" : "📜 Récit"}
+      </button>
+      <button class={{ on: tab === "fiche" }} onclick={() => (tab = "fiche")}>🛡 Fiche</button>
+      <button class={{ on: tab === "journal" }} onclick={() => (tab = "journal")}>📖 Journal</button>
+    </nav>
   {/if}
 </main>
