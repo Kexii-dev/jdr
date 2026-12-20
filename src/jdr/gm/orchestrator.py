@@ -23,6 +23,7 @@ from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.gm.story import Story, build_story
 from jdr.gm.tools import ToolBox, all_tool_definitions
 from jdr.i18n import t
+from jdr.rules import trade
 from jdr.rules.system import MonsterTurn, RuleSystem, rules_for
 
 log = logging.getLogger(__name__)
@@ -92,7 +93,7 @@ class GameMaster:
 
     def turn_prompt(self, state: GameState, story: Story, trigger: Trigger) -> str:
         system = rules_for(state)
-        parts = ["# État de la partie", *system.gm_state(state)]
+        parts = ["# État de la partie", *system.gm_state(state), *trade.gm_lines(state)]
 
         if story.summaries or story.notes:
             parts.append("\n# Mémoire de campagne")

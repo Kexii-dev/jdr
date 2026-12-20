@@ -191,3 +191,8 @@ input {
 .phone .inventory .item-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0.6rem; }
 .phone .inventory .item-actions button { padding: 0.5em 0.9em; }
 [data-system="d100"] .inventory .badge { color: #fff; }
+.phone .shop { border: 1px solid var(--accent); border-radius: 10px; padding: 0.4rem 0.8rem 0.8rem; margin: 0.8rem 0; }
+.phone .shop .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }
+.phone .shop .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
+.phone .purse { color: var(--muted); }
+.phone .shop-banner { display: block; width: 100%; margin: 0.6rem 0; }

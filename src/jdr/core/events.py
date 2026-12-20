@@ -114,3 +114,37 @@ class AppearanceSet(Event):
 
     character_id: str
     appearance: Appearance
+
+
+# --- Argent et boutiques (communs à tous les systèmes de règles) ---------------
+
+
+class ShopItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    price: int = Field(ge=0, description="Prix d'achat, dans l'unité de monnaie du système")
+
+
+class Shop(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    items: list[ShopItem]
+
+
+@register_event("money_changed")
+class MoneyChanged(Event):
+    character_id: str
+    amount: int = Field(description="Gain (positif) ou dépense (négatif)")
+    reason: str = ""
+
+
+@register_event("shop_opened")
+class ShopOpened(Event):
+    shop: Shop
+
+
+@register_event("shop_closed")
+class ShopClosed(Event):
+    pass

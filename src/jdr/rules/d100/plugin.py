@@ -198,6 +198,28 @@ class D100System(RuleSystem):
         enc = system_state(state).encounter
         return enc is not None and not enc.over
 
+    # --- Commerce ----------------------------------------------------------
+
+    def item_price(self, item_id: str) -> int | None:
+        return catalog().prices.get(item_id)
+
+    def item_label(self, item_id: str) -> str:
+        return label("items", item_id)
+
+    def money_label(self, amount: int) -> str:
+        return f"{amount} sou{'s' if abs(amount) > 1 else ''}"
+
+    def inventory(self, state: GameState, character_id: str) -> dict[str, tuple[int, bool]]:
+        c = system_state(state).characters.get(character_id)
+        if c is None:
+            return {}
+        return {i.item_id: (i.quantity, i.equipped) for i in c.inventory.values()}
+
+    def item_events(self, character_id: str, item_id: str, quantity: int) -> list[Event]:
+        if quantity > 0:
+            return [ItemGiven(character_id=character_id, item_id=item_id, quantity=quantity)]
+        return [ItemRemoved(character_id=character_id, item_id=item_id, quantity=-quantity)]
+
     def tv_view(self, state: GameState, log: list[str]) -> dict[str, Any]:
         return tv_view(state, log)
 

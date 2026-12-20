@@ -7,7 +7,7 @@ propre entre deux tours : tout ce qu'il sait vient d'ici et de l'état.
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from jdr.core.events import Event
+from jdr.core.events import Event, MoneyChanged, ShopClosed, ShopOpened
 from jdr.core.state import GameState
 from jdr.gm.events import (
     AdventureEnded,
@@ -132,6 +132,15 @@ def build_story(state: GameState, events: list[Event]) -> Story:
                 story.entries.append(Entry(kind, event.text, audience=audience))
             case GmTurnEnded():
                 story.pending = []
+            case MoneyChanged() if system is not None and story.scene_id is not None:
+                who = _name(system, state, event.character_id)
+                money = system.money_label(abs(event.amount))
+                verb = "gagne" if event.amount > 0 else "dépense"
+                story.entries.append(Entry("info", f"{who} {verb} {money}."))
+            case ShopOpened():
+                story.entries.append(Entry("info", f"Boutique ouverte : {event.shop.name}."))
+            case ShopClosed():
+                story.entries.append(Entry("info", "La boutique ferme."))
             case _ if system is not None:
                 line = system.story_line(state, event, story.scene_id is not None)
                 if line is not None:

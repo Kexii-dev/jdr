@@ -15,6 +15,7 @@ from jdr.core.game import CommandError, GameService
 from jdr.gm.events import PlayerSpoke, SceneStarted
 from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
 from jdr.gm.story import build_story
+from jdr.rules import trade
 from jdr.rules.system import MonsterTurn, rule_systems, rules_for
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
@@ -231,6 +232,10 @@ def run_player_command(
             raise CommandError("Apparence invalide.") from exc
         event = AppearanceSet(character_id=cid, appearance=look)
         service.execute(code, lambda _s, _r: [event])
+        return
+    if action in ("buy", "sell"):
+        deal = trade.buy if action == "buy" else trade.sell
+        deal(service, code, cid, str(msg.get("item", "")))
         return
     system.player_action(service, code, cid, msg, monster_ai)
 

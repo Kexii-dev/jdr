@@ -72,6 +72,7 @@ class Catalog(_Data):
     armor: dict[str, Armor]
     gear: list[str]
     consumables: dict[str, Consumable]
+    prices: dict[str, int]
     creatures: dict[str, Creature]
 
     def is_item(self, item_id: str) -> bool:

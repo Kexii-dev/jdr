@@ -126,6 +126,27 @@ class RuleSystem(ABC):
     @abstractmethod
     def gm_tools(self, ctx: GmContext) -> dict[str, GmHandler]: ...
 
+    # --- Commerce (argent, butin, boutiques) --------------------------------
+
+    def item_price(self, item_id: str) -> int | None:
+        """Prix de l'objet dans l'unité de monnaie du système ; None s'il ne se vend pas."""
+        return None
+
+    def item_label(self, item_id: str) -> str:
+        return item_id
+
+    def money_label(self, amount: int) -> str:
+        """Somme lisible (« 12 po 5 pa », « 30 sous »)."""
+        return str(amount)
+
+    def inventory(self, state: GameState, character_id: str) -> dict[str, tuple[int, bool]]:
+        """Objets portés : quantité, et s'ils sont équipés."""
+        return {}
+
+    def item_events(self, character_id: str, item_id: str, quantity: int) -> list[Event]:
+        """Événements qui ajoutent (quantité positive) ou retirent un objet."""
+        raise CommandError("Ce système ne gère pas le commerce.")
+
     # --- Aides -------------------------------------------------------------
 
     def character(self, state: GameState, character_id: str) -> CharacterRef:

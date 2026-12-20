@@ -29,5 +29,12 @@
     "herbs": {"heal": "1d3"},
     "tonic": {"heal": "1d6"},
     "gnole": {"calm": 1}
+  },
+  "prices": {
+    "dagger": 10, "sword": 60, "axe": 40, "mace": 40, "spear": 25, "staff": 5,
+    "spade": 8, "club": 3, "bow": 50, "crossbow": 80,
+    "gambeson": 25, "leather": 40, "mail": 120, "breastplate": 150, "helmet": 30,
+    "rations": 2, "candles": 1, "bandages": 3, "herbs": 4, "tonic": 15, "gnole": 3,
+    "lockpicks": 20, "rope": 5, "lantern": 12, "arrows": 1, "bolts": 1
   }
 }

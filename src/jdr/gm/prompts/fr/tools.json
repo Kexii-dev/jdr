@@ -38,5 +38,25 @@
       "summary": "Résumé de la dernière scène pour la mémoire de campagne.",
       "epilogue": "L'épilogue raconté aux joueurs, en quelques phrases."
     }
+  },
+  "give_money": {
+    "description": "Donne de l'argent à un personnage (butin, récompense, salaire) ou lui en prend (montant négatif : péage, amende, vol). Le montant est dans la plus petite unité du système : pièces de cuivre en 5e (100 pc = 1 po), sous en d100.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "amount": "Montant, positif pour donner, négatif pour prendre.",
+      "reason": "Raison courte (« bourse du bandit », « récompense du bourgmestre »)."
+    }
+  },
+  "open_shop": {
+    "description": "Ouvre une boutique quand les personnages rencontrent un marchand. Les joueurs achètent et vendent eux-mêmes depuis leur téléphone (revente à moitié prix). Joue le marchand dans le récit, puis ferme la boutique quand ils repartent.",
+    "params": {
+      "name": "Nom de la boutique ou du marchand.",
+      "items": "Identifiants des objets en vente (cherche-les avec l'outil de recherche d'objets du système).",
+      "markup": "Prix en pourcentage du prix normal : 100 normal, 150 cher (marchand avide, lieu isolé), 80 bon marché."
+    }
+  },
+  "close_shop": {
+    "description": "Ferme la boutique ouverte (les personnages quittent le marchand).",
+    "params": {}
   }
 }

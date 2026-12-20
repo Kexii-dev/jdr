@@ -4,6 +4,7 @@
   import { randomLook } from "../lib/avatar";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
+  import Shop from "../lib/Shop.svelte";
   import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
   import Tutorial from "../lib/Tutorial.svelte";
@@ -217,6 +218,11 @@
             {/each}
           </div>
         {:else}
+          {#if view.characters[0].shop}
+            <button class="shop-banner" onclick={() => (tab = "fiche")}>
+              🛒 {view.characters[0].shop.name} : voir la boutique
+            </button>
+          {/if}
           <Story entries={view.story} busy={view.gm.busy} />
           {#each view.characters as c (c.id)}
             {#each c.offers ?? [] as o (o.id)}
@@ -267,9 +273,17 @@
                   {/each}
                 </dl>
               </section>
+              {#if i === 0 && sheet.shop}
+                <Shop
+                  shop={sheet.shop}
+                  purse={sheet.purse ?? ""}
+                  onDeal={(action, item) => send(sheet, action, { item })}
+                />
+              {/if}
               {#if i === 0 && sheet.inventory}
                 <Inventory
                   items={sheet.inventory}
+                  purse={sheet.purse}
                   onAct={(op, item, target) => send(sheet, "item", { op, item, target })}
                 />
               {/if}

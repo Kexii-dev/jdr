@@ -9,6 +9,7 @@ from fastapi import WebSocket
 from jdr.core.game import GameService
 from jdr.core.state import GameState
 from jdr.gm.story import Story, build_story
+from jdr.rules import trade
 from jdr.rules.system import rules_for
 
 
@@ -53,6 +54,8 @@ def view_for(client: Client, state: GameState, log: list[str]) -> dict[str, Any]
         return {"type": "tv", "view": {**system.tv_view(state, log), "system": system.system_id}}
     assert client.player_id is not None
     view = system.player_view(state, client.player_id)
+    for character in view["characters"]:
+        character.update(trade.character_trade_view(state, character["id"]))
     return {"type": "player", "view": {**view, "system": system.system_id}}
 
 

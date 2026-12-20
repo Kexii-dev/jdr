@@ -3,6 +3,7 @@
 from jdr.rules.d100.commands import D100, build_spec
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.state import system_state
+from jdr.rules.trade import give_money
 
 # (identifiant, nom, origine, vocation, caractéristiques de base)
 PREGENS: list[tuple[str, str, str, str, dict[str, int]]] = [
@@ -37,6 +38,9 @@ PREGENS: list[tuple[str, str, str, str, dict[str, int]]] = [
 ]
 
 
+STARTING_MONEY = 20  # sous
+
+
 def create_pregens(rules: D100, game_id: str) -> None:
     existing = system_state(rules.service.load(game_id)).characters
     data = catalog()
@@ -49,3 +53,4 @@ def create_pregens(rules: D100, game_id: str) -> None:
             rules.give_item(game_id, cid, item, qty)
         for item in voc.equip:
             rules.equip(game_id, cid, item)
+        give_money(rules.service, game_id, cid, STARTING_MONEY, "bourse de départ")

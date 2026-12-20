@@ -134,12 +134,29 @@ export interface InventoryItem {
   actions: ItemAction[];
 }
 
+export interface ShopLine {
+  id: string;
+  label: string;
+  price: string;
+  affordable?: boolean;
+}
+
+export interface ShopView {
+  name: string;
+  buy: ShopLine[];
+  sell: ShopLine[];
+}
+
 export interface CharacterView {
   id: string;
   name: string;
   appearance: Appearance | null;
   sections: Section[];
   inventory?: InventoryItem[];
+  /** Bourse lisible (« 15 po », « 20 sous »). */
+  purse?: string;
+  /** Boutique ouverte par le MJ, hors combat. */
+  shop?: ShopView | null;
   combat: { hp: number; hp_max: number; conditions: string[]; unit?: string } | null;
   your_turn: boolean;
   actions: Action[];
