@@ -16,6 +16,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 COPY --from=web /static ./src/jdr/static
 RUN uv sync --frozen --no-dev
+# Voix française du MJ (Piper), téléchargée une fois à la construction.
+RUN uv run --no-sync python -m piper_tts.download_voices fr_FR-tom-medium --data-dir /app/voices
 
-EXPOSE 8000
-CMD ["uv", "run", "--no-sync", "uvicorn", "jdr.main:app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8000 8443
+CMD ["uv", "run", "--no-sync", "python", "-m", "jdr.serve"]

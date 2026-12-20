@@ -11,8 +11,17 @@
   let online = $state(false);
   let missing = $state(false);
   // Le code du salon ne change pas pendant la vie de la page.
+  // Lien du QR code. Si le serveur sert aussi le https, les téléphones y vont :
+  // c'est la condition pour que la dictée marche dans leur navigateur.
   // svelte-ignore state_referenced_locally
-  const joinUrl = `${location.origin}/p/${code}`;
+  let joinUrl = $state(`${location.origin}/p/${code}`);
+  fetch("/api/server").then(async (r) => {
+    const { https_port, voice } = (await r.json()) as { https_port: number | null; voice: boolean };
+    serverVoice = voice;
+    if (https_port && location.protocol === "http:") {
+      joinUrl = `https://${location.hostname}:${https_port}/p/${code}`;
+    }
+  });
 
   // svelte-ignore state_referenced_locally
   connect(`/ws/${code}`, (m) => {
@@ -69,7 +78,10 @@
     [...(view?.story ?? [])].reverse().find((e) => e.kind === "gm")?.text ?? null,
   );
 
-  // Voix du MJ : le navigateur exige un clic avant de parler, d'où le bouton.
+  // Voix du MJ. De préférence fabriquée par le serveur (Piper) : beaucoup de
+  // navigateurs de TV n'ont aucune voix. Sinon, la voix du navigateur.
+  // Le navigateur exige un clic avant de jouer du son, d'où le bouton.
+  let serverVoice = $state(false);
   let voiceOn = $state(false);
   let voiceName = $state(localStorage.getItem("jdr:voix") ?? "");
   let voices = $state<SpeechSynthesisVoice[]>([]);
@@ -77,6 +89,58 @@
     voices = frenchVoices();
     speechSynthesis.addEventListener("voiceschanged", () => (voices = frenchVoices()));
   }
+  let showVoice = $derived(serverVoice || canSpeak);
+
+  const player = new Audio();
+  // Un son vide, joué au clic, débloque la lecture pour la suite.
+  const SILENCE =
+    "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=";
+  let queue: Promise<string | null>[] = [];
+  let playing = false;
+
+  function fetchAudio(text: string): Promise<string | null> {
+    return fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    })
+      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null);
+  }
+
+  async function playNext() {
+    if (playing) return;
+    const next = queue.shift();
+    if (!next) return;
+    playing = true;
+    const url = await next;
+    if (url && voiceOn) {
+      player.src = url;
+      await new Promise<void>((done) => {
+        player.onended = player.onerror = () => done();
+        player.play().catch(() => done());
+      });
+      URL.revokeObjectURL(url);
+    }
+    playing = false;
+    playNext();
+  }
+
+  function narrate(text: string) {
+    if (serverVoice) {
+      queue.push(fetchAudio(text));
+      playNext();
+    } else {
+      say(text, voiceName);
+    }
+  }
+
+  function stopVoice() {
+    queue = [];
+    player.pause();
+    hush();
+  }
+
   // Dernière narration déjà lue (null tant que la vue n'est pas arrivée). Le récit
   // envoyé est une fenêtre glissante : on se repère au texte, pas à la position.
   let spoken: string | null = null;
@@ -86,14 +150,17 @@
     const latest = gm.at(-1) ?? "";
     if (spoken !== null && voiceOn && latest !== spoken) {
       const from = gm.lastIndexOf(spoken);
-      for (const text of gm.slice(from + 1)) say(text, voiceName);
+      for (const text of gm.slice(from + 1)) narrate(text);
     }
     spoken = latest;
   });
   function toggleVoice() {
     voiceOn = !voiceOn;
-    if (voiceOn) say("La voix du maître du jeu est prête.", voiceName);
-    else hush();
+    if (voiceOn) {
+      player.src = SILENCE;
+      player.play().catch(() => {});
+      narrate("La voix du maître du jeu est prête.");
+    } else stopVoice();
   }
   function pickVoice(name: string) {
     voiceName = name;
@@ -144,17 +211,17 @@
         <h2>{view.journal.adventure}</h2>
         <p class="muted">{view.journal.epilogue ? "Aventure terminée" : view.journal.scene}</p>
       {/if}
-      {#if canSpeak}
+      {#if showVoice}
         <h2>Voix du MJ</h2>
         <button class={["voice", { on: voiceOn }]} onclick={toggleVoice}>
           {voiceOn ? "🔊 Voix activée" : "🔇 Activer la voix"}
         </button>
-        {#if voiceOn && voices.length > 1}
+        {#if voiceOn && !serverVoice && voices.length > 1}
           <select value={voiceName || voices[0]?.name} onchange={(e) => pickVoice(e.currentTarget.value)}>
             {#each voices as v (v.name)}<option value={v.name}>{v.name}</option>{/each}
           </select>
         {/if}
-        {#if voiceOn && voices.length === 0}
+        {#if voiceOn && !serverVoice && voices.length === 0}
           <p class="muted">Aucune voix française sur cet appareil : le navigateur utilisera sa voix par défaut.</p>
         {/if}
       {/if}

@@ -54,10 +54,27 @@ le rôle du MJ.
 - **Portraits** : chaque joueur compose le portrait de son personnage
   (DiceBear, style Lorelei, CC0). Le serveur ne garde que les choix
   (événement `appearance_set`, validé par `jdr.core.appearance`).
-- **Voix** : la TV peut lire la narration du MJ (synthèse vocale du
-  navigateur, bouton « Activer la voix »). Le téléphone propose la dictée 🎤
-  quand le navigateur la permet ; elle exige une page en https, sinon le micro
-  du clavier fait l'affaire.
+- **Voix du MJ** : le serveur fabrique la voix avec Piper (hors ligne, voix
+  `fr_FR-tom-medium`, téléchargée par le Dockerfile dans `voices/`) et la TV
+  la joue (`POST /api/tts`). Sans voix installée, la TV essaie la synthèse de
+  son navigateur. Bouton « Activer la voix » : les navigateurs exigent un clic
+  avant de jouer du son. Hors Docker :
+  `uv run python -m piper_tts.download_voices fr_FR-tom-medium --data-dir voices`.
+- **Dictée** : le téléphone propose 🎤 quand le navigateur sait dicter. Il
+  faut une page en https (voir ci-dessous) ; sinon le micro du clavier fait
+  l'affaire.
+
+### https sur le réseau local
+
+La dictée du navigateur n'existe que sur une page sécurisée. Avec
+`JDR_HTTPS_PORT` (8443 dans `docker-compose.yml`), le serveur écoute aussi en
+https avec un certificat local auto-signé, créé au premier démarrage et gardé
+dans le volume `certs`. Le QR code de la TV envoie alors les téléphones sur
+l'adresse https ; chaque téléphone affiche un avertissement la première fois,
+à accepter (« Paramètres avancés » puis « Continuer »).
+
+Pour que le certificat porte l'adresse du PC, mettez son IP Wi-Fi dans `.env` :
+`JDR_HTTPS_HOST=192.168.1.20`. Lancement hors Docker : `uv run python -m jdr.serve`.
 
 ## Combat (`jdr.rules.dnd5e.combat`)
 

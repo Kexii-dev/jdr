@@ -22,11 +22,20 @@ services:
       JDR_SECRET_KEY: ${JDR_SECRET_KEY:-change-moi}
       # Le MJ IA appelle Claude : clé de l'API Anthropic (voir README).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # https pour la dictée sur les téléphones (certificat local auto-signé).
+      JDR_HTTPS_PORT: 8443
+      JDR_CERT_DIR: /certs
+      # Adresse IP du PC sur le Wi-Fi, à mettre dans .env (ex. 192.168.1.20).
+      JDR_HTTPS_HOSTS: '["${JDR_HTTPS_HOST:-}"]'
     ports:
       - "8000:8000"
+      - "8443:8443"
+    volumes:
+      - certs:/certs
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   pgdata:
+  certs:
