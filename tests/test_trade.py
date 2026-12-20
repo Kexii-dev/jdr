@@ -78,3 +78,46 @@ def test_pas_d_emplettes_en_combat_5e() -> None:
     with pytest.raises(CommandError, match="combat"):
         trade.buy(service, game, "aria", "dagger")
     assert trade.character_trade_view(service.load(game), "aria")["shop"] is None
+
+
+def test_tutoriel_premiers_pas_et_detroussage() -> None:
+    from jdr.gm.scenes import adventures
+    from jdr.gm.tools import ToolBox
+    from jdr.rules.dnd5e.data import srd
+
+    adv = adventures()["premiers-pas"]
+    assert adv.rules_system == "dnd5e"
+    for scene in adv.scenes:
+        assert adv.brief(scene).startswith("# Scène")
+        assert all(adv.scene(n) is not None for n in scene.next)
+        for m in scene.maps:
+            assert len(m.party_spawns) >= 2 and len(m.enemy_spawns) >= 4
+            assert not set(m.spec.blocked) & set(m.party_spawns + m.enemy_spawns)
+    for monster in ("giant-rat", "kobold-warrior", "bandit-captain", "berserker", "bandit"):
+        assert monster in srd().monsters
+    assert [s.scene_id for s in adv.scenes if s.ending] == ["retour"]
+
+    service, game = partie("dnd5e")
+    system = rule_systems()["dnd5e"]
+    box = ToolBox(service, game, adv, adv.scene("retour"))
+    trade.give_money(service, game, "aria", 9000, "butin")
+    box.run("give_item", {"character_id": "aria", "item_id": "amulet", "quantity": 1})
+    text, err = box.run(
+        "start_encounter",
+        {"map_id": "pont", "monsters": [{"monster_id": "bandit", "count": 4, "name": None}]},
+    )
+    assert not err, text
+    text, err = box.run("rob", {"character_id": "aria", "keep": [], "reason": "x"})
+    assert err and "fin du combat" in text
+    from jdr.rules.dnd5e.combat.events import EncounterEnded
+
+    service.execute(game, lambda _s, _r: [EncounterEnded(winner="enemies")])
+    keep = ["chain-mail", "longsword", "shield"]
+    text, err = box.run(
+        "rob", {"character_id": "aria", "keep": keep, "reason": "dépouillé par les Loups"}
+    )
+    assert not err, text
+    state = service.load(game)
+    assert state.purses["aria"] == 0
+    assert set(system.inventory(state, "aria")) == set(keep)
+    assert system.inventory(state, "aria")["chain-mail"][1]  # toujours équipée
