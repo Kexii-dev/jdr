@@ -4,13 +4,15 @@ import json
 from functools import cache
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.state import GameState
 from jdr.rules.d100.commands import D100
-from jdr.rules.d100.events import TestMade
+from jdr.rules.d100.data import catalog
+from jdr.rules.d100.events import ItemGiven, ItemRemoved, TestMade
+from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
 from jdr.rules.d100.views import label, player_view, tv_view
@@ -31,6 +33,20 @@ from jdr.rules.system import (
 PACKAGE = "jdr.rules.d100"
 
 
+class _Input(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ItemInput(_Input):
+    character_id: str
+    item_id: str
+    quantity: int = Field(ge=1, le=999)
+
+
+class SearchInput(_Input):
+    query: str = Field(min_length=1, max_length=60)
+
+
 class TestInput(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     __test__ = False  # pas un test pytest
@@ -41,6 +57,13 @@ class TestInput(BaseModel):
     difficulty: Difficulty
 
 
+_ITEM = obj_schema(
+    {
+        "character_id": {"type": "string"},
+        "item_id": {"type": "string"},
+        "quantity": {"type": "integer"},
+    }
+)
 SCHEMAS: dict[str, dict[str, Any]] = {
     "skill_test": obj_schema(
         {
@@ -50,6 +73,9 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             "difficulty": {"type": "string", "enum": list(DIFFICULTIES)},
         }
     ),
+    "give_item": _ITEM,
+    "remove_item": _ITEM,
+    "search_items": obj_schema({"query": {"type": "string"}}),
 }
 
 
@@ -98,13 +124,23 @@ class D100System(RuleSystem):
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
     ) -> tuple[StoryKind, str] | None:
-        if isinstance(event, TestMade):
-            c = system_state(state).characters.get(event.character_id)
-            return "roll", test_line(c.name if c else event.character_id, event)
+        def name(cid: str) -> str:
+            c = system_state(state).characters.get(cid)
+            return c.name if c else cid
+
+        match event:
+            case TestMade():
+                return "roll", test_line(name(event.character_id), event)
+            case ItemGiven() if in_scene:
+                qty = f" x{event.quantity}" if event.quantity > 1 else ""
+                item = label("items", event.item_id)
+                return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
+            case ItemRemoved() if in_scene:
+                return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
         return None
 
     def create_pregens(self, service: GameService, game_id: str) -> None:
-        pass  # D2 : personnages prêts à jouer
+        create_pregens(D100(service), game_id)
 
     def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
         D100(service).claim(game_id, character_id, player_id)
@@ -129,12 +165,19 @@ class D100System(RuleSystem):
             player = state.players.get(c.player_id or "")
             chars = ", ".join(f"{k} {v}" for k, v in c.characteristics.items())
             skills = ", ".join(f"{s} {c.skill_value(s)}" for s in sorted(c.skills))
+            items = ", ".join(
+                f"{label('items', i.item_id)} [{i.item_id}]"
+                + (f" x{i.quantity}" if i.quantity > 1 else "")
+                + (" (équipé)" if i.equipped else "")
+                for i in c.inventory.values()
+            )
             parts.append(
                 f"- `{c.character_id}` : {c.name}, {label('origins', c.origin)} "
                 f"{label('vocations', c.vocation)} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
                 f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve} ; "
-                f"caractéristiques : {chars} ; compétences : {skills or 'aucune'}"
+                f"caractéristiques : {chars} ; compétences : {skills or 'aucune'} ; "
+                f"inventaire : {items or 'vide'}"
             )
         if not sys.characters:
             parts.append("Aucun personnage.")
@@ -158,7 +201,31 @@ class D100System(RuleSystem):
             )
             return describe_test(made)
 
-        return {"skill_test": (TestInput, skill_test)}
+        def give_item(args: ItemInput) -> str:
+            rules.give_item(ctx.game_id, args.character_id, args.item_id, args.quantity)
+            return "Objet donné."
+
+        def remove_item(args: ItemInput) -> str:
+            rules.remove_item(ctx.game_id, args.character_id, args.item_id, args.quantity)
+            return "Objet retiré."
+
+        def search_items(args: SearchInput) -> str:
+            q = args.query.lower()
+            data = catalog()
+            ids = [*data.weapons, *data.armor, *data.gear]
+            found = [
+                f"{i} ({label('items', i)})"
+                for i in ids
+                if q in i or q in label("items", i).lower()
+            ]
+            return "\n".join(found) or f"Aucun résultat. Objets connus : {', '.join(ids)}."
+
+        return {
+            "skill_test": (TestInput, skill_test),
+            "give_item": (ItemInput, give_item),
+            "remove_item": (ItemInput, remove_item),
+            "search_items": (SearchInput, search_items),
+        }
 
 
 @cache

@@ -7,5 +7,27 @@
       "characteristic": "Caractéristique seule (str, agi, end, per, int, wil, pre) quand skill est null ; sinon null.",
       "difficulty": "Difficulté : trivial, easy, routine, normal, hard, harsh ou dire."
     }
+  },
+  "give_item": {
+    "description": "Donne un objet à un personnage (butin, achat, cadeau). L'identifiant doit exister : cherche-le avec search_items.",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant de l'objet.",
+      "quantity": "Quantité (1 ou plus)."
+    }
+  },
+  "remove_item": {
+    "description": "Retire un objet à un personnage (consommé, perdu, volé, vendu).",
+    "params": {
+      "character_id": "Identifiant du personnage.",
+      "item_id": "Identifiant de l'objet.",
+      "quantity": "Quantité (1 ou plus)."
+    }
+  },
+  "search_items": {
+    "description": "Cherche des objets connus du jeu (armes, armures, matériel) par nom ou identifiant.",
+    "params": {
+      "query": "Mot à chercher, en français ou par identifiant."
+    }
   }
 }

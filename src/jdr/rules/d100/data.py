@@ -1,0 +1,67 @@
+"""Données du système d100 : origines, vocations, armes, armures, matériel.
+
+Les fichiers JSON de `data/` ne contiennent que des identifiants et des
+nombres ; les noms et descriptions sont dans `locales/<langue>.json`.
+"""
+
+import json
+from functools import cache
+from importlib import resources
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+Location = Literal["head", "torso", "arms", "legs"]
+
+
+class _Data(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Origin(_Data):
+    bonus: dict[str, int]
+    skills: list[str]
+
+
+class Vocation(_Data):
+    skills: dict[str, int]
+    kit: list[tuple[str, int]]
+    equip: list[str]
+
+
+class Weapon(_Data):
+    damage: int
+    reach: int  # en cases ; 1 = corps à corps
+    skill: Literal["melee", "ranged"]
+    qualities: list[str]
+    ammo: str | None = None
+
+
+class Armor(_Data):
+    protection: int
+    covers: list[Location]
+
+
+class Catalog(_Data):
+    origins: dict[str, Origin]
+    vocations: dict[str, Vocation]
+    weapons: dict[str, Weapon]
+    armor: dict[str, Armor]
+    gear: list[str]
+
+    def is_item(self, item_id: str) -> bool:
+        return item_id in self.weapons or item_id in self.armor or item_id in self.gear
+
+
+def _load(name: str) -> object:
+    path = resources.files("jdr.rules.d100").joinpath("data", name)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@cache
+def catalog() -> Catalog:
+    items = _load("items.json")
+    assert isinstance(items, dict)
+    return Catalog.model_validate(
+        {"origins": _load("origins.json"), "vocations": _load("vocations.json"), **items}
+    )

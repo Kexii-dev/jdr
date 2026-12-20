@@ -18,7 +18,7 @@ STATS = {"str": 35, "agi": 42, "end": 38, "per": 31, "int": 29, "wil": 45, "pre"
 EDDA = CharacterSpec(
     character_id="edda",
     name="Edda",
-    origin="borderlands",
+    origin="highlands",
     vocation="sellsword",
     characteristics=STATS,
     skills={"melee": 2, "awareness": 1},
@@ -86,7 +86,7 @@ def test_fiche_au_telephone_avec_aide() -> None:
     rules.claim(game, "edda", "p1")
     view = player_view(service.load(game), "p1")
     sections = view["characters"][0]["sections"]
-    assert sections[0]["title"] == "borderlands, sellsword"  # libellés en D2
+    assert sections[0]["title"] == "Hautes-Brandes, Lame à louer"
     fields = {f["label"]: f for s in sections for f in s["fields"]}
     assert fields["Mêlée ●●"]["value"] == 55
     assert "Force" in fields["Mêlée ●●"]["help"]
@@ -108,3 +108,43 @@ def test_le_mj_fait_passer_des_tests() -> None:
     state = service.load(game)
     story = build_story(state, [s.event for s in service.store.load(game)])
     assert story.entries[-1].kind == "roll" and "Mêlée" in story.entries[-1].text
+
+
+def test_origine_et_vocation_font_le_personnage() -> None:
+    from jdr.rules.d100.commands import build_spec
+
+    base = dict.fromkeys(STATS, 30)
+    spec = build_spec("x", "X", "cloister", "inquisitor", base)
+    assert spec.characteristics["int"] == 35 and spec.characteristics["wil"] == 35
+    assert spec.skills["lore"] == 1 and spec.skills["resolve"] == 2
+    spec = build_spec("y", "Y", "highlands", "sellsword", base)
+    assert spec.skills["athletics"] == 1 and spec.skills["melee"] == 2
+
+
+def test_pretires_equipes_et_inventaire() -> None:
+    service = GameService(InMemoryEventStore())
+    game = service.create_game("Test", rules_system="d100").game_id
+    d100 = rule_systems()["d100"]
+    d100.create_pregens(service, game)
+    d100.create_pregens(service, game)  # sans doublon
+    chars = {c.character_id: c for c in d100.characters(service.load(game))}
+    assert set(chars) == {"edda", "anselme", "tiphaine", "jasse"}
+    rules = D100(service)
+    edda = rules.character(game, "edda")
+    assert edda.inventory["sword"].equipped and edda.inventory["rations"].quantity == 3
+    assert edda.skills["melee"] == 2 and edda.characteristics["str"] == 43
+    with pytest.raises(CommandError):
+        rules.give_item(game, "edda", "laser")
+    with pytest.raises(CommandError):
+        rules.remove_item(game, "edda", "rations", 4)
+    rules.remove_item(game, "edda", "rations", 3)
+    assert "rations" not in rules.character(game, "edda").inventory
+    service.join(game, "p1", "David")
+    view = d100.player_view(service.load(game), "p1")
+    assert {c["class"] for c in view["claimable"]} >= {"Lame à louer", "Inquisiteur"}
+    d100.claim(service, game, "anselme", "p1")
+    sections = d100.player_view(service.load(game), "p1")["characters"][0]["sections"]
+    stuff = next(s for s in sections if s["title"] == "Inventaire")["fields"]
+    crossbow = next(f for f in stuff if f["label"] == "Arbalète")
+    assert crossbow["value"] == "équipé" and "dégâts 5" in crossbow["help"]
+    assert d100.gm_state(service.load(game))[0].startswith("- `edda` : Edda Brisefer")
