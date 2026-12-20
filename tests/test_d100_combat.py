@@ -149,3 +149,28 @@ def test_les_creatures_ne_s_arretent_pas_sur_un_allie() -> None:
                 break
             combat.end_turn(game, enc.active.fighter_id)
         assert events(service, game, AttackResolved)  # les créatures sont venues frapper
+
+
+def test_aventure_de_morne_gue() -> None:
+    from jdr.gm.scenes import adventures
+    from jdr.gm.tools import ToolBox
+
+    adv = adventures()["veillee-de-morne-gue"]
+    assert adv.rules_system == "d100" and "Longue Nuit" in adv.lore()
+    for scene in adv.scenes:
+        assert adv.brief(scene).startswith("# Scène")
+        assert all(adv.scene(n) is not None for n in scene.next)
+        for m in scene.maps:
+            assert len(m.party_spawns) >= 4 and len(m.enemy_spawns) >= 4
+            assert not set(m.spec.blocked) & set(m.party_spawns + m.enemy_spawns)
+    assert [s.scene_id for s in adv.scenes if s.ending] == ["chapelle"]
+
+    service, game = partie()
+    box = ToolBox(service, game, adv, adv.scene("chaussee"))
+    text, err = box.run(
+        "start_encounter",
+        {"map_id": "chaussee", "creatures": [{"creature_id": "bandit", "count": 3, "name": None}]},
+    )
+    assert not err and text.startswith("Combat lancé"), text
+    text, err = box.run("change_scene", {"scene_id": "cimetiere", "summary": "x"})
+    assert err and "combat" in text

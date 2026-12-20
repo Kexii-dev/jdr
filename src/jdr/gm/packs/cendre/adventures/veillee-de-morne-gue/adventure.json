@@ -1,0 +1,684 @@
+{
+  "adventure_id": "veillee-de-morne-gue",
+  "universe_id": "cendre",
+  "title": "La veillée de Morne-Gué",
+  "pitch": "Dans un village des marais, les tombes s'ouvrent la nuit et le fossoyeur a disparu.",
+  "players": "2 à 4 personnages débutants",
+  "first_scene": "chaussee",
+  "scenes": [
+    {
+      "scene_id": "chaussee",
+      "title": "La chaussée de Morne-Gué",
+      "brief": "chaussee",
+      "next": [
+        "cimetiere"
+      ],
+      "maps": [
+        {
+          "map_id": "chaussee",
+          "description": "La chaussée de planches au crépuscule : 12 cases sur 6. Le marais (infranchissable) borde le nord et le sud, la chaussée fait 4 cases de large. Une charrette renversée et des tonneaux encombrent le milieu. Le groupe arrive par l'ouest.",
+          "width": 12,
+          "height": 6,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              9,
+              5
+            ],
+            [
+              10,
+              5
+            ],
+            [
+              11,
+              5
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "cart",
+              "at": [
+                6,
+                2
+              ]
+            },
+            {
+              "kind": "barrel",
+              "at": [
+                6,
+                3
+              ]
+            },
+            {
+              "kind": "sack",
+              "at": [
+                5,
+                1
+              ]
+            },
+            {
+              "kind": "rocks",
+              "at": [
+                8,
+                4
+              ]
+            },
+            {
+              "kind": "fence",
+              "at": [
+                5,
+                0
+              ]
+            },
+            {
+              "kind": "fence",
+              "at": [
+                6,
+                0
+              ]
+            },
+            {
+              "kind": "rocks",
+              "at": [
+                8,
+                5
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              9,
+              2
+            ],
+            [
+              9,
+              3
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              10,
+              4
+            ],
+            [
+              11,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "cimetiere",
+      "title": "Le cimetière qui se vide",
+      "brief": "cimetiere",
+      "next": [
+        "chapelle"
+      ],
+      "maps": [
+        {
+          "map_id": "cimetiere",
+          "description": "Le cimetière de Morne-Gué, la nuit : 10 cases sur 8, muret tout autour sauf l'entrée au sud-ouest (x=1 à 2, y=7). Tombes ouvertes, stèles, un puits au centre-est. Le groupe entre par le sud-ouest.",
+          "width": 10,
+          "height": 8,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              9,
+              1
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              9,
+              3
+            ],
+            [
+              9,
+              4
+            ],
+            [
+              9,
+              5
+            ],
+            [
+              9,
+              6
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              7
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "grave",
+              "at": [
+                2,
+                2
+              ]
+            },
+            {
+              "kind": "grave",
+              "at": [
+                4,
+                2
+              ]
+            },
+            {
+              "kind": "tombstone",
+              "at": [
+                6,
+                2
+              ]
+            },
+            {
+              "kind": "grave",
+              "at": [
+                2,
+                4
+              ]
+            },
+            {
+              "kind": "tombstone",
+              "at": [
+                4,
+                4
+              ]
+            },
+            {
+              "kind": "well",
+              "at": [
+                7,
+                4
+              ]
+            },
+            {
+              "kind": "tombstone",
+              "at": [
+                6,
+                5
+              ]
+            },
+            {
+              "kind": "rocks",
+              "at": [
+                3,
+                6
+              ]
+            },
+            {
+              "kind": "statue",
+              "at": [
+                5,
+                1
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              5
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              7,
+              2
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              8,
+              6
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "chapelle",
+      "title": "La vieille chapelle",
+      "brief": "chapelle",
+      "next": [],
+      "ending": true,
+      "maps": [
+        {
+          "map_id": "chapelle",
+          "description": "L'intérieur de la vieille chapelle : 9 cases sur 7, murs tout autour sauf la porte à l'ouest (x=0, y=3). Bancs renversés, l'autel et une statue au fond, à l'est. Odon est ligoté devant l'autel (case 7,3).",
+          "width": 9,
+          "height": 7,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              6
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              8,
+              6
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              8,
+              1
+            ],
+            [
+              8,
+              2
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              8,
+              5
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "door",
+              "at": [
+                0,
+                3
+              ]
+            },
+            {
+              "kind": "table",
+              "at": [
+                7,
+                2
+              ]
+            },
+            {
+              "kind": "statue",
+              "at": [
+                7,
+                4
+              ]
+            },
+            {
+              "kind": "stool",
+              "at": [
+                3,
+                2
+              ]
+            },
+            {
+              "kind": "stool",
+              "at": [
+                3,
+                4
+              ]
+            },
+            {
+              "kind": "banner",
+              "at": [
+                4,
+                0
+              ]
+            },
+            {
+              "kind": "banner",
+              "at": [
+                4,
+                6
+              ]
+            },
+            {
+              "kind": "chest",
+              "at": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "crate",
+              "at": [
+                1,
+                5
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              4
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              6,
+              3
+            ],
+            [
+              6,
+              1
+            ],
+            [
+              6,
+              5
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              4
+            ],
+            [
+              7,
+              1
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
