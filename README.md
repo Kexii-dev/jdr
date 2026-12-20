@@ -78,6 +78,30 @@ npm pack @opencharacter/5e-srd-5.2 && tar xzf opencharacter-5e-srd-5.2-*.tgz
 uv run python scripts/import_srd.py package src/jdr/rules/dnd5e/data/srd52
 ```
 
+## MJ IA (`jdr.gm`)
+
+Claude, via l'API Anthropic, raconte et arbitre ; il ne détient jamais l'état.
+
+- À chaque tour, il reçoit un prompt en couches : consignes fixes du MJ
+  (`gm/prompts/fr/system.md`), trame de la scène (mise en cache), puis l'état
+  de la partie et le récit récent relus dans le journal d'événements.
+- Il n'agit que par des outils (`gm/tools.py`) : `narrate`, `whisper`,
+  `ability_check`, `saving_throw`, `roll_dice`, `give_item`, `remove_item`,
+  `search_srd`, `start_encounter`. Chacun appelle une commande du moteur, qui
+  valide ou refuse ; un refus revient au modèle, qui corrige.
+- En combat, Claude choisit la tactique de chaque monstre (cible, case,
+  attaque) ; le moteur vérifie le plan et, s'il est impossible, joue le
+  monstre avec l'IA à règles simples.
+- Hors combat, les joueurs écrivent sur leur téléphone ce que font leurs
+  personnages. Les textes envoyés au modèle sont dans `gm/prompts/<langue>/`.
+- Scène d'essai : « Le col de Brumeval » (bouton « Commencer l'aventure » sur la TV).
+
+Identifiants : `ant auth login` (ou la variable `ANTHROPIC_API_KEY`, seule
+possibilité dans Docker). Réglages : `JDR_GM=off` pour désactiver le MJ IA,
+`JDR_GM_MODEL` (par défaut `claude-opus-5-5`), `JDR_GM_EFFORT` (`medium`),
+`JDR_GM_TACTICS=false` pour garder l'IA à règles des monstres. Si Claude
+refuse une réponse, l'API la rejoue sur un autre modèle (`fallbacks`).
+
 ## Lancer le projet
 
 Avec Docker :
