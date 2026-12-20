@@ -33,7 +33,11 @@
   fetch(`/api/games/${code}`).then((r) => (missing = r.status === 404));
 
   let adventures = $state<AdventureInfo[]>([]);
-  fetch("/api/adventures").then(async (r) => (adventures = await r.json()));
+  let system = $derived(view?.system ?? "");
+  $effect(() => {
+    if (!system) return;
+    fetch(`/api/adventures?system=${system}`).then(async (r) => (adventures = await r.json()));
+  });
 
   async function adventure(id: string) {
     await fetch(`/api/games/${code}/adventure`, {
@@ -187,7 +191,7 @@
 {#if missing}
   <main class="home"><h1>Salon {code} introuvable</h1><a href="/">Retour</a></main>
 {:else}
-  <main class="tv">
+  <main class="tv" data-system={view?.system}>
     <aside>
       <h1>{view?.game.name ?? "…"}</h1>
       <div class="join">

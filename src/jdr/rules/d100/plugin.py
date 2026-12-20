@@ -170,7 +170,8 @@ def test_line(name: str, e: TestMade) -> str:
 
 class D100System(RuleSystem):
     system_id = "d100"
-    title = "Système d100 (grimdark)"
+    title = "Grimdark"
+    pitch = "Système d100 maison : un monde cruel, des blessures qui marquent, la peur qui ronge."
 
     def characters(self, state: GameState) -> list[CharacterRef]:
         return [

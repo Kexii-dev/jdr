@@ -165,3 +165,20 @@ input {
 .tv button.voice.on { background: var(--accent); color: #1b140c; outline: none; }
 .tv aside select { width: 100%; margin-top: 0.5rem; padding: 0.4rem; background: var(--panel); color: var(--text); border: 1px solid #4a4136; border-radius: 6px; }
 .tv .initiative li { display: flex; align-items: center; gap: 0.4rem; }
+
+.home .systems { border: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.6rem; }
+.home .systems legend { margin-bottom: 0.4rem; }
+.home .system { display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 2px solid #3a322a; border-radius: 10px; cursor: pointer; text-align: left; }
+.home .system.on { border-color: var(--accent); background: var(--panel); }
+.home .system input { position: absolute; opacity: 0; }
+
+/* Univers grimdark (d100) : cendre et sang. */
+[data-system="d100"] {
+  --bg: #111111;
+  --panel: #1c1b1a;
+  --text: #e4e0da;
+  --muted: #8f8a83;
+  --accent: #c0392b;
+  background: var(--bg);
+}
+:where([data-system="d100"]) button { color: #fff; }

@@ -135,7 +135,7 @@
   }
 </script>
 
-<main class="phone">
+<main class="phone" data-system={view?.system}>
   {#if !token}
     <div class="welcome">
       <h1>Salon {code}</h1>
@@ -326,7 +326,7 @@
         </div>
       </div>
     {/if}
-    {#if tutorial}<Tutorial onClose={closeTutorial} />{/if}
+    {#if tutorial}<Tutorial onClose={closeTutorial} system={view?.system} />{/if}
 
     <nav class="tabs">
       <button class={{ on: tab === "jeu", alert: !!active && tab !== "jeu" }} onclick={() => (tab = "jeu")}>

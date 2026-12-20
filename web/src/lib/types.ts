@@ -78,6 +78,8 @@ export interface AdventureInfo {
 }
 
 export interface TvView {
+  /** Système de règles de la partie (dnd5e, d100…). */
+  system?: string;
   game: { id: string; name: string };
   players: { id: string; name: string }[];
   characters: {
@@ -129,6 +131,7 @@ export interface CharacterView {
 }
 
 export interface PlayerView {
+  system?: string;
   player: { id: string; name: string };
   characters: CharacterView[];
   claimable: { id: string; name: string; class: string }[];

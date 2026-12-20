@@ -69,7 +69,9 @@ def get_game(code: str, service: Service) -> dict[str, Any]:
 
 @router.get("/api/systems")
 def list_systems() -> list[dict[str, str]]:
-    return [{"id": s.system_id, "title": s.title} for s in rule_systems().values()]
+    return [
+        {"id": s.system_id, "title": s.title, "pitch": s.pitch} for s in rule_systems().values()
+    ]
 
 
 @router.get("/api/server")
