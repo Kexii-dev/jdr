@@ -118,11 +118,28 @@ export interface Action {
   cells?: [number, number][];
 }
 
+export interface ItemAction {
+  op: "use" | "equip" | "unequip" | "give";
+  label: string;
+  /** Personnages possibles ; absent quand l'action n'a pas de cible. */
+  targets?: { value: string; label: string }[];
+}
+
+export interface InventoryItem {
+  id: string;
+  label: string;
+  quantity: number;
+  equipped: boolean;
+  note: string;
+  actions: ItemAction[];
+}
+
 export interface CharacterView {
   id: string;
   name: string;
   appearance: Appearance | null;
   sections: Section[];
+  inventory?: InventoryItem[];
   combat: { hp: number; hp_max: number; conditions: string[]; unit?: string } | null;
   your_turn: boolean;
   actions: Action[];

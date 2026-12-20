@@ -182,3 +182,12 @@ input {
   background: var(--bg);
 }
 :where([data-system="d100"]) button { color: #fff; }
+.phone .inventory .item { border-bottom: 1px solid #2c2620; }
+.phone .inventory .row { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; background: none; color: var(--text); font-weight: normal; padding: 0.5em 0; border-radius: 0; text-align: left; }
+.phone .inventory .usable .name::before { content: "✚ "; color: var(--accent); }
+.phone .inventory .qty { color: var(--muted); margin-left: 0.3em; }
+.phone .inventory .badge { margin-left: 0.5em; font-size: 0.75em; padding: 0.1em 0.5em; border-radius: 999px; background: var(--accent); color: var(--bg); }
+.phone .inventory .note { color: var(--muted); font-size: 0.85em; }
+.phone .inventory .item-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0.6rem; }
+.phone .inventory .item-actions button { padding: 0.5em 0.9em; }
+[data-system="d100"] .inventory .badge { color: #fff; }

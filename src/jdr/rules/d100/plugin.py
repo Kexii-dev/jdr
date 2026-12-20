@@ -17,7 +17,9 @@ from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import (
+    DreadEased,
     DreadGained,
+    Healed,
     ItemGiven,
     ItemRemoved,
     ReprieveSpent,
@@ -75,6 +77,12 @@ class SoulInput(_Input):
     intensity: Literal["minor", "serious", "terrible"]
 
 
+class UseInput(_Input):
+    character_id: str
+    item_id: str
+    target_id: str | None
+
+
 class TestInput(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     __test__ = False  # pas un test pytest
@@ -103,6 +111,13 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "give_item": _ITEM,
     "remove_item": _ITEM,
+    "use_item": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "item_id": {"type": "string"},
+            "target_id": NULLABLE_STR,
+        }
+    ),
     "search_items": obj_schema({"query": {"type": "string"}}),
     "search_creatures": obj_schema({"query": {"type": "string"}}),
     "fear_test": obj_schema(
@@ -239,6 +254,16 @@ class D100System(RuleSystem):
                 return "info", f"{name(event.fighter_id)} : {event.injury.name}."
             case ItemRemoved() if in_scene:
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case Healed() if in_scene:
+                return "info", (
+                    f"{name(event.by_id)} soigne {name(event.character_id)} "
+                    f"({label('items', event.source)}) : +{event.amount} blessure(s)."
+                )
+            case DreadEased() if in_scene:
+                return "info", (
+                    f"{name(event.character_id)} se réchauffe ({label('items', event.source)}) : "
+                    f"effroi -{event.amount}."
+                )
         return None
 
     def create_pregens(self, service: GameService, game_id: str) -> None:
@@ -268,8 +293,28 @@ class D100System(RuleSystem):
                 combat.stance(game_id, character_id, stance)
             case "end_turn":
                 combat.end_turn(game_id, character_id)
+            case "item":
+                self._item_action(service, game_id, character_id, msg)
             case _:
                 raise CommandError("Action inconnue.")
+
+    def _item_action(
+        self, service: GameService, game_id: str, character_id: str, msg: dict[str, Any]
+    ) -> None:
+        rules = D100(service)
+        item_id = str(msg.get("item", ""))
+        target = msg.get("target")
+        match msg.get("op"):
+            case "use":
+                rules.use_item(game_id, character_id, item_id, str(target) if target else None)
+            case "give":
+                rules.hand_over(game_id, character_id, item_id, str(target or ""))
+            case "equip" | "unequip" as op:
+                if self.in_combat(service.load(game_id)):
+                    raise CommandError("On ne change pas d'équipement pendant le combat.")
+                rules.equip(game_id, character_id, item_id, equipped=op == "equip")
+            case _:
+                raise CommandError("Action d'objet inconnue.")
 
     def start_demo(
         self, service: GameService, game_id: str, monster_ai: MonsterTurn | None
@@ -359,6 +404,18 @@ class D100System(RuleSystem):
         def remove_item(args: ItemInput) -> str:
             rules.remove_item(ctx.game_id, args.character_id, args.item_id, args.quantity)
             return "Objet retiré."
+
+        def use_item(args: UseInput) -> str:
+            events = rules.use_item(ctx.game_id, args.character_id, args.item_id, args.target_id)
+            parts = []
+            for e in events:
+                if isinstance(e, TestMade):
+                    parts.append(describe_test(e))
+                elif isinstance(e, Healed):
+                    parts.append(f"{e.amount} blessure(s) soignée(s), il en reste {e.wounds_after}")
+                elif isinstance(e, DreadEased):
+                    parts.append(f"effroi -{e.amount} (reste {e.dread_after})")
+            return ". ".join(parts) or "Objet utilisé, sans effet."
 
         def search_items(args: SearchInput) -> str:
             q = args.query.lower()
@@ -456,6 +513,7 @@ class D100System(RuleSystem):
             "start_encounter": (EncounterInput, start_encounter),
             "give_item": (ItemInput, give_item),
             "remove_item": (ItemInput, remove_item),
+            "use_item": (UseInput, use_item),
             "search_items": (SearchInput, search_items),
         }
 

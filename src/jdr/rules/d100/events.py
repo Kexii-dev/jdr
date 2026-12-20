@@ -89,3 +89,30 @@ class TaintGained(Event):
 class ReprieveSpent(Event):
     character_id: str
     reason: Literal["death", "reroll"]
+
+
+@register_event("d100.item_used")
+class ItemUsed(Event):
+    """Un objet à usage unique est consommé ; en combat, il prend l'action."""
+
+    character_id: str
+    item_id: str
+    target_id: str
+
+
+@register_event("d100.healed")
+class Healed(Event):
+    character_id: str
+    amount: int
+    wounds_after: int
+    by_id: str
+    source: str
+
+
+@register_event("d100.dread_eased")
+class DreadEased(Event):
+    character_id: str
+    amount: int
+    dread_after: int
+    by_id: str
+    source: str

@@ -12,15 +12,18 @@ from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.character import Character
+from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, distance
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import (
     CharacterClaimed,
     CharacterCreated,
     CheckMade,
+    Healed,
     ItemEquipped,
     ItemGiven,
     ItemRemoved,
     ItemUnequipped,
+    ItemUsed,
 )
 from jdr.rules.dnd5e.rules import (
     ABILITIES,
@@ -215,6 +218,81 @@ class Dnd5e:
             return [ItemUnequipped(character_id=c.character_id, item_id=item_id)]
 
         self._execute_on(game_id, character_id, decide)
+
+    def use_item(
+        self, game_id: str, character_id: str, item_id: str, target_id: str | None = None
+    ) -> Healed:
+        """Boire ou faire boire une potion. En combat : action bonus, cible au contact."""
+        potion = srd().consumables.get(item_id)
+        if potion is None:
+            raise CommandError("Cet objet ne s'utilise pas ainsi.")
+        target_id = target_id or character_id
+        healed: list[Healed] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            sys = system_state(state)
+            user = sys.characters.get(character_id)
+            target = sys.characters.get(target_id)
+            if user is None or target is None:
+                raise CommandError("Personnage introuvable.")
+            if item_id not in user.inventory:
+                raise CommandError(f"{user.name} n'a pas cet objet.")
+            hp = target.hp
+            enc = sys.encounter
+            if enc is not None and not enc.over and character_id in enc.combatants:
+                me = enc.combatants[character_id]
+                if enc.active.combatant_id != character_id or not me.can_act:
+                    raise CommandError("Ce n'est pas ton tour.")
+                if me.bonus_used:
+                    raise CommandError("Tu as déjà utilisé ton action bonus ce tour-ci.")
+                other = enc.combatants.get(target_id)
+                if other is not None:
+                    if distance(me.pos, other.pos) > FEET_PER_CELL:
+                        raise CommandError(f"{other.name} est trop loin : il faut être au contact.")
+                    if other.dead:
+                        raise CommandError(f"{other.name} est mort.")
+                    hp = other.hp
+            rolled = roller.roll(character_id, potion.dice, reason=item_id).total
+            hp_after = min(target.hp_max, max(0, hp) + rolled)
+            event = Healed(
+                character_id=target_id,
+                amount=hp_after - max(0, hp),
+                hp_after=hp_after,
+                by_id=character_id,
+                source=item_id,
+            )
+            healed.append(event)
+            used = ItemUsed(character_id=character_id, item_id=item_id, target_id=target_id)
+            return [used, event]
+
+        self.service.execute(game_id, decide)
+        return healed[0]
+
+    def hand_over(
+        self, game_id: str, character_id: str, item_id: str, target_id: str, quantity: int = 1
+    ) -> None:
+        """Donner un objet à un autre personnage, hors combat."""
+
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            sys = system_state(state)
+            if sys.encounter is not None and not sys.encounter.over:
+                raise CommandError("Pas d'échange d'objets pendant le combat.")
+            user = sys.characters.get(character_id)
+            if user is None or target_id not in sys.characters or target_id == character_id:
+                raise CommandError("Destinataire introuvable.")
+            held = user.inventory.get(item_id)
+            if held is None or held.quantity < quantity or quantity < 1:
+                raise CommandError(f"{user.name} n'a pas cet objet en quantité suffisante.")
+            events: list[Event] = []
+            if held.equipped and held.quantity == quantity:
+                events.append(ItemUnequipped(character_id=character_id, item_id=item_id))
+            return [
+                *events,
+                ItemRemoved(character_id=character_id, item_id=item_id, quantity=quantity),
+                ItemGiven(character_id=target_id, item_id=item_id, quantity=quantity),
+            ]
+
+        self.service.execute(game_id, decide)
 
     # --- Jets ------------------------------------------------------------
 

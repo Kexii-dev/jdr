@@ -69,3 +69,21 @@ class CharacterClaimed(Event):
 
     character_id: str
     player_id: str
+
+
+@register_event("dnd5e.item_used")
+class ItemUsed(Event):
+    """Un objet à usage unique est consommé ; en combat, il prend l'action bonus."""
+
+    character_id: str
+    item_id: str
+    target_id: str
+
+
+@register_event("dnd5e.healed")
+class Healed(Event):
+    character_id: str
+    amount: int
+    hp_after: int
+    by_id: str
+    source: str = Field(description="Objet ou effet qui soigne")

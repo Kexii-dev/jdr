@@ -34,6 +34,7 @@ PREGENS = [
     ),
 ]
 
+STARTING_POTION = "potion-of-healing"
 AMBUSH_MAP = MapSpec(width=12, height=8, walls=[(5, 0), (5, 1), (5, 2), (5, 6), (5, 7)])
 
 
@@ -47,6 +48,7 @@ def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None
             rules.give_item(game_id, spec.character_id, item)
             if item != "shortsword":
                 rules.equip(game_id, spec.character_id, item)
+        rules.give_item(game_id, spec.character_id, STARTING_POTION)
 
 
 def start_ambush(combat: Combat, game_id: str) -> Encounter:

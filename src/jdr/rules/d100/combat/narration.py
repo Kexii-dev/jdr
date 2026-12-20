@@ -9,6 +9,8 @@ from jdr.rules.d100.combat.events import (
     TurnStarted,
 )
 from jdr.rules.d100.combat.model import Encounter
+from jdr.rules.d100.events import DreadEased, Healed, ItemUsed
+from jdr.rules.d100.views import label
 
 ZONES = {"head": "à la tête", "arms": "au bras", "torso": "au torse", "legs": "à la jambe"}
 DEFENCES = {"dodge": "esquive", "parry": "pare"}
@@ -21,6 +23,15 @@ def narrate(enc: Encounter, e: Event) -> str | None:
         return f.name if f else fid
 
     match e:
+        case ItemUsed():
+            item = label("items", e.item_id)
+            if e.target_id == e.character_id:
+                return f"  {name(e.character_id)} utilise : {item}"
+            return f"  {name(e.character_id)} utilise {item} sur {name(e.target_id)}"
+        case Healed():
+            return f"    {name(e.character_id)} : +{e.amount} blessure(s), à {e.wounds_after}"
+        case DreadEased():
+            return f"    {name(e.character_id)} : effroi -{e.amount}"
         case TurnStarted():
             return f"— Round {e.round}, tour de {name(e.fighter_id)}"
         case StanceTaken():

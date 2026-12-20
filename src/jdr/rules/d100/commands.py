@@ -9,14 +9,18 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.character import Character
+from jdr.rules.d100.combat.model import cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import (
     CharacterClaimed,
     CharacterCreated,
+    DreadEased,
     DreadGained,
+    Healed,
     ItemEquipped,
     ItemGiven,
     ItemRemoved,
+    ItemUsed,
     ReprieveSpent,
     TaintGained,
     TestMade,
@@ -333,5 +337,108 @@ class D100:
             if item_id not in c.inventory:
                 raise CommandError(f"{c.name} n'a pas cet objet.")
             return [ItemEquipped(character_id=character_id, item_id=item_id, equipped=equipped)]
+
+        self.service.execute(game_id, decide)
+
+    # --- Objets utilisés par les joueurs -----------------------------------------
+
+    def use_item(
+        self, game_id: str, character_id: str, item_id: str, target_id: str | None = None
+    ) -> list[Event]:
+        """Panser, soigner ou réconforter. En combat : l'action du tour, cible au contact."""
+        effect = catalog().consumables.get(item_id)
+        if effect is None:
+            raise CommandError("Cet objet ne s'utilise pas ainsi.")
+        target_id = target_id or character_id
+        made: list[Event] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            sys = system_state(state)
+            user = self._owned(state, character_id)
+            target = sys.characters.get(target_id)
+            if target is None:
+                raise CommandError("Personnage introuvable.")
+            if item_id not in user.inventory:
+                raise CommandError(f"{user.name} n'a pas cet objet.")
+            wounds = target.wounds
+            enc = sys.encounter
+            if enc is not None and not enc.over and character_id in enc.fighters:
+                me = enc.fighters[character_id]
+                if enc.active.fighter_id != character_id or not me.can_act:
+                    raise CommandError("Ce n'est pas ton tour.")
+                if me.action_used:
+                    raise CommandError("Tu as déjà agi ce tour-ci.")
+                other = enc.fighters.get(target_id)
+                if other is not None:
+                    if cells_between(me.pos, other.pos) > 1:
+                        raise CommandError(f"{other.name} est trop loin : il faut être au contact.")
+                    if other.dead:
+                        raise CommandError(f"{other.name} est mort.")
+                    wounds = other.wounds
+            elif not user.alive:
+                raise CommandError(f"{user.name} est hors de combat.")
+            events: list[Event] = [
+                ItemUsed(character_id=character_id, item_id=item_id, target_id=target_id)
+            ]
+            amount = 0
+            if effect.skill is not None:
+                test = self._roll_test(roller, user, SKILLS[effect.skill], effect.skill, "normal")
+                events.append(test)
+                amount = 1 + test.margin if test.success else 0
+            elif effect.heal is not None:
+                amount = roller.roll(character_id, effect.heal, reason=item_id).total
+            after = min(target.wounds_max, max(0, wounds) + amount)
+            if after > max(0, wounds):
+                events.append(
+                    Healed(
+                        character_id=target_id,
+                        amount=after - max(0, wounds),
+                        wounds_after=after,
+                        by_id=character_id,
+                        source=item_id,
+                    )
+                )
+            if effect.calm and target.dread > 0:
+                eased = min(effect.calm, target.dread)
+                events.append(
+                    DreadEased(
+                        character_id=target_id,
+                        amount=eased,
+                        dread_after=target.dread - eased,
+                        by_id=character_id,
+                        source=item_id,
+                    )
+                )
+            made.extend(events)
+            return events
+
+        self.service.execute(game_id, decide)
+        return made
+
+    def hand_over(
+        self, game_id: str, character_id: str, item_id: str, target_id: str, quantity: int = 1
+    ) -> None:
+        """Donner un objet à un autre personnage, hors combat."""
+
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            sys = system_state(state)
+            if sys.encounter is not None and not sys.encounter.over:
+                raise CommandError("Pas d'échange d'objets pendant le combat.")
+            user = self._owned(state, character_id)
+            if target_id not in sys.characters or target_id == character_id:
+                raise CommandError("Destinataire introuvable.")
+            held = user.inventory.get(item_id)
+            if held is None or held.quantity < quantity or quantity < 1:
+                raise CommandError(f"{user.name} n'a pas cet objet en quantité suffisante.")
+            events: list[Event] = []
+            if held.equipped and held.quantity == quantity:
+                events.append(
+                    ItemEquipped(character_id=character_id, item_id=item_id, equipped=False)
+                )
+            return [
+                *events,
+                ItemRemoved(character_id=character_id, item_id=item_id, quantity=quantity),
+                ItemGiven(character_id=target_id, item_id=item_id, quantity=quantity),
+            ]
 
         self.service.execute(game_id, decide)

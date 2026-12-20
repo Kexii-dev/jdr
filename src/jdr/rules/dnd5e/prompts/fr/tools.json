@@ -34,6 +34,14 @@
       "quantity": "Quantité, au moins 1."
     }
   },
+  "use_item": {
+    "description": "Fait boire une potion de soins à un personnage (le moteur lance les dés et rend les PV). Utilise-le quand un joueur dit qu'il boit ou fait boire une potion qu'il possède. En combat, c'est son action bonus, et la cible doit être au contact.",
+    "params": {
+      "character_id": "Personnage qui possède et utilise l'objet.",
+      "item_id": "Identifiant de la potion (potion-of-healing…).",
+      "target_id": "Personnage soigné, ou null pour lui-même."
+    }
+  },
   "search_srd": {
     "description": "Cherche des monstres ou des objets du SRD par mot-clé (en anglais ou en français). Renvoie leurs identifiants.",
     "params": {

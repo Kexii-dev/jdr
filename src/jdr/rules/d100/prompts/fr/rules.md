@@ -17,3 +17,6 @@
   les stigmates qui en sortent sont durables : fais-les vivre dans le récit.
 - Le sursis appartient aux joueurs : ils relancent eux-mêmes un test raté depuis leur
   téléphone, et le moteur dépense un point tout seul pour leur éviter la mort.
+- Les soins sont rares : bandages (test de Soins), herbes et élixirs soignent des blessures, la
+  gnôle apaise l'effroi. Les joueurs les utilisent depuis leur téléphone ; si l'un d'eux le
+  dit à voix haute, appelle `use_item`. Laisse-en parfois dans le butin, mais avec parcimonie.

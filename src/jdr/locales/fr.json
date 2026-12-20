@@ -290,5 +290,11 @@
   "d100.help.dread": "Effroi : l'horreur accumulée. Quand il atteint ton seuil (le dixième de ta Volonté), tu gardes un trouble durable et il retombe à zéro.",
   "d100.help.taint": "Souillure : la marque des ténèbres. Tous les 5 points, ton corps porte un nouveau stigmate.",
   "d100.help.troubles": "Troubles : ce que l'horreur a laissé dans ton esprit. Joue-les.",
-  "d100.help.stigmas": "Stigmates : ce que les ténèbres ont laissé sur ton corps. Cache-les, si tu peux."
+  "d100.help.stigmas": "Stigmates : ce que les ténèbres ont laissé sur ton corps. Cache-les, si tu peux.",
+  "dnd5e.items.potion-of-healing": "Potion de soins",
+  "dnd5e.items.potion-of-greater-healing": "Potion de soins supérieurs",
+  "dnd5e.items.potion-of-superior-healing": "Potion de soins majeurs",
+  "dnd5e.items.potion-of-supreme-healing": "Potion de soins suprêmes",
+  "d100.items.tonic": "Élixir d'apothicaire",
+  "d100.items.gnole": "Gnôle de tourbe"
 }

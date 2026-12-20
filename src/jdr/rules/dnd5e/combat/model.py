@@ -34,6 +34,7 @@ class Combatant(BaseModel):
     conditions: frozenset[str] = frozenset()
     movement_left: int = 0
     action_used: bool = False
+    bonus_used: bool = False
     reaction_used: bool = False
     death_successes: int = 0
     death_failures: int = 0

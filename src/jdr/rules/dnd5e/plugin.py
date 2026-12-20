@@ -16,7 +16,7 @@ from jdr.rules.dnd5e.combat.narration import narrate
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.commands import Dnd5e
 from jdr.rules.dnd5e.data import label, srd
-from jdr.rules.dnd5e.events import CheckMade, ItemGiven, ItemRemoved
+from jdr.rules.dnd5e.events import CheckMade, Healed, ItemGiven, ItemRemoved
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import player_view, tv_view
@@ -68,6 +68,12 @@ class ItemInput(_Input):
     quantity: int = Field(ge=1, le=999)
 
 
+class UseInput(_Input):
+    character_id: str
+    item_id: str
+    target_id: str | None
+
+
 class SearchInput(_Input):
     kind: Literal["monster", "item"]
     query: str = Field(min_length=1, max_length=60)
@@ -111,6 +117,13 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "give_item": _ITEM,
     "remove_item": _ITEM,
+    "use_item": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "item_id": {"type": "string"},
+            "target_id": NULLABLE_STR,
+        }
+    ),
     "search_srd": obj_schema(
         {"kind": {"type": "string", "enum": ["monster", "item"]}, "query": {"type": "string"}}
     ),
@@ -161,6 +174,7 @@ class Dnd5eTools:
             "saving_throw": (SaveInput, self.saving_throw),
             "give_item": (ItemInput, self.give_item),
             "remove_item": (ItemInput, self.remove_item),
+            "use_item": (UseInput, self.use_item),
             "search_srd": (SearchInput, self.search_srd),
             "start_encounter": (EncounterInput, self.start_encounter),
         }
@@ -192,6 +206,10 @@ class Dnd5eTools:
         self.rules.remove_item(self.game_id, args.character_id, args.item_id, args.quantity)
         return "Objet retiré."
 
+    def use_item(self, args: UseInput) -> str:
+        made = self.rules.use_item(self.game_id, args.character_id, args.item_id, args.target_id)
+        return f"{made.amount} PV rendus, {made.character_id} est à {made.hp_after} PV."
+
     def search_srd(self, args: SearchInput) -> str:
         data = srd()
         q = args.query.lower()
@@ -205,6 +223,7 @@ class Dnd5eTools:
                 ("weapons", data.weapons),
                 ("armor", data.armor),
                 ("gear", data.gear),
+                ("consumables", data.consumables),
             ):
                 for item in table.values():
                     fr = label("items", item.id, item.name).lower()
@@ -321,6 +340,11 @@ class Dnd5eSystem(RuleSystem):
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
             case ItemRemoved() if in_scene:
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case Healed() if in_scene:
+                item = label("items", event.source)
+                who, by = name(event.character_id), name(event.by_id)
+                text = f"{who} boit : {item}" if who == by else f"{by} donne à {who} : {item}"
+                return "info", f"{text} (+{event.amount} PV, {event.hp_after} PV)"
             case EncounterStarted():
                 return "info", "Le combat commence !"
             case EncounterEnded():
@@ -353,8 +377,31 @@ class Dnd5eSystem(RuleSystem):
                 combat.take_action(game_id, character_id, action)
             case "end_turn":
                 combat.end_turn(game_id, character_id)
+            case "item":
+                self._item_action(service, game_id, character_id, msg)
             case _:
                 raise CommandError("Action inconnue.")
+
+    def _item_action(
+        self, service: GameService, game_id: str, character_id: str, msg: dict[str, Any]
+    ) -> None:
+        rules = Dnd5e(service)
+        item_id = str(msg.get("item", ""))
+        target = msg.get("target")
+        match msg.get("op"):
+            case "use":
+                rules.use_item(game_id, character_id, item_id, str(target) if target else None)
+            case "give":
+                rules.hand_over(game_id, character_id, item_id, str(target or ""))
+            case "equip" | "unequip" as op:
+                if self.in_combat(service.load(game_id)):
+                    raise CommandError("On ne change pas d'équipement pendant le combat.")
+                if op == "equip":
+                    rules.equip(game_id, character_id, item_id)
+                else:
+                    rules.unequip(game_id, character_id, item_id)
+            case _:
+                raise CommandError("Action d'objet inconnue.")
 
     def start_demo(
         self, service: GameService, game_id: str, monster_ai: MonsterTurn | None

@@ -8,10 +8,13 @@ from jdr.rules.d100.combat.model import Encounter
 from jdr.rules.d100.events import (
     CharacterClaimed,
     CharacterCreated,
+    DreadEased,
     DreadGained,
+    Healed,
     ItemEquipped,
     ItemGiven,
     ItemRemoved,
+    ItemUsed,
     ReprieveSpent,
     TaintGained,
     TestMade,
@@ -77,16 +80,50 @@ def _(event: ItemGiven, state: GameState) -> GameState:
     return _inventory(state, c.character_id, {**c.inventory, event.item_id: item})
 
 
+def _take(state: GameState, character_id: str, item_id: str, quantity: int) -> GameState:
+    c = system_state(state).characters[character_id]
+    inventory = dict(c.inventory)
+    left = inventory[item_id].quantity - quantity
+    if left > 0:
+        inventory[item_id] = inventory[item_id].model_copy(update={"quantity": left})
+    else:
+        del inventory[item_id]
+    return _inventory(state, c.character_id, inventory)
+
+
 @reducer(ItemRemoved)
 def _(event: ItemRemoved, state: GameState) -> GameState:
+    return _take(state, event.character_id, event.item_id, event.quantity)
+
+
+def _with_fighter(state: GameState, fighter_id: str, **changes: object) -> GameState:
+    """Met à jour un combattant de la rencontre en cours, s'il y en a un."""
+    sys = system_state(state)
+    enc = sys.encounter
+    if enc is None or enc.over or fighter_id not in enc.fighters:
+        return state
+    fighter = enc.fighters[fighter_id].model_copy(update=changes)
+    enc = enc.model_copy(update={"fighters": {**enc.fighters, fighter_id: fighter}})
+    return state.model_copy(update={"system": sys.model_copy(update={"encounter": enc})})
+
+
+@reducer(ItemUsed)
+def _(event: ItemUsed, state: GameState) -> GameState:
+    state = _take(state, event.character_id, event.item_id, 1)
+    return _with_fighter(state, event.character_id, action_used=True)
+
+
+@reducer(Healed)
+def _(event: Healed, state: GameState) -> GameState:
     c = system_state(state).characters[event.character_id]
-    inventory = dict(c.inventory)
-    left = inventory[event.item_id].quantity - event.quantity
-    if left > 0:
-        inventory[event.item_id] = inventory[event.item_id].model_copy(update={"quantity": left})
-    else:
-        del inventory[event.item_id]
-    return _inventory(state, c.character_id, inventory)
+    state = _with(state, c.model_copy(update={"wounds": event.wounds_after}))
+    return _with_fighter(state, event.character_id, wounds=event.wounds_after, down=False)
+
+
+@reducer(DreadEased)
+def _(event: DreadEased, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    return _with(state, c.model_copy(update={"dread": event.dread_after}))
 
 
 @reducer(ItemEquipped)

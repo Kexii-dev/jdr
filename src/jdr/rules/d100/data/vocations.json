@@ -1,7 +1,7 @@
 {
   "sellsword": {
     "skills": {"melee": 2, "dodge": 1, "intimidate": 1, "stamina": 1},
-    "kit": [["sword", 1], ["gambeson", 1], ["helmet", 1], ["rations", 3]],
+    "kit": [["sword", 1], ["gambeson", 1], ["helmet", 1], ["rations", 3], ["bandages", 1]],
     "equip": ["sword", "gambeson", "helmet"]
   },
   "inquisitor": {
@@ -21,7 +21,7 @@
   },
   "gravedigger": {
     "skills": {"stamina": 2, "occult": 1, "search": 1, "melee": 1},
-    "kit": [["spade", 1], ["gambeson", 1], ["lantern", 1], ["rations", 2]],
+    "kit": [["spade", 1], ["gambeson", 1], ["lantern", 1], ["rations", 2], ["gnole", 1]],
     "equip": ["spade", "gambeson"]
   }
 }
