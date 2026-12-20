@@ -4,8 +4,8 @@ Moteur de jeu de rôle multijoueur pour jouer dans un salon : le plateau
 s'affiche sur la TV, chaque joueur utilise son téléphone, et une IA tient le
 rôle de maître du jeu. Les règles de départ sont compatibles 5e (SRD 5.2).
 
-Le projet en est au jalon **J2** : les règles 5e hors combat (création de
-personnage, jets, inventaire). Le combat sur grille arrive au J3.
+Le projet en est au jalon **J3** : le combat tactique sur grille, joué en
+ligne de commande. Le salon (TV et téléphones) arrive au J4.
 
 ## Architecture du noyau
 
@@ -31,7 +31,21 @@ personnage, jets, inventaire). Le combat sur grille arrive au J3.
 - Les noms s'affichent en français via `locales/fr.json`, avec repli sur le
   nom anglais du SRD.
 
-Pas encore gérés : les compétences données par l'espèce (elfe, humain), les
+## Combat (`jdr.rules.dnd5e.combat`)
+
+- Grille de cases de 5 pieds, diagonales à 5 pieds, murs.
+- Initiative, tours et rounds ; action (attaque, foncer, esquiver, se
+  désengager), déplacement case par case.
+- Attaques au contact, à distance et lancées : avantage et désavantage,
+  portée longue, coups critiques, attaques d'opportunité.
+- PV, inconscience, jets de sauvegarde contre la mort, dégâts massifs ; les
+  PV sont reportés sur la fiche à la fin de la rencontre.
+- Les monstres jouent seuls avec une IA à base de règles (`combat/ai.py`).
+
+Pas encore gérés : les sorts en combat, les actions bonus, les créatures
+de grande taille sur plusieurs cases, les terrains difficiles.
+
+Pas encore gérés hors combat : les compétences données par l'espèce (elfe, humain), les
 dons, l'équipement de départ et les sorts connus.
 
 ## Démos
@@ -40,6 +54,8 @@ dons, l'équipement de départ et les sorts connus.
 uv run python -m jdr.demo              # J2 : deux personnages, jets, inventaire
 uv run python -m jdr.demo --postgres   # idem, journal dans PostgreSQL
 uv run python -m jdr.demo --journal    # J1 : replay du journal et des dés
+uv run python -m jdr.demo_combat       # J3 : 2 personnages contre 3 gobelins
+uv run python -m jdr.demo_combat --jouer   # idem, en jouant les personnages
 ```
 
 Pour régénérer les données du SRD :
