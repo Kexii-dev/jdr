@@ -4,9 +4,11 @@
 la sauvegarde, la reprise après crash et le replay.
 """
 
+from collections.abc import Callable
 from functools import singledispatch
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
 
 from jdr.core.events import DiceRolled, Event, GameCreated, PlayerJoined, PlayerLeft
 
@@ -16,6 +18,24 @@ class Player(BaseModel):
 
     player_id: str
     name: str
+
+
+class SystemState(BaseModel):
+    """État propre à un système de règles (fiches, inventaires…).
+
+    Chaque système de règles en dérive sa propre classe ; le noyau ne connaît
+    que cette base.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+
+_SYSTEMS: dict[str, Callable[[], SystemState]] = {}
+
+
+def register_system(name: str, factory: Callable[[], SystemState]) -> None:
+    """Déclare un système de règles et la fabrique de son état initial."""
+    _SYSTEMS[name] = factory
 
 
 class GameState(BaseModel):
@@ -30,12 +50,21 @@ class GameState(BaseModel):
     players: dict[str, Player] = Field(default_factory=dict)
     dice_rolls: int = Field(default=0, description="Nombre de tirages déjà faits")
     last_roll: DiceRolled | None = None
+    system: SerializeAsAny[SystemState] | None = None
 
 
 @singledispatch
 def _apply(event: Event, state: GameState) -> GameState:
-    # Un événement inconnu du noyau (module de règles) ne change pas l'état du noyau.
+    # Un événement sans réducteur ne change pas l'état.
     return state
+
+
+def reducer(event_cls: type[Event]) -> Callable[[Any], Any]:
+    """Enregistre la fonction qui applique `event_cls` à l'état d'une partie.
+
+    Les systèmes de règles l'utilisent pour leurs propres événements.
+    """
+    return _apply.register(event_cls)
 
 
 @_apply.register
@@ -46,6 +75,7 @@ def _(event: GameCreated, state: GameState) -> GameState:
             "name": event.name,
             "seed": event.seed,
             "rules_system": event.rules_system,
+            "system": _SYSTEMS[event.rules_system]() if event.rules_system in _SYSTEMS else None,
         }
     )
 

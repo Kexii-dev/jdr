@@ -1,0 +1,337 @@
+[
+ {
+  "id": "barbarian",
+  "name": "Barbarian",
+  "hit_die": 12,
+  "saving_throws": [
+   "str",
+   "con"
+  ],
+  "armor": [
+   "shield",
+   "light",
+   "medium"
+  ],
+  "weapons": [
+   "simple",
+   "martial"
+  ],
+  "skill_choices": [
+   "animal-handling",
+   "athletics",
+   "intimidation",
+   "nature",
+   "perception",
+   "survival"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": null
+ },
+ {
+  "id": "bard",
+  "name": "Bard",
+  "hit_die": 8,
+  "saving_throws": [
+   "dex",
+   "cha"
+  ],
+  "armor": [
+   "light"
+  ],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "acrobatics",
+   "animal-handling",
+   "arcana",
+   "athletics",
+   "deception",
+   "history",
+   "insight",
+   "intimidation",
+   "investigation",
+   "medicine",
+   "nature",
+   "perception",
+   "performance",
+   "persuasion",
+   "religion",
+   "sleight-of-hand",
+   "stealth",
+   "survival"
+  ],
+  "skill_count": 3,
+  "spellcasting_ability": "cha"
+ },
+ {
+  "id": "cleric",
+  "name": "Cleric",
+  "hit_die": 8,
+  "saving_throws": [
+   "wis",
+   "cha"
+  ],
+  "armor": [
+   "light",
+   "medium",
+   "shield"
+  ],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "history",
+   "insight",
+   "medicine",
+   "persuasion",
+   "religion"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "wis"
+ },
+ {
+  "id": "druid",
+  "name": "Druid",
+  "hit_die": 8,
+  "saving_throws": [
+   "int",
+   "wis"
+  ],
+  "armor": [
+   "light",
+   "shield"
+  ],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "animal-handling",
+   "arcana",
+   "insight",
+   "medicine",
+   "nature",
+   "perception",
+   "religion",
+   "survival"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "wis"
+ },
+ {
+  "id": "fighter",
+  "name": "Fighter",
+  "hit_die": 10,
+  "saving_throws": [
+   "str",
+   "con"
+  ],
+  "armor": [
+   "light",
+   "medium",
+   "shield",
+   "heavy"
+  ],
+  "weapons": [
+   "simple",
+   "martial"
+  ],
+  "skill_choices": [
+   "acrobatics",
+   "animal-handling",
+   "athletics",
+   "history",
+   "insight",
+   "intimidation",
+   "persuasion",
+   "perception",
+   "survival"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": null
+ },
+ {
+  "id": "monk",
+  "name": "Monk",
+  "hit_die": 8,
+  "saving_throws": [
+   "str",
+   "dex"
+  ],
+  "armor": [],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "acrobatics",
+   "athletics",
+   "history",
+   "insight",
+   "religion",
+   "stealth"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": null
+ },
+ {
+  "id": "paladin",
+  "name": "Paladin",
+  "hit_die": 10,
+  "saving_throws": [
+   "wis",
+   "cha"
+  ],
+  "armor": [
+   "light",
+   "medium",
+   "heavy",
+   "shield"
+  ],
+  "weapons": [
+   "simple",
+   "martial"
+  ],
+  "skill_choices": [
+   "athletics",
+   "insight",
+   "intimidation",
+   "medicine",
+   "persuasion",
+   "religion"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "cha"
+ },
+ {
+  "id": "ranger",
+  "name": "Ranger",
+  "hit_die": 10,
+  "saving_throws": [
+   "str",
+   "dex"
+  ],
+  "armor": [
+   "light",
+   "medium",
+   "shield"
+  ],
+  "weapons": [
+   "simple",
+   "martial"
+  ],
+  "skill_choices": [
+   "animal-handling",
+   "athletics",
+   "insight",
+   "investigation",
+   "nature",
+   "perception",
+   "stealth",
+   "survival"
+  ],
+  "skill_count": 3,
+  "spellcasting_ability": "wis"
+ },
+ {
+  "id": "rogue",
+  "name": "Rogue",
+  "hit_die": 8,
+  "saving_throws": [
+   "dex",
+   "int"
+  ],
+  "armor": [
+   "light"
+  ],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "acrobatics",
+   "athletics",
+   "deception",
+   "insight",
+   "intimidation",
+   "investigation",
+   "perception",
+   "persuasion",
+   "sleight-of-hand",
+   "stealth"
+  ],
+  "skill_count": 4,
+  "spellcasting_ability": null
+ },
+ {
+  "id": "sorcerer",
+  "name": "Sorcerer",
+  "hit_die": 6,
+  "saving_throws": [
+   "con",
+   "cha"
+  ],
+  "armor": [],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "arcana",
+   "deception",
+   "insight",
+   "intimidation",
+   "persuasion",
+   "religion"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "cha"
+ },
+ {
+  "id": "warlock",
+  "name": "Warlock",
+  "hit_die": 8,
+  "saving_throws": [
+   "wis",
+   "cha"
+  ],
+  "armor": [
+   "light"
+  ],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "arcana",
+   "deception",
+   "history",
+   "intimidation",
+   "investigation",
+   "nature",
+   "religion"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "cha"
+ },
+ {
+  "id": "wizard",
+  "name": "Wizard",
+  "hit_die": 6,
+  "saving_throws": [
+   "int",
+   "wis"
+  ],
+  "armor": [],
+  "weapons": [
+   "simple"
+  ],
+  "skill_choices": [
+   "arcana",
+   "history",
+   "insight",
+   "investigation",
+   "medicine",
+   "nature",
+   "religion"
+  ],
+  "skill_count": 2,
+  "spellcasting_ability": "int"
+ }
+]

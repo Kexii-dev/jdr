@@ -1,0 +1,105 @@
+"""État 5e d'une partie et application des événements 5e."""
+
+from pydantic import Field
+
+from jdr.core.state import GameState, SystemState, reducer, register_system
+from jdr.rules.dnd5e.character import Character, InventoryItem
+from jdr.rules.dnd5e.events import (
+    CharacterCreated,
+    CheckMade,
+    ItemEquipped,
+    ItemGiven,
+    ItemRemoved,
+    ItemUnequipped,
+)
+
+
+class Dnd5eState(SystemState):
+    characters: dict[str, Character] = Field(default_factory=dict)
+
+
+register_system("dnd5e", Dnd5eState)
+
+
+def system_state(state: GameState) -> Dnd5eState:
+    if not isinstance(state.system, Dnd5eState):
+        raise TypeError("Cette partie n'utilise pas le système 5e.")
+    return state.system
+
+
+def _with_character(state: GameState, character: Character) -> GameState:
+    sys = system_state(state)
+    characters = {**sys.characters, character.character_id: character}
+    return state.model_copy(update={"system": sys.model_copy(update={"characters": characters})})
+
+
+def _character(state: GameState, character_id: str) -> Character:
+    return system_state(state).characters[character_id]
+
+
+@reducer(CharacterCreated)
+def _created(event: CharacterCreated, state: GameState) -> GameState:
+    character = Character(
+        character_id=event.character_id,
+        player_id=event.player_id,
+        name=event.name,
+        class_id=event.class_id,
+        species_id=event.species_id,
+        background_id=event.background_id,
+        level=event.level,
+        base_scores=event.base_scores,
+        ability_bonus=event.ability_bonus,
+        skills=frozenset(event.skills),
+        hp_max=event.hp_max,
+        hp=event.hp_max,
+    )
+    return _with_character(state, character)
+
+
+@reducer(ItemGiven)
+def _given(event: ItemGiven, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    current = c.inventory.get(event.item_id)
+    item = InventoryItem(
+        item_id=event.item_id,
+        quantity=(current.quantity if current else 0) + event.quantity,
+        equipped=current.equipped if current else False,
+    )
+    return _with_character(
+        state, c.model_copy(update={"inventory": {**c.inventory, event.item_id: item}})
+    )
+
+
+@reducer(ItemRemoved)
+def _removed(event: ItemRemoved, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    inventory = dict(c.inventory)
+    left = inventory[event.item_id].quantity - event.quantity
+    if left > 0:
+        inventory[event.item_id] = inventory[event.item_id].model_copy(update={"quantity": left})
+    else:
+        del inventory[event.item_id]
+    return _with_character(state, c.model_copy(update={"inventory": inventory}))
+
+
+def _set_equipped(state: GameState, character_id: str, item_id: str, value: bool) -> GameState:
+    c = _character(state, character_id)
+    item = c.inventory[item_id].model_copy(update={"equipped": value})
+    return _with_character(
+        state, c.model_copy(update={"inventory": {**c.inventory, item_id: item}})
+    )
+
+
+@reducer(ItemEquipped)
+def _equipped(event: ItemEquipped, state: GameState) -> GameState:
+    return _set_equipped(state, event.character_id, event.item_id, True)
+
+
+@reducer(ItemUnequipped)
+def _unequipped(event: ItemUnequipped, state: GameState) -> GameState:
+    return _set_equipped(state, event.character_id, event.item_id, False)
+
+
+@reducer(CheckMade)
+def _check(event: CheckMade, state: GameState) -> GameState:
+    return state

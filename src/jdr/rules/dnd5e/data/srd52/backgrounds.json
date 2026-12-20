@@ -1,0 +1,58 @@
+[
+ {
+  "id": "acolyte",
+  "name": "Acolyte",
+  "ability_options": [
+   "int",
+   "wis",
+   "cha"
+  ],
+  "skills": [
+   "insight",
+   "religion"
+  ],
+  "feat": "magic-initiate"
+ },
+ {
+  "id": "criminal",
+  "name": "Criminal",
+  "ability_options": [
+   "dex",
+   "con",
+   "int"
+  ],
+  "skills": [
+   "sleight-of-hand",
+   "stealth"
+  ],
+  "feat": "alert"
+ },
+ {
+  "id": "sage",
+  "name": "Sage",
+  "ability_options": [
+   "con",
+   "int",
+   "wis"
+  ],
+  "skills": [
+   "arcana",
+   "history"
+  ],
+  "feat": "magic-initiate"
+ },
+ {
+  "id": "soldier",
+  "name": "Soldier",
+  "ability_options": [
+   "str",
+   "dex",
+   "con"
+  ],
+  "skills": [
+   "athletics",
+   "intimidation"
+  ],
+  "feat": "savage-attacker"
+ }
+]
