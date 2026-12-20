@@ -313,6 +313,31 @@ def find_path(enc: Encounter, mover: Combatant, goal_ok: GoalTest) -> list[Cell]
     return None
 
 
+def reachable(enc: Encounter, mover: Combatant) -> list[Cell]:
+    """Cases libres où `mover` peut finir son déplacement avec le mouvement qui lui reste."""
+    steps = mover.movement_left // FEET_PER_CELL
+    seen: dict[Cell, int] = {mover.pos: 0}
+    queue = deque([mover.pos])
+    while queue:
+        cell = queue.popleft()
+        if seen[cell] >= steps:
+            continue
+        for dx, dy in NEIGHBOURS:
+            nxt = (cell[0] + dx, cell[1] + dy)
+            if nxt in seen or not enc.inside(nxt) or nxt in enc.walls:
+                continue
+            o = enc.at(nxt)
+            if o is not None and o.team != mover.team and not o.down:
+                continue
+            seen[nxt] = seen[cell] + 1
+            queue.append(nxt)
+    return sorted(
+        c
+        for c in seen
+        if c != mover.pos and (enc.at(c) is None or enc.at(c).down)  # type: ignore[union-attr]
+    )
+
+
 def death_save(draft: Draft, c: Combatant) -> None:
     natural = draft.roll(c.combatant_id, "1d20", reason="sauvegarde contre la mort").total
     if natural == 20:

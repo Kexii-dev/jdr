@@ -208,3 +208,23 @@ def test_combat_complet_rejoue_a_l_identique(store: EventStore, seed: int) -> No
             combat.end_turn(gid, "aria")
     assert combat.encounter(gid).over
     assert GameService(store).load(gid) == combat.service.load(gid)
+
+
+def test_cases_accessibles_pour_le_telephone() -> None:
+    from jdr.core.game import GameService
+    from jdr.core.store import InMemoryEventStore
+    from jdr.rules.dnd5e import Dnd5e
+    from jdr.rules.dnd5e.combat.engine import reachable
+    from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
+
+    service = GameService(InMemoryEventStore())
+    game = service.create_game("Test", seed=1).game_id
+    create_pregens(Dnd5e(service), game)
+    enc = start_ambush(Combat(service), game)
+    me = enc.active
+    cells = reachable(enc, me)
+    assert cells and me.pos not in cells
+    steps = me.movement_left // 5
+    assert all(max(abs(x - me.pos[0]), abs(y - me.pos[1])) <= steps for x, y in cells)
+    assert not set(cells) & set(enc.walls)
+    assert all(enc.at(c) is None for c in cells)

@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Journal } from "./types";
 
-  let { journal }: { journal: Journal } = $props();
+  let { journal, open = false }: { journal: Journal; open?: boolean } = $props();
 </script>
 
 {#if journal.adventure}
-  <details class="journal">
+  <details class="journal" {open}>
     <summary>Journal de campagne · {journal.adventure}</summary>
     {#each journal.scenes as s, i (i)}
       <h4>{s.title}</h4>

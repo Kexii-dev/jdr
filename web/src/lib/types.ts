@@ -85,6 +85,7 @@ export interface Action {
   label: string;
   param?: "target" | "cell";
   options?: { value: string; label: string }[];
+  cells?: [number, number][];
 }
 
 export interface CharacterView {

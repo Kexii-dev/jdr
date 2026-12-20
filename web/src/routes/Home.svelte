@@ -1,5 +1,5 @@
 <script lang="ts">
-  let name = $state("La crypte oubliée");
+  let name = $state("Soirée jeu de rôle");
   let code = $state("");
   let error = $state("");
 

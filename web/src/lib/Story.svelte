@@ -8,6 +8,7 @@
   } = $props();
 
   let box = $state<HTMLDivElement>();
+  let latest = $derived(entries.map((e) => e.kind).lastIndexOf("gm"));
   $effect(() => {
     void entries.length;
     void busy;
@@ -17,7 +18,7 @@
 
 <div class={["story", { large: big }]} bind:this={box}>
   {#each entries as e, i (i)}
-    <p class={e.kind}>
+    <p class={[e.kind, { latest: i === latest }]}>
       {#if e.kind === "player"}<strong>{e.who ?? "?"} :</strong> {e.text}
       {:else if e.kind === "whisper"}<em>En secret :</em> {e.text}
       {:else if e.kind === "scene"}— {e.text} —

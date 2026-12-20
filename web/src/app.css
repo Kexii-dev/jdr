@@ -73,15 +73,6 @@ input {
 .tv .log p.turn { color: var(--muted); margin-top: 0.8em; }
 .tv .log p.last { color: var(--accent); }
 
-.phone { max-width: 520px; margin: 0 auto; padding: 1rem; }
-.phone header { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.9rem; }
-.phone article { background: var(--panel); border-radius: 10px; padding: 1rem; margin: 1rem 0; }
-.phone article.turn { outline: 2px solid var(--accent); }
-.phone .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
-.phone .hpbar { font-size: 1.2rem; }
-.phone dl { display: grid; grid-template-columns: 1fr auto; gap: 0.2em 1em; margin: 0; }
-.phone dd { margin: 0; text-align: right; }
-.phone section { margin-top: 1rem; }
 
 /* Récit du MJ */
 .story { overflow: auto; display: flex; flex-direction: column; gap: 0.5em; }
@@ -94,13 +85,58 @@ input {
 .story.large p.gm { font-size: 1.6rem; }
 .story.large p.player { font-size: 1.2rem; }
 .tv .scene { flex: 1; min-height: 0; background: var(--panel); border-radius: 10px; padding: 1.5rem 2rem; display: flex; flex-direction: column; }
-.phone .story { max-height: 45vh; background: var(--panel); border-radius: 10px; padding: 0.8rem; margin: 1rem 0; }
-.phone .speak { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-.phone .speak textarea { flex: 1; min-height: 3em; font: inherit; border-radius: 6px; padding: 0.5em; }
 @keyframes pulse { 50% { opacity: 0.4; } }
 .story p.scene { color: var(--accent); text-align: center; letter-spacing: 0.05em; margin: 0.6em 0; }
 .journal { background: var(--panel); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 1rem 0; }
 .journal summary { cursor: pointer; color: var(--accent); }
 .journal h4 { margin: 0.8em 0 0.2em; }
 .journal p, .journal ul { margin: 0; font-size: 0.95rem; }
-.tv button.adventure { text-align: left; width: 100%; margin-bottom: 0.5rem; font-weight: normal; }
+
+/* Téléphone : en-tête, contenu qui défile, zone de saisie et onglets fixés en bas */
+.phone { max-width: 560px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; }
+.phone header { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.9rem; padding: 0.6rem 1rem; border-bottom: 1px solid #2c2620; }
+.phone .dot { width: 10px; height: 10px; border-radius: 50%; background: #7bd389; }
+.phone .dot.off { background: #ff8a73; }
+.phone .content { flex: 1; overflow-y: auto; padding: 0.8rem 1rem; display: flex; flex-direction: column; }
+.phone .content > .story { flex: 1; font-size: 1.05rem; }
+.phone .center { text-align: center; margin-top: 25vh; }
+.phone .welcome { padding: 15vh 1.5rem 0; text-align: center; }
+.phone .welcome form { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 1.5rem; }
+.phone .welcome input { font-size: 1.2rem; padding: 0.7em; border-radius: 8px; text-align: center; }
+.phone .card { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin: 0.4rem 0; padding: 0.9rem 1rem; text-align: left; }
+.phone .card span { font-weight: normal; opacity: 0.8; }
+.phone article { background: var(--panel); border-radius: 10px; padding: 1rem; margin: 0.5rem 0; }
+.phone article h1 { margin-top: 0; }
+.phone dl { display: grid; grid-template-columns: 1fr auto; gap: 0.2em 1em; margin: 0; }
+.phone dd { margin: 0; text-align: right; }
+.phone section { margin-top: 1rem; }
+.phone .chips { display: flex; gap: 0.5rem; }
+.phone .chips button { flex: 1; background: var(--panel); color: var(--text); }
+.phone .chips button.on { outline: 2px solid var(--accent); }
+.phone .combat .turn { font-size: 1.4rem; color: var(--accent); margin: 0.2rem 0; text-align: center; }
+.phone .combat .hint { color: var(--muted); font-size: 0.9rem; text-align: center; margin: 0 0 0.5rem; }
+.phone .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.8rem 0; }
+.phone .actions button { padding: 0.8rem; }
+.phone .actions button.primary { grid-column: 1 / -1; }
+.phone .hpbar { margin: 0.3rem 0; }
+.phone .speak { display: flex; gap: 0.5rem; padding: 0.6rem 1rem; border-top: 1px solid #2c2620; background: var(--bg); }
+.phone .speak textarea { flex: 1; font: inherit; border-radius: 8px; padding: 0.5em; resize: none; }
+.phone .speak button { width: 3rem; font-size: 1.3rem; }
+.phone .tabs { display: flex; border-top: 1px solid #2c2620; background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
+.phone .tabs button { flex: 1; background: none; color: var(--muted); border-radius: 0; padding: 0.8rem 0; font-weight: normal; }
+.phone .tabs button.on { color: var(--accent); outline: none; border-top: 2px solid var(--accent); }
+.phone .tabs button.alert { color: #fff; background: #6b2f22; animation: pulse 1.2s infinite; }
+.tv .narration { font-size: 1.15rem; line-height: 1.4; margin: 0; padding: 0.6rem 1rem; background: var(--panel); border-left: 4px solid var(--accent); border-radius: 6px; }
+.dice-pop { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10; background: rgba(20, 17, 15, 0.94); border: 2px solid var(--accent); border-radius: 14px; padding: 1.2rem 2rem; font-size: 2rem; max-width: 70vw; text-align: center; box-shadow: 0 10px 40px #000a; animation: pop 0.25s ease-out; }
+@keyframes pop { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
+.story.large p.gm { opacity: 0.6; transition: opacity 0.4s; }
+.story.large p.gm.latest { opacity: 1; }
+.tv .lobby { background: var(--panel); border-radius: 10px; padding: 2rem 2.5rem; font-size: 1.25rem; }
+.tv .lobby ol { line-height: 2; padding-left: 1.4em; }
+.tv .lobby li.done { color: #7bd389; }
+.tv .adventures { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.tv button.adventure { background: #2a231c; color: var(--text); border: 2px solid var(--accent); display: flex; flex-direction: column; gap: 0.4rem; text-align: left; padding: 1.2rem; font-weight: normal; font-size: 1.05rem; }
+.tv button.adventure strong { font-size: 1.4rem; font-family: Georgia, serif; color: var(--accent); }
+.tv button.adventure:hover { background: #3a2f22; }
+.dice-pop.ok { border-color: #7bd389; }
+.dice-pop.ko { border-color: #ff8a73; }

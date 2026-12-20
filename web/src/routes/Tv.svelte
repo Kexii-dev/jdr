@@ -42,10 +42,45 @@
     logBox?.scrollTo({ top: logBox.scrollHeight, behavior: "smooth" });
   });
 
+  // Dernier jet : affiché en grand quelques secondes, au centre de l'écran.
+  let roll = $state<string | null>(null);
+  let rollTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastSeen: string | undefined = undefined;
+  let primed = false;
+  $effect(() => {
+    if (!view) return;
+    const story = view?.story ?? [];
+    const lastRoll = [...story].reverse().find((e) => e.kind === "roll")?.text;
+    const lastAttack = [...(view?.log ?? [])].reverse().find((l) => l.includes(" contre CA "));
+    const latest = view?.encounter && !view.encounter.winner ? lastAttack : lastRoll;
+    // Au chargement de la page, on ne réaffiche pas le dernier jet.
+    if (primed && latest && latest !== lastSeen) {
+      roll = latest.trim();
+      clearTimeout(rollTimer);
+      rollTimer = setTimeout(() => (roll = null), 3500);
+    }
+    lastSeen = latest;
+    primed = true;
+  });
+
+  let lastNarration = $derived(
+    [...(view?.story ?? [])].reverse().find((e) => e.kind === "gm")?.text ?? null,
+  );
+
   let enc = $derived(view?.encounter ?? null);
   let byId = $derived(new Map(enc?.tokens.map((t) => [t.id, t]) ?? []));
   let ordered = $derived(enc ? enc.order.flatMap((id) => byId.get(id) ?? []) : []);
 </script>
+
+{#if roll}
+  <div
+    class={["dice-pop", {
+      ok: /réussite|touche|CRITIQUE/.test(roll),
+      ko: /échec|rate$/.test(roll),
+    }]}
+    role="status"
+  >🎲 {roll}</div>
+{/if}
 
 {#if missing}
   <main class="home"><h1>Salon {code} introuvable</h1><a href="/">Retour</a></main>
@@ -73,14 +108,6 @@
       {#if view?.journal.adventure}
         <h2>{view.journal.adventure}</h2>
         <p class="muted">{view.journal.epilogue ? "Aventure terminée" : view.journal.scene}</p>
-      {:else if view?.gm.enabled}
-        <h2>Aventures</h2>
-        {#each adventures as a (a.id)}
-          <button class="adventure" onclick={() => adventure(a.id)}>
-            <strong>{a.title}</strong><br /><span>{a.pitch}</span><br />
-            <span class="muted">{a.players}</span>
-          </button>
-        {/each}
       {/if}
       {#if !view?.encounter || view.encounter.winner}
         <button class="link" onclick={demo}>Lancer l'embuscade seule (démo)</button>
@@ -97,6 +124,7 @@
             Round {enc.round} · au tour de <strong>{byId.get(enc.active ?? "")?.name}</strong>
           {/if}
         </div>
+        {#if lastNarration}<p class="narration">{lastNarration}</p>{/if}
         <Grid encounter={enc} />
         <ol class="initiative">
           {#each ordered as t (t.id)}
@@ -117,6 +145,31 @@
           <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
         </div>
         <Grid encounter={enc} />
+      {:else if view && !view.journal.adventure}
+        <div class="lobby">
+          <h2>Bienvenue autour de la table</h2>
+          <ol>
+            <li class={{ done: view.players.length > 0 }}>
+              Chaque joueur scanne le QR code avec son téléphone
+              {#if view.players.length}<span class="muted"> · {view.players.length} connecté(s)</span>{/if}
+            </li>
+            <li>Choisissez une aventure : le maître du jeu prépare les personnages</li>
+            <li>Sur le téléphone, chacun prend un personnage et décrit ce qu'il fait</li>
+          </ol>
+          {#if view.gm.enabled}
+            <div class="adventures">
+              {#each adventures as a (a.id)}
+                <button class="adventure" onclick={() => adventure(a.id)}>
+                  <strong>{a.title}</strong>
+                  <span>{a.pitch}</span>
+                  <span class="muted">{a.players}</span>
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted">Le MJ IA est désactivé sur ce serveur : seule l'embuscade de démo est disponible.</p>
+          {/if}
+        </div>
       {:else}
         <p class="muted big">Le maître du jeu prépare la scène…</p>
       {/if}
