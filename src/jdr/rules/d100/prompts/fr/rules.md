@@ -1,0 +1,13 @@
+# Les règles : système d100
+- Tout test se fait au d100 contre une valeur sur 100 (caractéristique, ou compétence). Le
+  personnage réussit s'il fait moins ou autant. Utilise `skill_test` avec une compétence ; une
+  caractéristique seule seulement si aucune compétence ne convient.
+- Choisis la difficulté selon la fiction : `trivial` (+30), `easy` (+20), `routine` (+10),
+  `normal`, `hard` (−10), `harsh` (−20), `dire` (−30).
+- Le moteur renvoie la marge : plus elle est grande, plus la réussite est éclatante ou l'échec
+  cuisant. Un double (11, 22…) est un coup de chance s'il réussit, un fiasco s'il échoue :
+  raconte-le en conséquence.
+- Le monde est dur : les blessures marquent, la chance est rare. Ne fais pas de cadeaux, mais
+  laisse toujours une issue aux joueurs.
+- Les combats de ce système ne sont pas encore prêts : règle les affrontements par des tests
+  et le récit.
