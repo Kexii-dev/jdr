@@ -35,6 +35,7 @@ class Character(BaseModel):
     xp: int = 0  # à dépenser
     xp_total: int = 0
     advances: dict[str, int] = {}  # achats de +5 par caractéristique
+    spent: dict[str, int] = {}  # utilisations de talents depuis le dernier repos
     stigmas: list[str] = []
 
     @property

@@ -10,6 +10,7 @@ from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.grid import Decor, MapSpec
 from jdr.core.state import GameState
+from jdr.rules.d100.abilities import TALENTS
 from jdr.rules.d100.combat import reducers as _reducers  # noqa: F401
 from jdr.rules.d100.combat.commands import Combat, FighterSpec
 from jdr.rules.d100.combat.events import EncounterEnded, EncounterStarted, FighterDown
@@ -24,6 +25,7 @@ from jdr.rules.d100.events import (
     ItemGiven,
     ItemRemoved,
     ReprieveSpent,
+    Rested,
     TaintGained,
     TestMade,
     XpGained,
@@ -91,6 +93,16 @@ class UseInput(_Input):
     target_id: str | None
 
 
+class TalentInput(_Input):
+    character_id: str
+    talent_id: Literal["mend", "prayer"]
+    target_id: str | None = None
+
+
+class RestInput(_Input):
+    kind: Literal["short", "long"]
+
+
 class TestInput(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     __test__ = False  # pas un test pytest
@@ -133,6 +145,14 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             "target_id": NULLABLE_STR,
         }
     ),
+    "use_talent": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "talent_id": {"type": "string", "enum": ["mend", "prayer"]},
+            "target_id": NULLABLE_STR,
+        }
+    ),
+    "rest": obj_schema({"kind": {"type": "string", "enum": ["short", "long"]}}),
     "search_items": obj_schema({"query": {"type": "string"}}),
     "search_creatures": obj_schema({"query": {"type": "string"}}),
     "fear_test": obj_schema(
@@ -196,6 +216,12 @@ def test_line(name: str, e: TestMade) -> str:
     if e.double:
         text += ", coup de chance !" if e.success else ", fiasco !"
     return text
+
+
+def _source(source: str) -> str:
+    """Ce qui a soigné : un talent de vocation ou un objet."""
+    talent = TALENTS.get(source)
+    return talent.label if talent else label("items", source)
 
 
 class D100System(RuleSystem):
@@ -303,13 +329,17 @@ class D100System(RuleSystem):
             case Healed() if in_scene:
                 return "info", (
                     f"{name(event.by_id)} soigne {name(event.character_id)} "
-                    f"({label('items', event.source)}) : +{event.amount} blessure(s)."
+                    f"({_source(event.source)}) : +{event.amount} blessure(s)."
                 )
             case DreadEased() if in_scene:
                 return "info", (
-                    f"{name(event.character_id)} se réchauffe ({label('items', event.source)}) : "
+                    f"{name(event.character_id)} se réchauffe ({_source(event.source)}) : "
                     f"effroi -{event.amount}."
                 )
+            case Rested():
+                if event.kind == "long":
+                    return "info", "Le groupe dort quelques heures et panse ses plaies."
+                return "info", "Le groupe reprend son souffle."
         return None
 
     def create_pregens(self, service: GameService, game_id: str) -> None:
@@ -341,6 +371,15 @@ class D100System(RuleSystem):
                 combat.end_turn(game_id, character_id)
             case "item":
                 self._item_action(service, game_id, character_id, msg)
+            case "heal":
+                kind, _, key = str(msg.get("source", "")).partition(":")
+                target = str(msg.get("target") or character_id)
+                if kind == "item":
+                    D100(service).use_item(game_id, character_id, key, target)
+                elif kind == "ability":
+                    D100(service).use_talent(game_id, character_id, key, target)
+                else:
+                    raise CommandError("Soin inconnu.")
             case "advance":
                 D100(service).advance(
                     game_id, character_id, str(msg.get("kind", "")), str(msg.get("key", ""))
@@ -462,6 +501,21 @@ class D100System(RuleSystem):
 
         def use_item(args: UseInput) -> str:
             events = rules.use_item(ctx.game_id, args.character_id, args.item_id, args.target_id)
+            return _effects(events) or "Objet utilisé, sans effet."
+
+        def use_talent(args: TalentInput) -> str:
+            events = rules.use_talent(
+                ctx.game_id, args.character_id, args.talent_id, args.target_id
+            )
+            return _effects(events) or "Talent utilisé, sans effet."
+
+        def rest(args: RestInput) -> str:
+            rules.rest(ctx.game_id, args.kind)
+            if args.kind == "long":
+                return "Repos long : talents rendus, blessures en partie soignées."
+            return "Repos court : talents rendus."
+
+        def _effects(events: list[Event]) -> str:
             parts = []
             for e in events:
                 if isinstance(e, TestMade):
@@ -470,7 +524,7 @@ class D100System(RuleSystem):
                     parts.append(f"{e.amount} blessure(s) soignée(s), il en reste {e.wounds_after}")
                 elif isinstance(e, DreadEased):
                     parts.append(f"effroi -{e.amount} (reste {e.dread_after})")
-            return ". ".join(parts) or "Objet utilisé, sans effet."
+            return ". ".join(parts)
 
         def search_items(args: SearchInput) -> str:
             q = args.query.lower()
@@ -569,6 +623,8 @@ class D100System(RuleSystem):
             "give_item": (ItemInput, give_item),
             "remove_item": (ItemInput, remove_item),
             "use_item": (UseInput, use_item),
+            "use_talent": (TalentInput, use_talent),
+            "rest": (RestInput, rest),
             "award_xp": (XpInput, award_xp),
             "search_items": (SearchInput, search_items),
         }

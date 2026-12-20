@@ -11,7 +11,14 @@
   import Tutorial from "../lib/Tutorial.svelte";
   import { canListen, listen, listenNeedsHttps } from "../lib/voice";
   import { connect, type Live } from "../lib/socket";
-  import type { Action, Appearance, CharacterView, Field, PlayerView } from "../lib/types";
+  import type {
+    Action,
+    Appearance,
+    CharacterView,
+    Field,
+    HealSource,
+    PlayerView,
+  } from "../lib/types";
 
   let { code }: { code: string } = $props();
   // Le code du salon ne change pas pendant la vie de la page.
@@ -94,6 +101,36 @@
     c?.actions.find((a) => a.id === id);
   let atk = $derived(find(active, "attack"));
   let mv = $derived(find(active, "move"));
+  let heal = $derived(find(active, "heal"));
+
+  // Mode soin : le joueur choisit ce qui soigne, voit sa portée en bleu, puis touche un allié.
+  let healingWith = $state("");
+  let choosingHeal = $state(false);
+  let source = $derived<HealSource | null>(
+    heal?.sources?.find((s) => s.value === healingWith) ?? null,
+  );
+  $effect(() => {
+    if (!heal) {
+      healingWith = "";
+      choosingHeal = false;
+    }
+  });
+  function startHeal() {
+    const sources = heal?.sources ?? [];
+    if (source || choosingHeal) {
+      healingWith = "";
+      choosingHeal = false;
+    } else if (sources.length === 1) {
+      healingWith = sources[0].value;
+    } else {
+      choosingHeal = true;
+    }
+  }
+  function healTarget(c: CharacterView, target: string) {
+    if (!source) return;
+    send(c, "heal", { source: source.value, target });
+    healingWith = "";
+  }
 
   let speech = $state("");
   let speaker = $state("");
@@ -182,26 +219,54 @@
             {#if active}
               <p class="turn">À toi, {active.name} !</p>
               <p class="hint">
-                {#if atk}Touche un ennemi entouré de rouge pour l'attaquer.{/if}
-                {#if mv}Touche une case verte pour te déplacer.{/if}
+                {#if source}
+                  {source.label} : la zone bleue montre sa portée. Touche un allié entouré de bleu.
+                  {#if !source.targets.length}Personne à portée : rapproche-toi d'abord.{/if}
+                {:else}
+                  {#if atk}Touche un ennemi entouré de rouge pour l'attaquer.{/if}
+                  {#if mv}Touche une case verte pour te déplacer.{/if}
+                  {#if active.combat?.attack_zone?.length}La zone rouge montre la portée de ton arme.{/if}
+                {/if}
               </p>
-              <Grid
-                encounter={view.encounter}
-                highlight={active.id}
-                reach={mv?.cells ?? []}
-                targets={(atk?.options ?? []).map((o) => o.value)}
-                onCell={(x, y) => send(active, "move", { x, y })}
-                onToken={(id) => send(active, "attack", { target: id })}
-              />
+              {#if source}
+                <Grid
+                  encounter={view.encounter}
+                  highlight={active.id}
+                  zone={source.zone}
+                  zoneKind="heal"
+                  targets={source.targets}
+                  onToken={(id) => healTarget(active, id)}
+                />
+              {:else}
+                <Grid
+                  encounter={view.encounter}
+                  highlight={active.id}
+                  reach={mv?.cells ?? []}
+                  zone={active.combat?.attack_zone ?? []}
+                  targets={(atk?.options ?? []).map((o) => o.value)}
+                  onCell={(x, y) => send(active, "move", { x, y })}
+                  onToken={(id) => send(active, "attack", { target: id })}
+                />
+              {/if}
+              {#if choosingHeal && !source}
+                <p class="muted small">Soigner avec :</p>
+                <div class="actions">
+                  {#each heal?.sources ?? [] as s (s.value)}
+                    <button onclick={() => { healingWith = s.value; choosingHeal = false; }}>{s.label}</button>
+                  {/each}
+                </div>
+              {/if}
               <div class="actions">
-                {#each active.actions.filter((a) => !["attack", "move"].includes(a.id)) as a (a.id)}
+                {#if heal}
+                  <button class={["heal-btn", { on: !!source || choosingHeal }]} onclick={startHeal}>
+                    {source || choosingHeal ? "✕ Annuler le soin" : "✚ Soigner"}
+                  </button>
+                {/if}
+                {#each active.actions.filter((a) => !["attack", "move", "heal"].includes(a.id)) as a (a.id)}
                   <button class={{ primary: a.id === "end_turn" }} onclick={() => send(active, a.id)}>
                     {a.label}
                   </button>
                 {/each}
-                {#if active.inventory?.some((i) => i.actions.some((a) => a.op === "use"))}
-                  <button onclick={() => { sheetOf = active.id; tab = "fiche"; }}>🎒 Objets</button>
-                {/if}
               </div>
             {:else}
               <p class="muted center">
@@ -286,6 +351,13 @@
                   items={sheet.inventory}
                   purse={sheet.purse}
                   onAct={(op, item, target) => send(sheet, "item", { op, item, target })}
+                />
+              {/if}
+              {#if i === 0 && sheet.abilities?.length}
+                <Inventory
+                  title="Capacités"
+                  items={sheet.abilities}
+                  onAct={(_, item, target) => send(sheet, "heal", { source: item, target })}
                 />
               {/if}
               {#if i === 0 && sheet.progress}

@@ -22,8 +22,10 @@ from jdr.rules.dnd5e.events import (
     ItemGiven,
     ItemRemoved,
     LevelGained,
+    Rested,
     XpGained,
 )
+from jdr.rules.dnd5e.features import FEATURES
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import player_view, tv_view
@@ -87,6 +89,16 @@ class UseInput(_Input):
     target_id: str | None
 
 
+class AbilityInput(_Input):
+    character_id: str
+    ability_id: Literal["second_wind", "lay_on_hands", "cure_wounds", "healing_word"]
+    target_id: str | None = None
+
+
+class RestInput(_Input):
+    kind: Literal["short", "long"]
+
+
 class SearchInput(_Input):
     kind: Literal["monster", "item"]
     query: str = Field(min_length=1, max_length=60)
@@ -144,6 +156,17 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             "target_id": NULLABLE_STR,
         }
     ),
+    "use_ability": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "ability_id": {
+                "type": "string",
+                "enum": ["second_wind", "lay_on_hands", "cure_wounds", "healing_word"],
+            },
+            "target_id": NULLABLE_STR,
+        }
+    ),
+    "rest": obj_schema({"kind": {"type": "string", "enum": ["short", "long"]}}),
     "search_srd": obj_schema(
         {"kind": {"type": "string", "enum": ["monster", "item"]}, "query": {"type": "string"}}
     ),
@@ -196,6 +219,8 @@ class Dnd5eTools:
             "remove_item": (ItemInput, self.remove_item),
             "use_item": (UseInput, self.use_item),
             "award_xp": (XpInput, self.award_xp),
+            "use_ability": (AbilityInput, self.use_ability),
+            "rest": (RestInput, self.rest),
             "search_srd": (SearchInput, self.search_srd),
             "start_encounter": (EncounterInput, self.start_encounter),
         }
@@ -234,6 +259,18 @@ class Dnd5eTools:
     def use_item(self, args: UseInput) -> str:
         made = self.rules.use_item(self.game_id, args.character_id, args.item_id, args.target_id)
         return f"{made.amount} PV rendus, {made.character_id} est à {made.hp_after} PV."
+
+    def use_ability(self, args: AbilityInput) -> str:
+        made = self.rules.use_feature(
+            self.game_id, args.character_id, args.ability_id, args.target_id
+        )
+        return f"{made.amount} PV rendus, {made.character_id} est à {made.hp_after} PV."
+
+    def rest(self, args: RestInput) -> str:
+        self.rules.rest(self.game_id, args.kind)
+        if args.kind == "long":
+            return "Repos long : PV, emplacements de sort et capacités rendus."
+        return "Repos court : une utilisation du Second souffle rendue."
 
     def search_srd(self, args: SearchInput) -> str:
         data = srd()
@@ -400,11 +437,20 @@ class Dnd5eSystem(RuleSystem):
                     f"{name(event.character_id)} passe au niveau {event.level} ! "
                     f"(+{event.hp_gain} PV max)"
                 )
+            case Healed() if in_scene and event.source in FEATURES:
+                who, by = name(event.character_id), name(event.by_id)
+                what = FEATURES[event.source].label
+                text = f"{by} : {what}" if who == by else f"{by} soigne {who} : {what}"
+                return "info", f"{text} (+{event.amount} PV, {event.hp_after} PV)"
             case Healed() if in_scene:
                 item = label("items", event.source)
                 who, by = name(event.character_id), name(event.by_id)
                 text = f"{who} boit : {item}" if who == by else f"{by} donne à {who} : {item}"
                 return "info", f"{text} (+{event.amount} PV, {event.hp_after} PV)"
+            case Rested():
+                if event.kind == "long":
+                    return "info", "Le groupe prend un long repos."
+                return "info", "Le groupe souffle un peu."
             case EncounterStarted():
                 return "info", "Le combat commence !"
             case EncounterEnded():
@@ -439,8 +485,27 @@ class Dnd5eSystem(RuleSystem):
                 combat.end_turn(game_id, character_id)
             case "item":
                 self._item_action(service, game_id, character_id, msg)
+            case "heal":
+                self._heal(service, game_id, character_id, str(msg.get("source", "")), msg)
             case _:
                 raise CommandError("Action inconnue.")
+
+    def _heal(
+        self,
+        service: GameService,
+        game_id: str,
+        character_id: str,
+        source: str,
+        msg: dict[str, Any],
+    ) -> None:
+        kind, _, key = source.partition(":")
+        target = str(msg.get("target") or character_id)
+        if kind == "item":
+            Dnd5e(service).use_item(game_id, character_id, key, target)
+        elif kind == "ability":
+            Dnd5e(service).use_feature(game_id, character_id, key, target)
+        else:
+            raise CommandError("Soin inconnu.")
 
     def _item_action(
         self, service: GameService, game_id: str, character_id: str, msg: dict[str, Any]

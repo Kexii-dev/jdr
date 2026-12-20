@@ -50,6 +50,20 @@
       "target_id": "Personnage soigné, ou null pour lui-même."
     }
   },
+  "use_ability": {
+    "description": "Utilise une capacité de soin de classe : second_wind (guerrier, sur lui-même), lay_on_hands (paladin, au contact), cure_wounds (sort, au contact), healing_word (sort, à distance). Le moteur vérifie les utilisations restantes, lance les dés et rend les PV.",
+    "params": {
+      "character_id": "Personnage qui utilise la capacité.",
+      "ability_id": "Identifiant de la capacité.",
+      "target_id": "Personnage soigné, ou null pour lui-même."
+    }
+  },
+  "rest": {
+    "description": "Le groupe se repose hors combat. short : une heure, rend une utilisation du Second souffle. long : une nuit, rend tous les PV, les emplacements de sort et les capacités. Ne l'accorde que si le lieu s'y prête.",
+    "params": {
+      "kind": "short ou long."
+    }
+  },
   "search_srd": {
     "description": "Cherche des monstres ou des objets du SRD par mot-clé (en anglais ou en français). Renvoie leurs identifiants.",
     "params": {

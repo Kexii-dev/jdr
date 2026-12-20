@@ -118,6 +118,22 @@ class DreadEased(Event):
     source: str
 
 
+@register_event("d100.talent_used")
+class TalentUsed(Event):
+    """Un talent de vocation est utilisé ; en combat, il prend l'action."""
+
+    character_id: str
+    talent_id: str
+    target_id: str
+
+
+@register_event("d100.rested")
+class Rested(Event):
+    """Repos du groupe : les talents reviennent ; une nuit rend aussi des Blessures."""
+
+    kind: Literal["short", "long"]
+
+
 @register_event("d100.xp_gained")
 class XpGained(Event):
     character_id: str

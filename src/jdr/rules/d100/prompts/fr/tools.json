@@ -75,5 +75,19 @@
       "character_id": "Identifiant du personnage.",
       "intensity": "minor, serious ou terrible, selon la force des ténèbres."
     }
+  },
+  "use_talent": {
+    "description": "Utilise un talent de vocation : mend (rebouteuse, test de Médecine qui rend des blessures, au contact) ou prayer (inquisiteur, test de Résolution qui chasse l'effroi, à 2 cases). Le moteur vérifie les utilisations restantes et lance les dés.",
+    "params": {
+      "character_id": "Personnage qui utilise le talent.",
+      "talent_id": "mend ou prayer.",
+      "target_id": "Personnage aidé, ou null pour lui-même."
+    }
+  },
+  "rest": {
+    "description": "Le groupe se repose hors combat. short : une halte, rend les talents. long : une nuit à l'abri, rend les talents et soigne un dixième de l'Endurance en blessures. Ne l'accorde que si le lieu est sûr ; dans les Marches, il l'est rarement.",
+    "params": {
+      "kind": "short ou long."
+    }
   }
 }

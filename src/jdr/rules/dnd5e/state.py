@@ -6,6 +6,7 @@ from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.dnd5e.character import Character, InventoryItem
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.events import (
+    AbilityUsed,
     CharacterClaimed,
     CharacterCreated,
     CheckMade,
@@ -16,6 +17,7 @@ from jdr.rules.dnd5e.events import (
     ItemUnequipped,
     ItemUsed,
     LevelGained,
+    Rested,
     XpGained,
 )
 
@@ -173,3 +175,26 @@ def _level(event: LevelGained, state: GameState) -> GameState:
         "hp": c.hp + event.hp_gain,
     }
     return _with_character(state, c.model_copy(update=changes))
+
+
+@reducer(AbilityUsed)
+def _ability(event: AbilityUsed, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    spent = {**c.spent, event.resource: c.spent.get(event.resource, 0) + event.cost}
+    state = _with_character(state, c.model_copy(update={"spent": spent}))
+    used = "bonus_used" if event.timing == "bonus" else "action_used"
+    return _with_combatant(state, event.character_id, **{used: True})
+
+
+@reducer(Rested)
+def _rested(event: Rested, state: GameState) -> GameState:
+    sys = system_state(state)
+    characters = {}
+    for cid, c in sys.characters.items():
+        if event.kind == "long":
+            c = c.model_copy(update={"spent": {}, "hp": c.hp_max})
+        elif c.spent.get("second_wind", 0) > 0:
+            spent = {**c.spent, "second_wind": c.spent["second_wind"] - 1}
+            c = c.model_copy(update={"spent": {k: v for k, v in spent.items() if v}})
+        characters[cid] = c
+    return state.model_copy(update={"system": sys.model_copy(update={"characters": characters})})

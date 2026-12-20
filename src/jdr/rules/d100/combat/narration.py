@@ -1,6 +1,7 @@
 """Le combat d100 raconté ligne à ligne, pour le journal de la TV."""
 
 from jdr.core.events import Event
+from jdr.rules.d100.abilities import TALENTS
 from jdr.rules.d100.combat.events import (
     AttackResolved,
     EncounterEnded,
@@ -9,7 +10,7 @@ from jdr.rules.d100.combat.events import (
     TurnStarted,
 )
 from jdr.rules.d100.combat.model import Encounter
-from jdr.rules.d100.events import DreadEased, Healed, ItemUsed
+from jdr.rules.d100.events import DreadEased, Healed, ItemUsed, TalentUsed
 from jdr.rules.d100.views import label
 
 ZONES = {"head": "à la tête", "arms": "au bras", "torso": "au torse", "legs": "à la jambe"}
@@ -28,6 +29,11 @@ def narrate(enc: Encounter, e: Event) -> str | None:
             if e.target_id == e.character_id:
                 return f"  {name(e.character_id)} utilise : {item}"
             return f"  {name(e.character_id)} utilise {item} sur {name(e.target_id)}"
+        case TalentUsed():
+            talent = TALENTS[e.talent_id].label
+            if e.target_id == e.character_id:
+                return f"  {name(e.character_id)} : {talent}"
+            return f"  {name(e.character_id)} : {talent} sur {name(e.target_id)}"
         case Healed():
             return f"    {name(e.character_id)} : +{e.amount} blessure(s), à {e.wounds_after}"
         case DreadEased():

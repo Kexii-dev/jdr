@@ -380,3 +380,64 @@ def test_recompense_et_montee_de_niveau() -> None:
     assert aria.level == 5 and aria.proficiency == 3
     with pytest.raises(CommandError):
         rules.award_xp(gid, "aria", 0)
+
+
+# --- Capacités de soin et portée ------------------------------------------------
+
+
+def test_second_souffle_action_bonus_sur_soi_et_limite() -> None:
+    combat, rules, gid = partie()
+    rules.create_character(gid, BRANN)
+    debut(
+        combat,
+        gid,
+        (0, 5),
+        loup("w1", (9, 0)),
+        CombatantSpec(combatant_id="brann", character_id="brann", pos=(1, 5), initiative=2),
+    )
+    _degats(combat, gid, "aria", 8)
+    with pytest.raises(CommandError, match="que toi"):
+        rules.use_feature(gid, "aria", "second_wind", "brann")
+    with pytest.raises(CommandError, match="ne connaît pas"):
+        rules.use_feature(gid, "aria", "cure_wounds", "brann")
+    healed = rules.use_feature(gid, "aria", "second_wind")
+    assert healed.amount >= 2 and combat.encounter(gid).combatants["aria"].bonus_used
+    assert rules.character(gid, "aria").spent == {"second_wind": 1}
+    with pytest.raises(CommandError, match="action bonus"):
+        rules.use_feature(gid, "aria", "second_wind")
+
+
+def test_sorts_de_soin_emplacements_et_repos() -> None:
+    _, rules, gid = partie()
+    rules.create_character(gid, BRANN)  # rôdeur de niveau 1 : 2 emplacements
+    rules.use_feature(gid, "brann", "cure_wounds", "aria")
+    rules.use_feature(gid, "brann", "cure_wounds", "aria")
+    with pytest.raises(CommandError, match="plus d'utilisation"):
+        rules.use_feature(gid, "brann", "cure_wounds", "aria")
+    rules.rest(gid, "short")
+    assert rules.character(gid, "brann").spent == {"spell_slots": 2}
+    rules.rest(gid, "long")
+    assert rules.character(gid, "brann").spent == {}
+    rules.use_feature(gid, "brann", "cure_wounds")
+
+
+def test_portee_et_sources_de_soin_au_telephone() -> None:
+    from jdr.rules.dnd5e.views import player_view
+
+    combat, rules, gid = partie()
+    rules.give_item(gid, "aria", "potion-of-healing")
+    service = combat.service
+    service.join(gid, "p1", "David")
+    rules.claim(gid, "aria", "p1")
+    debut(combat, gid, (2, 2), loup("w1", (9, 0)))
+    me = player_view(service.load(gid), "p1")["characters"][0]
+    assert [3, 3] in me["combat"]["attack_zone"] and [4, 2] not in me["combat"]["attack_zone"]
+    heal = next(a for a in me["actions"] if a["id"] == "heal")
+    values = {s["value"]: s for s in heal["sources"]}
+    assert set(values) == {"item:potion-of-healing", "ability:second_wind"}
+    assert values["ability:second_wind"]["zone"] == [[2, 2]]
+    assert values["ability:second_wind"]["targets"] == ["aria"]
+    assert me["actions"][-1]["id"] == "end_turn"
+    rules.use_feature(gid, "aria", "second_wind")
+    me = player_view(service.load(gid), "p1")["characters"][0]
+    assert not any(a["id"] == "heal" for a in me["actions"])  # action bonus dépensée

@@ -102,3 +102,22 @@ class LevelGained(Event):
     character_id: str
     level: int
     hp_gain: int
+
+
+@register_event("dnd5e.ability_used")
+class AbilityUsed(Event):
+    """Une capacité limitée est utilisée (soins de classe)."""
+
+    character_id: str
+    feature_id: str
+    target_id: str
+    resource: str
+    cost: int
+    timing: Literal["action", "bonus"]
+
+
+@register_event("dnd5e.rested")
+class Rested(Event):
+    """Repos du groupe : court (Second souffle) ou long (tout, et PV au maximum)."""
+
+    kind: Literal["short", "long"]

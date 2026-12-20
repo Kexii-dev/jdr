@@ -8,6 +8,7 @@ from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.i18n import t
+from jdr.rules.d100.abilities import TALENTS, remaining, talents_of
 from jdr.rules.d100.character import Character
 from jdr.rules.d100.combat.model import cells_between
 from jdr.rules.d100.data import catalog
@@ -22,7 +23,9 @@ from jdr.rules.d100.events import (
     ItemRemoved,
     ItemUsed,
     ReprieveSpent,
+    Rested,
     TaintGained,
+    TalentUsed,
     TestMade,
     XpGained,
 )
@@ -410,6 +413,89 @@ class D100:
 
         self.service.execute(game_id, decide)
         return made
+
+    def use_talent(
+        self, game_id: str, character_id: str, talent_id: str, target_id: str | None = None
+    ) -> list[Event]:
+        """Talent de vocation : remettre les os, prier contre l'effroi. En combat : l'action."""
+        talent = TALENTS.get(talent_id)
+        if talent is None:
+            raise CommandError("Talent inconnu.")
+        target_id = target_id or character_id
+        made: list[Event] = []
+
+        def decide(state: GameState, roller: Roller) -> list[Event]:
+            sys = system_state(state)
+            user = self._owned(state, character_id)
+            target = sys.characters.get(target_id)
+            if target is None:
+                raise CommandError("Personnage introuvable.")
+            if talent not in talents_of(user):
+                raise CommandError(f"{user.name} n'a pas ce talent.")
+            if talent.reach == 0 and target_id != character_id:
+                raise CommandError("Ce talent ne s'applique qu'à toi.")
+            if remaining(user, talent) < 1:
+                raise CommandError(f"{talent.label} : plus d'utilisation avant un repos.")
+            if not user.alive:
+                raise CommandError(f"{user.name} est hors de combat.")
+            wounds = target.wounds
+            enc = sys.encounter
+            if enc is not None and not enc.over and character_id in enc.fighters:
+                me = enc.fighters[character_id]
+                if enc.active.fighter_id != character_id or not me.can_act:
+                    raise CommandError("Ce n'est pas ton tour.")
+                if me.action_used:
+                    raise CommandError("Tu as déjà agi ce tour-ci.")
+                other = enc.fighters.get(target_id)
+                if other is not None:
+                    if cells_between(me.pos, other.pos) > talent.reach:
+                        raise CommandError(f"{other.name} est hors de portée.")
+                    if other.dead:
+                        raise CommandError(f"{other.name} est mort.")
+                    wounds = other.wounds
+            test = self._roll_test(roller, user, SKILLS[talent.skill], talent.skill, "normal")
+            events: list[Event] = [
+                TalentUsed(character_id=character_id, talent_id=talent_id, target_id=target_id),
+                test,
+            ]
+            amount = 1 + test.margin if test.success else 0
+            if talent.effect == "wounds":
+                after = min(target.wounds_max, max(0, wounds) + amount)
+                if after > max(0, wounds):
+                    events.append(
+                        Healed(
+                            character_id=target_id,
+                            amount=after - max(0, wounds),
+                            wounds_after=after,
+                            by_id=character_id,
+                            source=talent_id,
+                        )
+                    )
+            elif amount and target.dread > 0:
+                eased = min(amount, target.dread)
+                events.append(
+                    DreadEased(
+                        character_id=target_id,
+                        amount=eased,
+                        dread_after=target.dread - eased,
+                        by_id=character_id,
+                        source=talent_id,
+                    )
+                )
+            made.extend(events)
+            return events
+
+        self.service.execute(game_id, decide)
+        return made
+
+    def rest(self, game_id: str, kind: Literal["short", "long"]) -> None:
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            enc = system_state(state).encounter
+            if enc is not None and not enc.over:
+                raise CommandError("On ne se repose pas en plein combat.")
+            return [Rested(kind=kind)]
+
+        self.service.execute(game_id, decide)
 
     def hand_over(
         self, game_id: str, character_id: str, item_id: str, target_id: str, quantity: int = 1

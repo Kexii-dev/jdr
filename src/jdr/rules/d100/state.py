@@ -3,6 +3,7 @@
 from pydantic import Field
 
 from jdr.core.state import GameState, SystemState, reducer, register_system
+from jdr.rules.d100.abilities import rest_wounds
 from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.model import Encounter
 from jdr.rules.d100.events import (
@@ -17,7 +18,9 @@ from jdr.rules.d100.events import (
     ItemRemoved,
     ItemUsed,
     ReprieveSpent,
+    Rested,
     TaintGained,
+    TalentUsed,
     TestMade,
     XpGained,
 )
@@ -121,6 +124,24 @@ def _(event: Healed, state: GameState) -> GameState:
     c = system_state(state).characters[event.character_id]
     state = _with(state, c.model_copy(update={"wounds": event.wounds_after}))
     return _with_fighter(state, event.character_id, wounds=event.wounds_after, down=False)
+
+
+@reducer(TalentUsed)
+def _(event: TalentUsed, state: GameState) -> GameState:
+    c = system_state(state).characters[event.character_id]
+    spent = {**c.spent, event.talent_id: c.spent.get(event.talent_id, 0) + 1}
+    state = _with(state, c.model_copy(update={"spent": spent}))
+    return _with_fighter(state, event.character_id, action_used=True)
+
+
+@reducer(Rested)
+def _(event: Rested, state: GameState) -> GameState:
+    for c in list(system_state(state).characters.values()):
+        changes: dict[str, object] = {"spent": {}}
+        if event.kind == "long":
+            changes["wounds"] = min(c.wounds_max, max(0, c.wounds) + rest_wounds(c))
+        state = _with(state, c.model_copy(update=changes))
+    return state
 
 
 @reducer(DreadEased)

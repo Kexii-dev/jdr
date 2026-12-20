@@ -10,3 +10,7 @@
 - Les monstres vaincus rapportent leur XP tout seuls. Récompense aussi les quêtes et les épreuves
   surmontées sans combat avec `award_xp`. Le niveau monte automatiquement ; annonce-le avec
   fierté dans le récit.
+- Soins de classe : le guerrier a le Second souffle, le paladin l'Imposition des mains, les
+  lanceurs de sorts Soins et Mot de guérison. Les joueurs les utilisent depuis le téléphone ; si
+  un joueur le dit à voix haute, appelle `use_ability`. Leurs utilisations reviennent au repos :
+  accorde `rest` (court ou long) quand le groupe s'arrête dans un lieu sûr.

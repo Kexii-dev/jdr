@@ -116,10 +116,19 @@ export interface Action {
   param?: "target" | "cell";
   options?: { value: string; label: string }[];
   cells?: [number, number][];
+  /** Pour « Soigner » : ce qui soigne, sa zone d'effet et les alliés à portée. */
+  sources?: HealSource[];
+}
+
+export interface HealSource {
+  value: string;
+  label: string;
+  zone: [number, number][];
+  targets: string[];
 }
 
 export interface ItemAction {
-  op: "use" | "equip" | "unequip" | "give";
+  op: "use" | "equip" | "unequip" | "give" | "heal";
   label: string;
   /** Personnages possibles ; absent quand l'action n'a pas de cible. */
   targets?: { value: string; label: string }[];
@@ -168,13 +177,22 @@ export interface CharacterView {
   appearance: Appearance | null;
   sections: Section[];
   inventory?: InventoryItem[];
+  /** Capacités et talents de soin, utilisables hors combat depuis la fiche. */
+  abilities?: InventoryItem[];
   /** Bourse lisible (« 15 po », « 20 sous »). */
   purse?: string;
   /** Boutique ouverte par le MJ, hors combat. */
   shop?: ShopView | null;
   /** Dépense de l'expérience (d100), hors combat. */
   progress?: ProgressView | null;
-  combat: { hp: number; hp_max: number; conditions: string[]; unit?: string } | null;
+  combat: {
+    hp: number;
+    hp_max: number;
+    conditions: string[];
+    unit?: string;
+    /** Cases à portée d'attaque, pendant son tour. */
+    attack_zone?: [number, number][];
+  } | null;
   your_turn: boolean;
   actions: Action[];
   /** Actions hors combat proposées au joueur (relancer un test…). */

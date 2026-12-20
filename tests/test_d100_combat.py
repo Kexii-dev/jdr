@@ -286,3 +286,70 @@ def test_victoire_xp_et_progression() -> None:
     assert {"kind": "skill", "key": "stealth"} in [
         {"kind": o["kind"], "key": o["key"]} for o in view["options"]
     ]
+
+
+# --- Talents de soin ------------------------------------------------------------
+
+
+def test_talents_de_vocation_et_repos() -> None:
+    from jdr.rules.d100.events import TalentUsed, TestMade
+
+    service, game = partie()
+    rules = D100(service)
+    _blesser(service, game, "edda", 2)
+    with pytest.raises(CommandError, match="n'a pas ce talent"):
+        rules.use_talent(game, "edda", "mend", "edda")
+    made = rules.use_talent(game, "tiphaine", "mend", "edda")
+    test = next(e for e in made if isinstance(e, TestMade))
+    assert test.skill == "medicine" and isinstance(made[0], TalentUsed)
+    rules.use_talent(game, "tiphaine", "mend", "edda")
+    with pytest.raises(CommandError, match="plus d'utilisation"):
+        rules.use_talent(game, "tiphaine", "mend", "edda")
+    prayer = rules.use_talent(game, "anselme", "prayer", "edda")
+    assert next(e for e in prayer if isinstance(e, TestMade)).skill == "resolve"
+    before = rules.character(game, "edda").wounds
+    rules.rest(game, "long")
+    edda = rules.character(game, "edda")
+    assert edda.wounds > before or edda.wounds == edda.wounds_max
+    assert rules.character(game, "tiphaine").spent == {}
+
+
+def test_portee_et_talent_en_combat() -> None:
+    d100 = rule_systems()["d100"]
+    service, game = partie()
+    service.join(game, "p1", "David")
+    d100.claim(service, game, "tiphaine", "p1")
+    combat = Combat(service)
+    specs = [
+        FighterSpec(fighter_id="tiphaine", character_id="tiphaine", pos=(0, 4)),
+        FighterSpec(fighter_id="edda", character_id="edda", pos=(1, 4)),
+        FighterSpec(fighter_id="jasse", character_id="jasse", pos=(5, 4)),
+        FighterSpec(fighter_id="m1", creature_id="rat", pos=(7, 0)),
+    ]
+    combat.start(game, CARTE, specs, {"rat": "Rat"})
+    for _ in range(10):
+        enc = combat.encounter(game)
+        if enc.active.fighter_id == "tiphaine":
+            break
+        combat.end_turn(game, enc.active.fighter_id)
+    me = d100.player_view(service.load(game), "p1")["characters"][0]
+    assert me["combat"]["attack_zone"]
+    heal = next(a for a in me["actions"] if a["id"] == "heal")
+    mend = next(s for s in heal["sources"] if s["value"] == "ability:mend")
+    assert set(mend["targets"]) == {"tiphaine", "edda"}  # Jasse est trop loin
+    with pytest.raises(CommandError, match="hors de portée"):
+        d100.player_action(
+            service,
+            game,
+            "tiphaine",
+            {"action": "heal", "source": "ability:mend", "target": "jasse"},
+            None,
+        )
+    d100.player_action(
+        service,
+        game,
+        "tiphaine",
+        {"action": "heal", "source": "ability:mend", "target": "edda"},
+        None,
+    )
+    assert combat.encounter(game).fighters["tiphaine"].action_used
