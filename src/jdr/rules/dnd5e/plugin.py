@@ -264,7 +264,8 @@ class Dnd5eTools:
 
 class Dnd5eSystem(RuleSystem):
     system_id = "dnd5e"
-    title = "Compatible 5e (SRD 5.2)"
+    title = "Fantasy héroïque"
+    pitch = "Règles compatibles 5e (d20) : des héros, des gobelins et de la magie."
 
     def characters(self, state: GameState) -> list[CharacterRef]:
         return [

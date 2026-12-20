@@ -54,6 +54,7 @@ GmHandler = tuple[type[BaseModel], Callable[[Any], str]]
 class RuleSystem(ABC):
     system_id: ClassVar[str]
     title: ClassVar[str]
+    pitch: ClassVar[str] = ""
 
     # --- Lecture -----------------------------------------------------------
 

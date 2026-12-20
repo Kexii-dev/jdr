@@ -91,8 +91,9 @@ def client() -> TestClient:
 
 def test_les_systemes_disponibles() -> None:
     c = client()
-    ids = [s["id"] for s in c.get("/api/systems").json()]
-    assert "dnd5e" in ids and "bidon" in ids
+    systems = {s["id"]: s for s in c.get("/api/systems").json()}
+    assert "dnd5e" in systems and "bidon" in systems
+    assert systems["d100"]["title"] == "Grimdark" and systems["d100"]["pitch"]
     assert c.post("/api/games", json={"rules_system": "inconnu"}).status_code == 400
     adventures = c.get("/api/adventures", params={"system": "dnd5e"}).json()
     assert adventures and all(a["system"] == "dnd5e" for a in adventures)
