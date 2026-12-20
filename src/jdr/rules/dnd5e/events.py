@@ -1,0 +1,63 @@
+"""Événements du système 5e."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from jdr.core.events import Event, register_event
+
+
+@register_event("dnd5e.character_created")
+class CharacterCreated(Event):
+    character_id: str
+    player_id: str | None
+    name: str
+    class_id: str
+    species_id: str
+    background_id: str
+    level: int = 1
+    base_scores: dict[str, int]
+    ability_bonus: dict[str, int] = Field(description="Bonus de l'historique (+2/+1 ou +1/+1/+1)")
+    skills: list[str]
+    hp_max: int
+
+
+@register_event("dnd5e.item_given")
+class ItemGiven(Event):
+    character_id: str
+    item_id: str
+    quantity: int = 1
+
+
+@register_event("dnd5e.item_removed")
+class ItemRemoved(Event):
+    character_id: str
+    item_id: str
+    quantity: int = 1
+
+
+@register_event("dnd5e.item_equipped")
+class ItemEquipped(Event):
+    character_id: str
+    item_id: str
+
+
+@register_event("dnd5e.item_unequipped")
+class ItemUnequipped(Event):
+    character_id: str
+    item_id: str
+
+
+@register_event("dnd5e.check_made")
+class CheckMade(Event):
+    """Jet de caractéristique, de compétence ou de sauvegarde, avec son résultat."""
+
+    character_id: str
+    kind: Literal["ability", "skill", "save"]
+    ability: str
+    skill: str | None = None
+    bonus: int
+    total: int
+    dc: int | None = None
+    success: bool | None = None
+    natural: int = Field(description="Le d20 retenu")

@@ -1,0 +1,276 @@
+"""Commandes du système 5e : chacune valide puis produit des événements.
+
+Ce sont ces commandes que le MJ IA appellera plus tard comme outils.
+"""
+
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from jdr.core.events import Event
+from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.state import GameState
+from jdr.rules.dnd5e.character import Character
+from jdr.rules.dnd5e.data import srd
+from jdr.rules.dnd5e.events import (
+    CharacterCreated,
+    CheckMade,
+    ItemEquipped,
+    ItemGiven,
+    ItemRemoved,
+    ItemUnequipped,
+)
+from jdr.rules.dnd5e.rules import (
+    ABILITIES,
+    POINT_BUY_BUDGET,
+    POINT_BUY_COST,
+    SKILLS,
+    STANDARD_ARRAY,
+    modifier,
+)
+from jdr.rules.dnd5e.state import system_state
+
+Advantage = Literal["advantage", "disadvantage"] | None
+CharacterDecision = Callable[[Character, Roller], list[Event]]
+
+
+class CharacterSpec(BaseModel):
+    """Les choix d'un joueur à la création d'un personnage de niveau 1."""
+
+    model_config = ConfigDict(frozen=True)
+
+    character_id: str
+    name: str
+    class_id: str
+    species_id: str
+    background_id: str
+    base_scores: dict[str, int]
+    ability_bonus: dict[str, int]
+    class_skills: list[str]
+    player_id: str | None = None
+
+
+def validate_scores(scores: dict[str, int]) -> None:
+    if sorted(scores) != sorted(ABILITIES):
+        raise CommandError("Il faut une valeur pour chacune des six caractéristiques.")
+    values = sorted(scores.values(), reverse=True)
+    if tuple(values) == STANDARD_ARRAY:
+        return
+    if any(v not in POINT_BUY_COST for v in values):
+        raise CommandError("Achat de points : chaque valeur doit être entre 8 et 15.")
+    cost = sum(POINT_BUY_COST[v] for v in values)
+    if cost > POINT_BUY_BUDGET:
+        raise CommandError(f"Achat de points : {cost} points dépensés sur {POINT_BUY_BUDGET}.")
+
+
+def validate_bonus(bonus: dict[str, int], options: list[str]) -> None:
+    if any(a not in options for a in bonus):
+        raise CommandError(f"L'historique ne permet d'augmenter que : {', '.join(options)}.")
+    if sorted(bonus.values()) not in ([1, 2], [1, 1, 1]):
+        raise CommandError("Bonus d'historique : +2 et +1, ou +1 à trois caractéristiques.")
+
+
+def build_character_event(spec: CharacterSpec, state: GameState) -> CharacterCreated:
+    data = srd()
+    if spec.character_id in system_state(state).characters:
+        raise CommandError("Ce personnage existe déjà.")
+    if spec.player_id is not None and spec.player_id not in state.players:
+        raise CommandError("Ce joueur n'est pas dans la partie.")
+    cls = data.classes.get(spec.class_id)
+    species = data.species.get(spec.species_id)
+    background = data.backgrounds.get(spec.background_id)
+    if cls is None or species is None or background is None:
+        raise CommandError("Classe, espèce ou historique inconnu.")
+    validate_scores(spec.base_scores)
+    validate_bonus(spec.ability_bonus, background.ability_options)
+
+    skills = list(spec.class_skills)
+    if len(skills) != cls.skill_count or len(set(skills)) != len(skills):
+        raise CommandError(f"Choisis {cls.skill_count} compétences de classe différentes.")
+    if any(s not in cls.skill_choices for s in skills):
+        raise CommandError("Compétence hors de la liste de la classe.")
+    if set(skills) & set(background.skills):
+        raise CommandError("Ces compétences sont déjà données par l'historique.")
+
+    con = spec.base_scores["con"] + spec.ability_bonus.get("con", 0)
+    return CharacterCreated(
+        character_id=spec.character_id,
+        player_id=spec.player_id,
+        name=spec.name,
+        class_id=cls.id,
+        species_id=species.id,
+        background_id=background.id,
+        base_scores=spec.base_scores,
+        ability_bonus=spec.ability_bonus,
+        skills=sorted([*background.skills, *skills]),
+        hp_max=max(1, cls.hit_die + modifier(con)),
+    )
+
+
+def d20(advantage: Advantage) -> str:
+    return {"advantage": "2d20kh1", "disadvantage": "2d20kl1"}.get(advantage or "", "1d20")
+
+
+class Dnd5e:
+    """Commandes 5e sur une partie, au-dessus du service de partie générique."""
+
+    def __init__(self, service: GameService) -> None:
+        self.service = service
+
+    def character(self, game_id: str, character_id: str) -> Character:
+        state = self.service.load(game_id)
+        try:
+            return system_state(state).characters[character_id]
+        except KeyError as exc:
+            raise CommandError("Personnage introuvable.") from exc
+
+    def create_character(self, game_id: str, spec: CharacterSpec) -> Character:
+        def decide(state: GameState, _: Roller) -> list[Event]:
+            return [build_character_event(spec, state)]
+
+        self.service.execute(game_id, decide)
+        return self.character(game_id, spec.character_id)
+
+    def _execute_on(self, game_id: str, character_id: str, decide: CharacterDecision) -> GameState:
+        def wrapped(state: GameState, roller: Roller) -> list[Event]:
+            character = system_state(state).characters.get(character_id)
+            if character is None:
+                raise CommandError("Personnage introuvable.")
+            return decide(character, roller)
+
+        return self.service.execute(game_id, wrapped)
+
+    # --- Inventaire ------------------------------------------------------
+
+    def give_item(self, game_id: str, character_id: str, item_id: str, quantity: int = 1) -> None:
+        if srd().item(item_id) is None:
+            raise CommandError(f"Objet inconnu : {item_id}.")
+        if quantity < 1:
+            raise CommandError("La quantité doit être positive.")
+
+        def decide(c: Character, _: Roller) -> list[Event]:
+            return [ItemGiven(character_id=c.character_id, item_id=item_id, quantity=quantity)]
+
+        self._execute_on(game_id, character_id, decide)
+
+    def remove_item(self, game_id: str, character_id: str, item_id: str, quantity: int = 1) -> None:
+        def decide(c: Character, _: Roller) -> list[Event]:
+            held = c.inventory.get(item_id)
+            if held is None or held.quantity < quantity or quantity < 1:
+                raise CommandError("Le personnage n'a pas cet objet en quantité suffisante.")
+            events: list[Event] = []
+            if held.equipped and held.quantity == quantity:
+                events.append(ItemUnequipped(character_id=c.character_id, item_id=item_id))
+            events.append(
+                ItemRemoved(character_id=c.character_id, item_id=item_id, quantity=quantity)
+            )
+            return events
+
+        self._execute_on(game_id, character_id, decide)
+
+    def equip(self, game_id: str, character_id: str, item_id: str) -> None:
+        data = srd()
+
+        def decide(c: Character, _: Roller) -> list[Event]:
+            held = c.inventory.get(item_id)
+            if held is None:
+                raise CommandError("Le personnage n'a pas cet objet.")
+            if held.equipped:
+                return []
+            if item_id not in data.armor and item_id not in data.weapons:
+                raise CommandError("Seules les armes et les armures s'équipent.")
+            events: list[Event] = []
+            armor = data.armor.get(item_id)
+            if armor is not None:
+                # Une seule armure et un seul bouclier à la fois : on retire l'ancien.
+                is_shield = armor.category == "shield"
+                for other in c.equipped_armor():
+                    if (other.category == "shield") == is_shield:
+                        events.append(ItemUnequipped(character_id=c.character_id, item_id=other.id))
+            events.append(ItemEquipped(character_id=c.character_id, item_id=item_id))
+            return events
+
+        self._execute_on(game_id, character_id, decide)
+
+    def unequip(self, game_id: str, character_id: str, item_id: str) -> None:
+        def decide(c: Character, _: Roller) -> list[Event]:
+            held = c.inventory.get(item_id)
+            if held is None or not held.equipped:
+                raise CommandError("Cet objet n'est pas équipé.")
+            return [ItemUnequipped(character_id=c.character_id, item_id=item_id)]
+
+        self._execute_on(game_id, character_id, decide)
+
+    # --- Jets ------------------------------------------------------------
+
+    def check(
+        self,
+        game_id: str,
+        character_id: str,
+        ability: str | None = None,
+        skill: str | None = None,
+        dc: int | None = None,
+        advantage: Advantage = None,
+    ) -> CheckMade:
+        """Jet de caractéristique (`ability`) ou de compétence (`skill`)."""
+        if skill is not None:
+            if skill not in SKILLS:
+                raise CommandError(f"Compétence inconnue : {skill}.")
+            ability = ability or SKILLS[skill]
+        if ability not in ABILITIES:
+            raise CommandError("Caractéristique inconnue.")
+        kind: Literal["ability", "skill"] = "skill" if skill else "ability"
+        return self._roll_check(game_id, character_id, kind, ability, skill, dc, advantage)
+
+    def saving_throw(
+        self,
+        game_id: str,
+        character_id: str,
+        ability: str,
+        dc: int | None = None,
+        advantage: Advantage = None,
+    ) -> CheckMade:
+        if ability not in ABILITIES:
+            raise CommandError("Caractéristique inconnue.")
+        return self._roll_check(game_id, character_id, "save", ability, None, dc, advantage)
+
+    def _roll_check(
+        self,
+        game_id: str,
+        character_id: str,
+        kind: Literal["ability", "skill", "save"],
+        ability: str,
+        skill: str | None,
+        dc: int | None,
+        advantage: Advantage,
+    ) -> CheckMade:
+        result: list[CheckMade] = []
+
+        def decide(c: Character, roller: Roller) -> list[Event]:
+            if kind == "save":
+                bonus = c.save_bonus(ability)
+            elif skill is not None:
+                bonus = c.skill_bonus(skill) - c.mod(SKILLS[skill]) + c.mod(ability)
+            else:
+                bonus = c.mod(ability)
+            label = skill or ability
+            rolled = roller.roll(c.character_id, d20(advantage), reason=f"{kind}:{label}")
+            natural = rolled.total
+            total = natural + bonus
+            event = CheckMade(
+                character_id=c.character_id,
+                kind=kind,
+                ability=ability,
+                skill=skill,
+                bonus=bonus,
+                total=total,
+                dc=dc,
+                success=None if dc is None else total >= dc,
+                natural=natural,
+            )
+            result.append(event)
+            return [event]
+
+        self._execute_on(game_id, character_id, decide)
+        return result[0]

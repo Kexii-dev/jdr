@@ -1,0 +1,160 @@
+"""Données du SRD 5.2.1, lues depuis `data/srd52/*.json`.
+
+Ces fichiers sont générés par `scripts/import_srd.py`. Les noms y sont en
+anglais ; les noms français viennent des fichiers de traduction (`label`).
+"""
+
+import json
+from functools import cache
+from importlib import resources
+
+from pydantic import BaseModel, ConfigDict
+
+from jdr.i18n import t
+
+
+class _Data(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+
+
+class ClassData(_Data):
+    hit_die: int
+    saving_throws: list[str]
+    armor: list[str]
+    weapons: list[str]
+    skill_choices: list[str]
+    skill_count: int
+    spellcasting_ability: str | None
+
+
+class SpeciesData(_Data):
+    size: str
+    speed: int
+    traits: list[str]
+
+
+class BackgroundData(_Data):
+    ability_options: list[str]
+    skills: list[str]
+    feat: str | None
+
+
+class WeaponData(_Data):
+    category: str
+    kind: str
+    damage: str | None
+    damage_type: str | None
+    versatile_damage: str | None
+    normal_range: int | None
+    long_range: int | None
+    properties: list[str]
+    mastery: str | None
+    weight: float
+    cost_gp: float
+
+
+class ArmorData(_Data):
+    category: str
+    base_ac: int
+    add_dex: bool
+    max_dex: int | None
+    strength: int | None
+    stealth_disadvantage: bool
+    weight: float
+    cost_gp: float
+
+
+class GearData(_Data):
+    category: str
+    weight: float
+    cost_gp: float
+
+
+class SpellData(_Data):
+    level: int
+    school: str | None
+    classes: list[str]
+    casting_time: str | None
+    range_kind: str | None
+    range: int | None
+    components: list[str]
+    concentration: bool
+    ritual: bool
+    duration: str | None
+    description: str
+
+
+class MonsterAction(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+    kind: str
+    attack: str | None
+    to_hit: int | None
+    reach: int | None
+    normal_range: int | None
+    long_range: int | None
+    damage: str | None
+    damage_type: str | None
+    description: str
+
+
+class MonsterData(_Data):
+    size: str | None
+    creature_type: str | None
+    ac: int | None
+    hp: int | None
+    hit_dice: str | None
+    speed: int | None
+    abilities: dict[str, int]
+    initiative: int | None
+    cr: float | None
+    xp: int | None
+    actions: list[MonsterAction]
+
+
+def _load[D: _Data](name: str, model: type[D]) -> dict[str, D]:
+    raw = resources.files("jdr.rules.dnd5e").joinpath("data", "srd52", f"{name}.json")
+    rows = [model.model_validate(r) for r in json.loads(raw.read_text("utf-8"))]
+    return {r.id: r for r in rows}
+
+
+class Srd(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    classes: dict[str, ClassData]
+    species: dict[str, SpeciesData]
+    backgrounds: dict[str, BackgroundData]
+    weapons: dict[str, WeaponData]
+    armor: dict[str, ArmorData]
+    gear: dict[str, GearData]
+    spells: dict[str, SpellData]
+    monsters: dict[str, MonsterData]
+
+    def item(self, item_id: str) -> WeaponData | ArmorData | GearData | None:
+        return self.weapons.get(item_id) or self.armor.get(item_id) or self.gear.get(item_id)
+
+
+@cache
+def srd() -> Srd:
+    return Srd(
+        classes=_load("classes", ClassData),
+        species=_load("species", SpeciesData),
+        backgrounds=_load("backgrounds", BackgroundData),
+        weapons=_load("weapons", WeaponData),
+        armor=_load("armor", ArmorData),
+        gear=_load("gear", GearData),
+        spells=_load("spells", SpellData),
+        monsters=_load("monsters", MonsterData),
+    )
+
+
+def label(kind: str, item_id: str, fallback: str | None = None, locale: str = "fr") -> str:
+    """Nom affiché : la traduction si elle existe, sinon le nom anglais du SRD."""
+    key = f"dnd5e.{kind}.{item_id}"
+    text = t(key, locale)
+    return (fallback or item_id) if text == key else text

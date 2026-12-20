@@ -4,8 +4,8 @@ Moteur de jeu de rôle multijoueur pour jouer dans un salon : le plateau
 s'affiche sur la TV, chaque joueur utilise son téléphone, et une IA tient le
 rôle de maître du jeu. Les règles de départ sont compatibles 5e (SRD 5.2).
 
-Le projet en est au jalon **J1** : le noyau d'événements. Le moteur de
-règles 5e arrive aux jalons suivants.
+Le projet en est au jalon **J2** : les règles 5e hors combat (création de
+personnage, jets, inventaire). Le combat sur grille arrive au J3.
 
 ## Architecture du noyau
 
@@ -19,11 +19,34 @@ règles 5e arrive aux jalons suivants.
 - Les **commandes** (`jdr.core.game.GameService`) valident, produisent les
   événements et les enregistrent ; une écriture concurrente est refusée.
 
-Démo :
+## Système 5e (`jdr.rules.dnd5e`)
+
+- Les **données** du SRD 5.2.1 (classes, espèces, historiques, armes,
+  armures, équipement, sorts, monstres) sont des fichiers JSON dans
+  `src/jdr/rules/dnd5e/data/srd52/`, générés par `scripts/import_srd.py`.
+- Le système déclare ses **événements** (`CharacterCreated`, `ItemGiven`,
+  `CheckMade`…) et ses **réducteurs** ; le noyau n'en sait rien.
+- Les **commandes** (`Dnd5e`) valident les choix du joueur : tableau
+  standard ou achat de points, bonus d'historique, compétences de classe.
+- Les noms s'affichent en français via `locales/fr.json`, avec repli sur le
+  nom anglais du SRD.
+
+Pas encore gérés : les compétences données par l'espèce (elfe, humain), les
+dons, l'équipement de départ et les sorts connus.
+
+## Démos
 
 ```sh
-uv run python -m jdr.demo              # journal en mémoire
-uv run python -m jdr.demo --postgres   # journal dans PostgreSQL
+uv run python -m jdr.demo              # J2 : deux personnages, jets, inventaire
+uv run python -m jdr.demo --postgres   # idem, journal dans PostgreSQL
+uv run python -m jdr.demo --journal    # J1 : replay du journal et des dés
+```
+
+Pour régénérer les données du SRD :
+
+```sh
+npm pack @opencharacter/5e-srd-5.2 && tar xzf opencharacter-5e-srd-5.2-*.tgz
+uv run python scripts/import_srd.py package src/jdr/rules/dnd5e/data/srd52
 ```
 
 ## Lancer le projet

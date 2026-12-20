@@ -1,0 +1,674 @@
+[
+ {
+  "id": "acid",
+  "name": "Acid",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 25
+ },
+ {
+  "id": "alchemists-fire",
+  "name": "Alchemist's Fire",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 50
+ },
+ {
+  "id": "amulet",
+  "name": "Amulet",
+  "category": "holy-symbol",
+  "weight": 1,
+  "cost_gp": 5
+ },
+ {
+  "id": "antitoxin",
+  "name": "Antitoxin",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 50
+ },
+ {
+  "id": "arrows",
+  "name": "Arrows",
+  "category": "ammunition",
+  "weight": 0.05,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "backpack",
+  "name": "Backpack",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 2
+ },
+ {
+  "id": "ball-bearings",
+  "name": "Ball Bearings",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 1
+ },
+ {
+  "id": "barrel",
+  "name": "Barrel",
+  "category": "adventuring-gear",
+  "weight": 70,
+  "cost_gp": 2
+ },
+ {
+  "id": "basic-poison",
+  "name": "Basic Poison",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 100
+ },
+ {
+  "id": "basket",
+  "name": "Basket",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 0.4
+ },
+ {
+  "id": "bedroll",
+  "name": "Bedroll",
+  "category": "adventuring-gear",
+  "weight": 7,
+  "cost_gp": 1
+ },
+ {
+  "id": "bell",
+  "name": "Bell",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 1
+ },
+ {
+  "id": "blanket",
+  "name": "Blanket",
+  "category": "adventuring-gear",
+  "weight": 3,
+  "cost_gp": 0.5
+ },
+ {
+  "id": "block-and-tackle",
+  "name": "Block and Tackle",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 1
+ },
+ {
+  "id": "bolts",
+  "name": "Bolts",
+  "category": "ammunition",
+  "weight": 0.075,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "book",
+  "name": "Book",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 25
+ },
+ {
+  "id": "bucket",
+  "name": "Bucket",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "bullseye-lantern",
+  "name": "Bullseye Lantern",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 10
+ },
+ {
+  "id": "burglars-pack",
+  "name": "Burglar's Pack",
+  "category": "equipment-pack",
+  "weight": 42,
+  "cost_gp": 16
+ },
+ {
+  "id": "caltrops",
+  "name": "Caltrops",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 1
+ },
+ {
+  "id": "candle",
+  "name": "Candle",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.01
+ },
+ {
+  "id": "chain",
+  "name": "Chain",
+  "category": "adventuring-gear",
+  "weight": 10,
+  "cost_gp": 5
+ },
+ {
+  "id": "chest",
+  "name": "Chest",
+  "category": "adventuring-gear",
+  "weight": 25,
+  "cost_gp": 5
+ },
+ {
+  "id": "climbers-kit",
+  "name": "Climber's Kit",
+  "category": "adventuring-gear",
+  "weight": 12,
+  "cost_gp": 25
+ },
+ {
+  "id": "component-pouch",
+  "name": "Component Pouch",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 25
+ },
+ {
+  "id": "costume",
+  "name": "Costume",
+  "category": "adventuring-gear",
+  "weight": 4,
+  "cost_gp": 5
+ },
+ {
+  "id": "crossbow-bolt-case",
+  "name": "Crossbow Bolt Case",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 1
+ },
+ {
+  "id": "crowbar",
+  "name": "Crowbar",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 2
+ },
+ {
+  "id": "crystal",
+  "name": "Crystal",
+  "category": "arcane-focus",
+  "weight": 1,
+  "cost_gp": 10
+ },
+ {
+  "id": "diplomats-pack",
+  "name": "Diplomat's Pack",
+  "category": "equipment-pack",
+  "weight": 39,
+  "cost_gp": 39
+ },
+ {
+  "id": "dungeoneers-pack",
+  "name": "Dungeoneer's Pack",
+  "category": "equipment-pack",
+  "weight": 55,
+  "cost_gp": 12
+ },
+ {
+  "id": "emblem",
+  "name": "Emblem",
+  "category": "holy-symbol",
+  "weight": 0,
+  "cost_gp": 5
+ },
+ {
+  "id": "entertainers-pack",
+  "name": "Entertainer's Pack",
+  "category": "equipment-pack",
+  "weight": 58.5,
+  "cost_gp": 40
+ },
+ {
+  "id": "exotic-saddle",
+  "name": "Exotic Saddle",
+  "category": "tack",
+  "weight": 40,
+  "cost_gp": 60
+ },
+ {
+  "id": "explorers-pack",
+  "name": "Explorer's Pack",
+  "category": "equipment-pack",
+  "weight": 55,
+  "cost_gp": 10
+ },
+ {
+  "id": "feed",
+  "name": "Feed (per day)",
+  "category": "tack",
+  "weight": 10,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "fine-clothes",
+  "name": "Fine Clothes",
+  "category": "adventuring-gear",
+  "weight": 6,
+  "cost_gp": 15
+ },
+ {
+  "id": "firearm-bullets",
+  "name": "Firearm Bullets",
+  "category": "ammunition",
+  "weight": 0.2,
+  "cost_gp": 0.3
+ },
+ {
+  "id": "flask",
+  "name": "Flask",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.02
+ },
+ {
+  "id": "glass-bottle",
+  "name": "Glass Bottle",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 2
+ },
+ {
+  "id": "grappling-hook",
+  "name": "Grappling Hook",
+  "category": "adventuring-gear",
+  "weight": 4,
+  "cost_gp": 2
+ },
+ {
+  "id": "healers-kit",
+  "name": "Healer's Kit",
+  "category": "adventuring-gear",
+  "weight": 3,
+  "cost_gp": 5
+ },
+ {
+  "id": "holy-water",
+  "name": "Holy Water",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 25
+ },
+ {
+  "id": "hooded-lantern",
+  "name": "Hooded Lantern",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 5
+ },
+ {
+  "id": "hunting-trap",
+  "name": "Hunting Trap",
+  "category": "adventuring-gear",
+  "weight": 25,
+  "cost_gp": 5
+ },
+ {
+  "id": "ink",
+  "name": "Ink",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 10
+ },
+ {
+  "id": "ink-pen",
+  "name": "Ink Pen",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.02
+ },
+ {
+  "id": "iron-pot",
+  "name": "Iron Pot",
+  "category": "adventuring-gear",
+  "weight": 10,
+  "cost_gp": 2
+ },
+ {
+  "id": "iron-spikes",
+  "name": "Iron Spike",
+  "category": "adventuring-gear",
+  "weight": 0.5,
+  "cost_gp": 0.1
+ },
+ {
+  "id": "jug",
+  "name": "Jug",
+  "category": "adventuring-gear",
+  "weight": 4,
+  "cost_gp": 0.02
+ },
+ {
+  "id": "ladder",
+  "name": "Ladder",
+  "category": "adventuring-gear",
+  "weight": 25,
+  "cost_gp": 0.1
+ },
+ {
+  "id": "lamp",
+  "name": "Lamp",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.5
+ },
+ {
+  "id": "lock",
+  "name": "Lock",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 10
+ },
+ {
+  "id": "magnifying-glass",
+  "name": "Magnifying Glass",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 100
+ },
+ {
+  "id": "manacles",
+  "name": "Manacles",
+  "category": "adventuring-gear",
+  "weight": 6,
+  "cost_gp": 2
+ },
+ {
+  "id": "map",
+  "name": "Map",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 1
+ },
+ {
+  "id": "map-or-scroll-case",
+  "name": "Map or Scroll Case",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 1
+ },
+ {
+  "id": "military-saddle",
+  "name": "Military Saddle",
+  "category": "tack",
+  "weight": 30,
+  "cost_gp": 20
+ },
+ {
+  "id": "mirror",
+  "name": "Mirror",
+  "category": "adventuring-gear",
+  "weight": 0.5,
+  "cost_gp": 5
+ },
+ {
+  "id": "needles",
+  "name": "Needles",
+  "category": "ammunition",
+  "weight": 0.02,
+  "cost_gp": 0.02
+ },
+ {
+  "id": "net",
+  "name": "Net",
+  "category": "adventuring-gear",
+  "weight": 3,
+  "cost_gp": 1
+ },
+ {
+  "id": "oil",
+  "name": "Oil",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.1
+ },
+ {
+  "id": "orb",
+  "name": "Orb",
+  "category": "arcane-focus",
+  "weight": 3,
+  "cost_gp": 20
+ },
+ {
+  "id": "paper",
+  "name": "Paper",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.2
+ },
+ {
+  "id": "parchment",
+  "name": "Parchment",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.1
+ },
+ {
+  "id": "perfume",
+  "name": "Perfume",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 5
+ },
+ {
+  "id": "pole",
+  "name": "Pole",
+  "category": "adventuring-gear",
+  "weight": 7,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "portable-ram",
+  "name": "Portable Ram",
+  "category": "adventuring-gear",
+  "weight": 35,
+  "cost_gp": 4
+ },
+ {
+  "id": "pouch",
+  "name": "Pouch",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.5
+ },
+ {
+  "id": "priests-pack",
+  "name": "Priest's Pack",
+  "category": "equipment-pack",
+  "weight": 29,
+  "cost_gp": 33
+ },
+ {
+  "id": "quiver",
+  "name": "Quiver",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 1
+ },
+ {
+  "id": "rations",
+  "name": "Rations",
+  "category": "adventuring-gear",
+  "weight": 2,
+  "cost_gp": 0.5
+ },
+ {
+  "id": "reliquary",
+  "name": "Reliquary",
+  "category": "holy-symbol",
+  "weight": 2,
+  "cost_gp": 5
+ },
+ {
+  "id": "riding-saddle",
+  "name": "Riding Saddle",
+  "category": "tack",
+  "weight": 25,
+  "cost_gp": 10
+ },
+ {
+  "id": "robe",
+  "name": "Robe",
+  "category": "adventuring-gear",
+  "weight": 4,
+  "cost_gp": 1
+ },
+ {
+  "id": "rod",
+  "name": "Rod",
+  "category": "arcane-focus",
+  "weight": 2,
+  "cost_gp": 10
+ },
+ {
+  "id": "rope",
+  "name": "Rope",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 1
+ },
+ {
+  "id": "sack",
+  "name": "Sack",
+  "category": "adventuring-gear",
+  "weight": 0.5,
+  "cost_gp": 0.01
+ },
+ {
+  "id": "scholars-pack",
+  "name": "Scholar's Pack",
+  "category": "equipment-pack",
+  "weight": 22,
+  "cost_gp": 40
+ },
+ {
+  "id": "shovel",
+  "name": "Shovel",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 2
+ },
+ {
+  "id": "signal-whistle",
+  "name": "Signal Whistle",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.05
+ },
+ {
+  "id": "sling-bullets",
+  "name": "Sling Bullets",
+  "category": "ammunition",
+  "weight": 0.075,
+  "cost_gp": 0.002
+ },
+ {
+  "id": "spellbook",
+  "name": "Spellbook",
+  "category": "adventuring-gear",
+  "weight": 3,
+  "cost_gp": 0
+ },
+ {
+  "id": "sprig-of-mistletoe",
+  "name": "Sprig of Mistletoe",
+  "category": "druidic-focus",
+  "weight": 0,
+  "cost_gp": 1
+ },
+ {
+  "id": "spyglass",
+  "name": "Spyglass",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 1000
+ },
+ {
+  "id": "staff",
+  "name": "Staff",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 5
+ },
+ {
+  "id": "string",
+  "name": "String",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 0.1
+ },
+ {
+  "id": "tent",
+  "name": "Tent",
+  "category": "adventuring-gear",
+  "weight": 20,
+  "cost_gp": 2
+ },
+ {
+  "id": "tinderbox",
+  "name": "Tinderbox",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.5
+ },
+ {
+  "id": "torch",
+  "name": "Torch",
+  "category": "adventuring-gear",
+  "weight": 1,
+  "cost_gp": 0.01
+ },
+ {
+  "id": "travelers-clothes",
+  "name": "Traveler's Clothes",
+  "category": "adventuring-gear",
+  "weight": 4,
+  "cost_gp": 2
+ },
+ {
+  "id": "vial",
+  "name": "Vial",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 1
+ },
+ {
+  "id": "wand",
+  "name": "Wand",
+  "category": "arcane-focus",
+  "weight": 1,
+  "cost_gp": 10
+ },
+ {
+  "id": "waterskin",
+  "name": "Waterskin",
+  "category": "adventuring-gear",
+  "weight": 5,
+  "cost_gp": 0.2
+ },
+ {
+  "id": "wooden-staff",
+  "name": "Wooden Staff",
+  "category": "adventuring-gear",
+  "weight": 0,
+  "cost_gp": 5
+ },
+ {
+  "id": "yew-wand",
+  "name": "Yew Wand",
+  "category": "druidic-focus",
+  "weight": 1,
+  "cost_gp": 10
+ }
+]

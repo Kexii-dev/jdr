@@ -6,6 +6,7 @@ passera par les mêmes commandes, via ses appels d'outils.
 
 import secrets
 import uuid
+from collections.abc import Callable
 
 from jdr.core import dice
 from jdr.core.events import DiceRolled, Event, GameCreated, PlayerJoined, PlayerLeft
@@ -15,6 +16,39 @@ from jdr.core.store import EventStore
 
 class CommandError(Exception):
     """Commande refusée : l'état de la partie ne la permet pas."""
+
+
+class Roller:
+    """Lance les dés pendant une commande, avec la graine et l'index de la partie.
+
+    Chaque tirage devient un événement `DiceRolled`, ajouté aux événements
+    de la commande.
+    """
+
+    def __init__(self, state: GameState) -> None:
+        self._seed = state.seed
+        self._index = state.dice_rolls
+        self.events: list[Event] = []
+
+    def roll(self, roller: str, expression: str, reason: str = "") -> DiceRolled:
+        try:
+            result = dice.roll(expression, seed=self._seed, index=self._index)
+        except dice.DiceError as exc:
+            raise CommandError(str(exc)) from exc
+        self._index += 1
+        event = DiceRolled(
+            roller=roller,
+            expression=result.expression,
+            rolls=result.rolls,
+            modifier=result.modifier,
+            total=result.total,
+            reason=reason,
+        )
+        self.events.append(event)
+        return event
+
+
+Decision = Callable[[GameState, Roller], list[Event]]
 
 
 class GameService:
@@ -53,20 +87,22 @@ class GameService:
         return self._commit(state, [PlayerLeft(player_id=player_id)])
 
     def roll(self, game_id: str, roller: str, expression: str, reason: str = "") -> GameState:
+        def decide(state: GameState, dice_: Roller) -> list[Event]:
+            dice_.roll(roller, expression, reason)
+            return []
+
+        return self.execute(game_id, decide)
+
+    def execute(self, game_id: str, decide: Decision) -> GameState:
+        """Exécute une commande : `decide` lit l'état, lance des dés et renvoie ses événements.
+
+        Les tirages de dés sont enregistrés avant les événements de la commande.
+        `decide` lève `CommandError` pour refuser la commande ; rien n'est alors écrit.
+        """
         state = self._existing(game_id)
-        try:
-            result = dice.roll(expression, seed=state.seed, index=state.dice_rolls)
-        except dice.DiceError as exc:
-            raise CommandError(str(exc)) from exc
-        event = DiceRolled(
-            roller=roller,
-            expression=result.expression,
-            rolls=result.rolls,
-            modifier=result.modifier,
-            total=result.total,
-            reason=reason,
-        )
-        return self._commit(state, [event])
+        roller = Roller(state)
+        events = decide(state, roller)
+        return self._commit(state, [*roller.events, *events])
 
     def _existing(self, game_id: str) -> GameState:
         state = self.load(game_id)

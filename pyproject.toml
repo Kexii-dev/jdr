@@ -19,6 +19,8 @@ dev = [
     "httpx>=0.28",
     "ruff>=0.8",
     "mypy>=1.13",
+    "pyyaml>=6.0.5",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 
 [build-system]
