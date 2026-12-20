@@ -1,0 +1,5 @@
+{
+  "app.name": "JDR — moteur de jeu de rôle",
+  "health.ok": "Le serveur fonctionne.",
+  "health.db_down": "La base de données ne répond pas."
+}
