@@ -25,6 +25,18 @@ export interface EncounterView {
   winner: "party" | "enemies" | null;
 }
 
+export interface StoryEntry {
+  kind: "gm" | "whisper" | "player" | "roll" | "info";
+  text: string;
+  who: string | null;
+}
+
+export interface GmStatus {
+  enabled: boolean;
+  busy: boolean;
+  scene: string | null;
+}
+
 export interface TvView {
   game: { id: string; name: string };
   players: { id: string; name: string }[];
@@ -38,6 +50,8 @@ export interface TvView {
   }[];
   encounter: EncounterView | null;
   log: string[];
+  story: StoryEntry[];
+  gm: GmStatus;
 }
 
 export interface Field {
@@ -71,4 +85,7 @@ export interface PlayerView {
   characters: CharacterView[];
   claimable: { id: string; name: string; class: string }[];
   encounter: EncounterView | null;
+  story: StoryEntry[];
+  gm: GmStatus;
+  can_speak: boolean;
 }

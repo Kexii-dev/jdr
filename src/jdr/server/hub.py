@@ -8,6 +8,7 @@ from fastapi import WebSocket
 
 from jdr.core.game import GameService
 from jdr.core.state import GameState
+from jdr.gm.story import Story, build_story
 from jdr.rules.dnd5e.combat.narration import narrate
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.state import system_state
@@ -25,6 +26,8 @@ class Client:
 class Hub:
     rooms: dict[str, set[Client]] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    gm_enabled: bool = False
+    gm_busy: set[str] = field(default_factory=set)
 
     def add(self, game_id: str, client: Client) -> None:
         self.rooms.setdefault(game_id, set()).add(client)
@@ -34,10 +37,15 @@ class Hub:
 
     async def broadcast(self, service: GameService, game_id: str) -> None:
         state = service.load(game_id)
+        events = [s.event for s in service.store.load(game_id)]
         log = journal(service, state)
+        story = build_story(state, events)
+        busy = game_id in self.gm_busy
         for client in list(self.rooms.get(game_id, ())):
             try:
-                await client.ws.send_json(view_for(client, state, log))
+                view = view_for(client, state, log)
+                add_story(view, client, state, story, busy, self.gm_enabled)
+                await client.ws.send_json(view)
             except Exception:  # connexion fermée entre-temps
                 self.remove(game_id, client)
 
@@ -47,6 +55,24 @@ def view_for(client: Client, state: GameState, log: list[str]) -> dict[str, Any]
         return {"type": "tv", "view": tv_view(state, log)}
     assert client.player_id is not None
     return {"type": "player", "view": player_view(state, client.player_id)}
+
+
+def add_story(
+    message: dict[str, Any],
+    client: Client,
+    state: GameState,
+    story: Story,
+    busy: bool,
+    gm_enabled: bool,
+) -> None:
+    """Ajoute le récit du MJ (public, plus les chuchotements du joueur) à la vue."""
+    view = message["view"]
+    view["story"] = [e.as_view() for e in story.visible(client.player_id)]
+    view["gm"] = {"enabled": gm_enabled, "busy": busy, "scene": story.scene_id}
+    if client.role == "player":
+        enc = system_state(state).encounter
+        in_combat = enc is not None and not enc.over
+        view["can_speak"] = gm_enabled and bool(view["characters"]) and not in_combat
 
 
 def journal(service: GameService, state: GameState) -> list[str]:

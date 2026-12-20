@@ -113,5 +113,7 @@
   "dnd5e.items.rations": "Rations",
   "dnd5e.items.waterskin": "Outre",
   "dnd5e.items.bedroll": "Sac de couchage",
-  "dnd5e.items.tinderbox": "Briquet à silex"
+  "dnd5e.items.tinderbox": "Briquet à silex",
+  "gm.refusal": "Le maître du jeu préfère ne pas raconter ça. Essayez une autre approche.",
+  "gm.unavailable": "Le maître du jeu IA est indisponible ({reason}). Vérifiez la connexion à l'API Anthropic (ant auth login ou ANTHROPIC_API_KEY)."
 }

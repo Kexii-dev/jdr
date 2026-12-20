@@ -1,5 +1,6 @@
 <script lang="ts">
   import Grid from "../lib/Grid.svelte";
+  import Story from "../lib/Story.svelte";
   import { connect, type Live } from "../lib/socket";
   import type { Action, PlayerView } from "../lib/types";
 
@@ -61,6 +62,16 @@
     live?.send({ action: "move", character_id: characterId, x, y });
   }
 
+  let speech = $state("");
+  let speaker = $state("");
+
+  function speak() {
+    const who = speaker || view?.characters[0]?.id;
+    if (!who || !speech.trim()) return;
+    live?.send({ action: "say", character_id: who, text: speech.trim() });
+    speech = "";
+  }
+
   function leave() {
     localStorage.removeItem(key);
     location.reload();
@@ -84,6 +95,25 @@
 
     {#if view.characters.length === 0 && view.claimable.length === 0}
       <p class="muted">Le maître du jeu n'a pas encore préparé de personnages.</p>
+    {/if}
+
+    {#if view.gm.enabled && (view.story.length || view.gm.busy)}
+      <Story entries={view.story} busy={view.gm.busy} />
+    {/if}
+    {#if view.can_speak}
+      {#if error}<p class="error">{error}</p>{/if}
+      <form class="speak" onsubmit={(e) => { e.preventDefault(); speak(); }}>
+        {#if view.characters.length > 1}
+          <select
+            value={speaker || view.characters[0].id}
+            onchange={(e) => (speaker = e.currentTarget.value)}
+          >
+            {#each view.characters as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+        {/if}
+        <textarea bind:value={speech} maxlength="500" placeholder="Que faites-vous ?"></textarea>
+        <button disabled={!speech.trim()}>Dire</button>
+      </form>
     {/if}
 
     {#each view.characters as c (c.id)}

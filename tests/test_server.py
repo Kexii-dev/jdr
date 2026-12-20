@@ -9,7 +9,9 @@ from jdr.server.tokens import device_token, read_token
 
 
 def client() -> TestClient:
-    return TestClient(create_app(Settings(store="memory", secret_key="test"), InMemoryEventStore()))
+    return TestClient(
+        create_app(Settings(store="memory", secret_key="test", gm="off"), InMemoryEventStore())
+    )
 
 
 def test_jetons_signes() -> None:

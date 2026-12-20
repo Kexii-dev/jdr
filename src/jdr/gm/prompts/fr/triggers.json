@@ -1,0 +1,5 @@
+{
+  "start": "La partie commence. Présente la scène aux joueurs (ce qu'ils savent seulement), en une ou deux narrations, puis demande-leur ce qu'ils font.",
+  "players": "Les joueurs viennent de parler (messages ci-dessous). Réponds-leur : fais les jets nécessaires, raconte la suite, puis rends-leur la main.",
+  "encounter_over": "Le combat vient de se terminer (voir l'état et le récit). Raconte l'après-combat en quelques phrases, donne le butin éventuel avec tes outils, puis rends la main aux joueurs."
+}

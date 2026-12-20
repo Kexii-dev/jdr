@@ -1,5 +1,6 @@
 <script lang="ts">
   import Grid from "../lib/Grid.svelte";
+  import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
   import type { TvView } from "../lib/types";
 
@@ -19,6 +20,10 @@
   });
   // svelte-ignore state_referenced_locally
   fetch(`/api/games/${code}`).then((r) => (missing = r.status === 404));
+
+  async function adventure() {
+    await fetch(`/api/games/${code}/adventure`, { method: "POST" });
+  }
 
   async function demo() {
     await fetch(`/api/games/${code}/demo`, { method: "POST" });
@@ -58,14 +63,17 @@
           <li class="muted">En attente des joueurs…</li>
         {/each}
       </ul>
+      {#if view?.gm.enabled && !view.gm.scene}
+        <button onclick={adventure}>Commencer l'aventure (MJ IA)</button>
+      {/if}
       {#if !view?.encounter || view.encounter.winner}
-        <button onclick={demo}>Lancer l'embuscade (démo)</button>
+        <button class="link" onclick={demo}>Lancer l'embuscade seule (démo)</button>
       {/if}
       {#if !online}<p class="error">Connexion perdue, reconnexion…</p>{/if}
     </aside>
 
     <section class="board">
-      {#if enc}
+      {#if enc && !enc.winner}
         <div class="status">
           {#if enc.winner}
             <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
@@ -81,6 +89,18 @@
             </li>
           {/each}
         </ol>
+      {:else if view?.story.length || view?.gm.busy}
+        {#if enc?.winner}
+          <div class="status">
+            <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
+          </div>
+        {/if}
+        <div class="scene"><Story entries={view.story} busy={view.gm.busy} big /></div>
+      {:else if enc}
+        <div class="status">
+          <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
+        </div>
+        <Grid encounter={enc} />
       {:else}
         <p class="muted big">Le maître du jeu prépare la scène…</p>
       {/if}

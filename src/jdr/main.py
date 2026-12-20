@@ -15,8 +15,13 @@ from jdr import __version__, db
 from jdr.config import Settings, get_settings
 from jdr.core.game import GameService
 from jdr.core.store import EventStore, InMemoryEventStore, PostgresEventStore
+from jdr.gm.orchestrator import GameMaster, GmConfig
+from jdr.gm.tactics import ClaudeTactician, llm_monster_ai
 from jdr.i18n import t
+from jdr.rules.dnd5e.combat.ai import monster_turn
+from jdr.rules.dnd5e.combat.engine import MonsterTurn
 from jdr.server.api import router
+from jdr.server.desk import GmDesk
 from jdr.server.hub import Hub
 
 STATIC = Path(__file__).parent / "static"
@@ -29,8 +34,39 @@ class Health(BaseModel):
     message: str
 
 
-def create_app(settings: Settings | None = None, store: EventStore | None = None) -> FastAPI:
+def build_gm(settings: Settings) -> tuple[GameMaster | None, MonsterTurn]:
+    """Le MJ IA et l'IA des monstres, selon la configuration.
+
+    Les identifiants Anthropic sont lus par le SDK : `ant auth login` ou
+    `ANTHROPIC_API_KEY`. Sans eux, le MJ annonce qu'il est indisponible.
+    """
+    if settings.gm == "off":
+        return None, monster_turn
+    import anthropic
+
+    config = GmConfig(model=settings.gm_model, effort=settings.gm_effort)
+    ai: MonsterTurn = monster_turn
+    if settings.gm_tactics:
+        tactician = ClaudeTactician(
+            anthropic.Anthropic().beta.messages.create,
+            model=settings.gm_model,
+            effort=settings.gm_tactics_effort,
+        )
+        ai = llm_monster_ai(tactician)
+    return GameMaster(anthropic.AsyncAnthropic().beta.messages.create, config, ai), ai
+
+
+def create_app(
+    settings: Settings | None = None,
+    store: EventStore | None = None,
+    gm: GameMaster | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
+    monster_ai: MonsterTurn = monster_turn
+    if gm is None:
+        gm, monster_ai = build_gm(settings)
+    else:
+        monster_ai = gm.monster_ai
     if store is None:
         if settings.store == "memory":
             store = InMemoryEventStore()
@@ -47,6 +83,8 @@ def create_app(settings: Settings | None = None, store: EventStore | None = None
     app.state.settings = settings
     app.state.service = GameService(store)
     app.state.hub = Hub()
+    app.state.monster_ai = monster_ai
+    app.state.desk = GmDesk(gm, app.state.hub, app.state.service)
 
     @app.get("/health")
     def health(settings: Annotated[Settings, Depends(get_settings)]) -> Health:
