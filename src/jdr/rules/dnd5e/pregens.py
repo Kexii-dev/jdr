@@ -1,0 +1,69 @@
+"""Personnages prétirés et rencontre d'exemple (démos et premier test au salon)."""
+
+from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
+from jdr.rules.dnd5e.combat.model import Encounter
+from jdr.rules.dnd5e.commands import CharacterSpec, Dnd5e
+from jdr.rules.dnd5e.state import system_state
+
+PREGENS = [
+    (
+        CharacterSpec(
+            character_id="aria",
+            name="Aria",
+            class_id="fighter",
+            species_id="human",
+            background_id="soldier",
+            base_scores={"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
+            ability_bonus={"str": 2, "con": 1},
+            class_skills=["perception", "survival"],
+        ),
+        ["chain-mail", "longsword", "shield"],
+    ),
+    (
+        CharacterSpec(
+            character_id="brann",
+            name="Brann",
+            class_id="ranger",
+            species_id="dwarf",
+            background_id="criminal",
+            base_scores={"str": 12, "dex": 15, "con": 14, "int": 10, "wis": 13, "cha": 8},
+            ability_bonus={"dex": 2, "con": 1},
+            class_skills=["perception", "survival", "nature"],
+        ),
+        ["leather", "longbow", "shortsword"],
+    ),
+]
+
+AMBUSH_MAP = MapSpec(width=12, height=8, walls=[(5, 0), (5, 1), (5, 2), (5, 6), (5, 7)])
+
+
+def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None:
+    existing = system_state(rules.service.load(game_id)).characters
+    for spec, items in PREGENS:
+        if spec.character_id in existing:
+            continue
+        rules.create_character(game_id, spec.model_copy(update={"player_id": owner}))
+        for item in items:
+            rules.give_item(game_id, spec.character_id, item)
+            if item != "shortsword":
+                rules.equip(game_id, spec.character_id, item)
+
+
+def start_ambush(combat: Combat, game_id: str) -> Encounter:
+    return combat.start(
+        game_id,
+        AMBUSH_MAP,
+        [
+            CombatantSpec(combatant_id="aria", character_id="aria", pos=(2, 4)),
+            CombatantSpec(combatant_id="brann", character_id="brann", pos=(1, 5)),
+            CombatantSpec(
+                combatant_id="g1", monster_id="goblin-warrior", name="Gobelin 1", pos=(9, 3)
+            ),
+            CombatantSpec(
+                combatant_id="g2", monster_id="goblin-warrior", name="Gobelin 2", pos=(10, 5)
+            ),
+            CombatantSpec(
+                combatant_id="g3", monster_id="goblin-warrior", name="Gobelin 3", pos=(8, 6)
+            ),
+        ],
+    )

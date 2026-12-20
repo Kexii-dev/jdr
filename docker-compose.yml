@@ -19,6 +19,7 @@ services:
     build: .
     environment:
       JDR_DATABASE_URL: postgresql://jdr:jdr@db:5432/jdr
+      JDR_SECRET_KEY: ${JDR_SECRET_KEY:-change-moi}
     ports:
       - "8000:8000"
     depends_on:

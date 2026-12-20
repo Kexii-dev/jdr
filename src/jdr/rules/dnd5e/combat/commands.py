@@ -12,6 +12,7 @@ from jdr.core.state import GameState
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import (
     advance,
+    find_path,
     in_reach,
     initiative_bonus,
     move,
@@ -21,7 +22,7 @@ from jdr.rules.dnd5e.combat.engine import (
     start_turn,
 )
 from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted
-from jdr.rules.dnd5e.combat.model import Cell, Combatant, Encounter, Team, distance
+from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter, Team, distance
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.state import system_state
@@ -169,6 +170,20 @@ class Combat:
             self._turn_of(draft, combatant_id)
             if not path:
                 raise CommandError("Chemin vide.")
+            move(draft, combatant_id, path)
+
+        return self._run(game_id, body)
+
+    def move_to(self, game_id: str, combatant_id: str, dest: Cell) -> Encounter:
+        """Déplace par le plus court chemin jusqu'à `dest`, si le mouvement suffit."""
+
+        def body(draft: Draft) -> None:
+            c = self._turn_of(draft, combatant_id)
+            path = find_path(encounter(draft.state), c, lambda cell: cell == dest)
+            if not path:
+                raise CommandError("Aucun chemin vers cette case.")
+            if len(path) * FEET_PER_CELL > c.movement_left:
+                raise CommandError("Pas assez de mouvement pour aller jusque-là.")
             move(draft, combatant_id, path)
 
         return self._run(game_id, body)

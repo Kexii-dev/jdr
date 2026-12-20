@@ -6,69 +6,14 @@ uv run python -m jdr.demo_combat --jouer    # tu joues les personnages
 
 import argparse
 
-from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.store import InMemoryEventStore
-from jdr.rules.dnd5e import CharacterSpec, Dnd5e
-from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
+from jdr.rules.dnd5e import Dnd5e
+from jdr.rules.dnd5e.combat import Combat
 from jdr.rules.dnd5e.combat.engine import find_path
-from jdr.rules.dnd5e.combat.events import (
-    ActionTaken,
-    AttackMade,
-    ConditionChanged,
-    DamageDealt,
-    DeathSaveMade,
-    EncounterEnded,
-    EncounterStarted,
-    Moved,
-    TurnStarted,
-)
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Encounter, distance
-from jdr.rules.dnd5e.data import label
-
-CONDITIONS = {"dead": "meurt", "unconscious": "tombe inconscient", "stable": "est stabilisé"}
-ACTIONS = {"dash": "fonce", "dodge": "se met en garde", "disengage": "se désengage"}
-
-CARTE = MapSpec(width=12, height=8, walls=[(5, y) for y in range(0, 3)] + [(5, 6), (5, 7)])
-
-
-def name(enc: Encounter, cid: str) -> str:
-    return enc.combatants[cid].name
-
-
-def narrate(enc: Encounter, e: Event) -> str | None:
-    match e:
-        case EncounterStarted():
-            ordre = ", ".join(f"{name(enc, c)} ({enc.combatants[c].initiative})" for c in e.order)
-            return f"Initiative : {ordre}"
-        case TurnStarted():
-            return f"\n— Round {e.round}, tour de {name(enc, e.combatant_id)}"
-        case Moved():
-            return f"  {name(enc, e.combatant_id)} se déplace en {e.path[-1]} ({e.cost} pi)"
-        case ActionTaken() if e.action in ACTIONS:
-            return f"  {name(enc, e.combatant_id)} {ACTIONS[e.action]}"
-        case AttackMade():
-            arme = label("items", e.weapon, e.weapon)
-            quoi = "attaque d'opportunité" if e.opportunity else "attaque"
-            issue = "CRITIQUE" if e.critical else "touche" if e.hit else "rate"
-            return (
-                f"  {name(enc, e.attacker_id)} : {quoi} sur {name(enc, e.target_id)} "
-                f"({arme}) {e.natural}{e.bonus:+d} = {e.total} contre CA {e.target_ac}, {issue}"
-            )
-        case DamageDealt() if e.amount >= 0:
-            return f"    {e.amount} dégâts, {name(enc, e.target_id)} à {e.hp_after} PV"
-        case DamageDealt():
-            return f"    {name(enc, e.target_id)} se relève avec {e.hp_after} PV"
-        case ConditionChanged() if e.present and e.condition in CONDITIONS:
-            return f"    {name(enc, e.combatant_id)} {CONDITIONS[e.condition]}"
-        case DeathSaveMade():
-            return (
-                f"  {name(enc, e.combatant_id)} lutte contre la mort : "
-                f"{e.successes} réussite(s), {e.failures} échec(s)"
-            )
-        case EncounterEnded():
-            return "\nVictoire du groupe !" if e.winner == "party" else "\nLe groupe est vaincu."
-    return None
+from jdr.rules.dnd5e.combat.narration import narrate
+from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 
 
 class Partie:
@@ -81,43 +26,8 @@ class Partie:
         self._personnages()
 
     def _personnages(self) -> None:
-        gid = self.gid
-        self.service.join(gid, "p1", "Joueur 1")
-        self.rules.create_character(
-            gid,
-            CharacterSpec(
-                character_id="aria",
-                player_id="p1",
-                name="Aria",
-                class_id="fighter",
-                species_id="human",
-                background_id="soldier",
-                base_scores={"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
-                ability_bonus={"str": 2, "con": 1},
-                class_skills=["perception", "survival"],
-            ),
-        )
-        self.rules.create_character(
-            gid,
-            CharacterSpec(
-                character_id="brann",
-                player_id="p1",
-                name="Brann",
-                class_id="ranger",
-                species_id="dwarf",
-                background_id="criminal",
-                base_scores={"str": 12, "dex": 15, "con": 14, "int": 10, "wis": 13, "cha": 8},
-                ability_bonus={"dex": 2, "con": 1},
-                class_skills=["perception", "survival", "nature"],
-            ),
-        )
-        for cid, items in {
-            "aria": ["chain-mail", "longsword", "shield"],
-            "brann": ["leather", "longbow"],
-        }.items():
-            for item in items:
-                self.rules.give_item(gid, cid, item)
-                self.rules.equip(gid, cid, item)
+        self.service.join(self.gid, "p1", "Joueur 1")
+        create_pregens(self.rules, self.gid, owner="p1")
 
     def raconter(self) -> None:
         events = self.service.store.load(self.gid)
@@ -130,23 +40,7 @@ class Partie:
 
     def debut(self) -> Encounter:
         self.seen = len(self.service.store.load(self.gid))
-        enc = self.combat.start(
-            self.gid,
-            CARTE,
-            [
-                CombatantSpec(combatant_id="aria", character_id="aria", pos=(2, 4)),
-                CombatantSpec(combatant_id="brann", character_id="brann", pos=(1, 5)),
-                CombatantSpec(
-                    combatant_id="g1", monster_id="goblin-warrior", name="gob 1", pos=(9, 3)
-                ),
-                CombatantSpec(
-                    combatant_id="g2", monster_id="goblin-warrior", name="gob 2", pos=(10, 5)
-                ),
-                CombatantSpec(
-                    combatant_id="g3", monster_id="goblin-warrior", name="gob 3", pos=(8, 6)
-                ),
-            ],
-        )
+        enc = start_ambush(self.combat, self.gid)
         self.raconter()
         return enc
 

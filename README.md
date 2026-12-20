@@ -4,8 +4,10 @@ Moteur de jeu de rôle multijoueur pour jouer dans un salon : le plateau
 s'affiche sur la TV, chaque joueur utilise son téléphone, et une IA tient le
 rôle de maître du jeu. Les règles de départ sont compatibles 5e (SRD 5.2).
 
-Le projet en est au jalon **J3** : le combat tactique sur grille, joué en
-ligne de commande. Le salon (TV et téléphones) arrive au J4.
+Le projet en est au jalon **J4** : le salon. La TV affiche la grille, les
+téléphones rejoignent par QR code et jouent leurs personnages. Le MJ IA
+arrive au J5 ; en attendant, le bouton « Lancer l'embuscade » de la TV joue
+le rôle du MJ.
 
 ## Architecture du noyau
 
@@ -30,6 +32,17 @@ ligne de commande. Le salon (TV et téléphones) arrive au J4.
   standard ou achat de points, bonus d'historique, compétences de classe.
 - Les noms s'affichent en français via `locales/fr.json`, avec repli sur le
   nom anglais du SRD.
+
+## Salon (`jdr.server`, `web/`)
+
+- `POST /api/games` crée un salon ; son code de 6 lettres est aussi
+  l'identifiant de la partie. La TV affiche un QR code vers `/p/<code>`.
+- `POST /api/games/<code>/join` donne au téléphone un jeton d'appareil signé,
+  gardé dans le navigateur : il se reconnecte seul après une mise en veille.
+- `/ws/<code>` diffuse après chaque changement une vue publique à la TV et
+  une vue privée à chaque téléphone ; les téléphones y envoient leurs actions.
+- Le téléphone n'a pas d'écran codé en dur : il affiche les sections et les
+  actions décrites par le système de règles (`jdr.rules.dnd5e.views`).
 
 ## Combat (`jdr.rules.dnd5e.combat`)
 
@@ -71,16 +84,23 @@ Avec Docker :
 
 ```sh
 docker compose up --build
-curl http://localhost:8000/health
 ```
 
-En développement, avec [uv](https://docs.astral.sh/uv/) :
+Puis ouvre `http://<ip-du-laptop>:8000` sur l'écran principal (pas
+`localhost`, sinon le QR code renvoie les téléphones vers eux-mêmes), crée un
+salon et scanne le QR code avec les téléphones, connectés au même Wi-Fi.
+
+En développement, avec [uv](https://docs.astral.sh/uv/) et Node 22 :
 
 ```sh
 docker compose up -d db
 uv sync
-uv run uvicorn jdr.main:app --reload
+uv run uvicorn jdr.main:app --reload --host 0.0.0.0   # API sur :8000
+cd web && npm ci && npm run dev                         # écrans sur :5173
 ```
+
+Sans base de données : `JDR_STORE=memory uv run uvicorn jdr.main:app`.
+Pour que FastAPI serve les écrans lui-même : `cd web && npm run build`.
 
 ## Vérifier le code
 

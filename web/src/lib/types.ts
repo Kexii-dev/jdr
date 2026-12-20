@@ -1,0 +1,74 @@
+// Vues envoyées par le serveur (voir jdr/rules/dnd5e/views.py).
+
+export interface Token {
+  id: string;
+  name: string;
+  team: "party" | "enemies";
+  x: number;
+  y: number;
+  hp: number;
+  hp_max: number;
+  ac: number;
+  down: boolean;
+  dead: boolean;
+  conditions: string[];
+}
+
+export interface EncounterView {
+  width: number;
+  height: number;
+  walls: [number, number][];
+  tokens: Token[];
+  order: string[];
+  active: string | null;
+  round: number;
+  winner: "party" | "enemies" | null;
+}
+
+export interface TvView {
+  game: { id: string; name: string };
+  players: { id: string; name: string }[];
+  characters: {
+    id: string;
+    name: string;
+    player_id: string | null;
+    class: string;
+    hp: number;
+    hp_max: number;
+  }[];
+  encounter: EncounterView | null;
+  log: string[];
+}
+
+export interface Field {
+  label: string;
+  value: string | number;
+}
+
+export interface Section {
+  title: string;
+  fields: Field[];
+}
+
+export interface Action {
+  id: string;
+  label: string;
+  param?: "target" | "cell";
+  options?: { value: string; label: string }[];
+}
+
+export interface CharacterView {
+  id: string;
+  name: string;
+  sections: Section[];
+  combat: { hp: number; hp_max: number; conditions: string[] } | null;
+  your_turn: boolean;
+  actions: Action[];
+}
+
+export interface PlayerView {
+  player: { id: string; name: string };
+  characters: CharacterView[];
+  claimable: { id: string; name: string; class: string }[];
+  encounter: EncounterView | null;
+}

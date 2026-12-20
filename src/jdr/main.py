@@ -1,15 +1,25 @@
-"""Point d'entrée de l'API."""
+"""Point d'entrée de l'application : API, WebSocket et écrans (TV, téléphone)."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import jdr.rules.dnd5e  # noqa: F401  (enregistre le système 5e)
 from jdr import __version__, db
 from jdr.config import Settings, get_settings
+from jdr.core.game import GameService
+from jdr.core.store import EventStore, InMemoryEventStore, PostgresEventStore
 from jdr.i18n import t
+from jdr.server.api import router
+from jdr.server.hub import Hub
 
-app = FastAPI(title="JDR", version=__version__)
+STATIC = Path(__file__).parent / "static"
 
 
 class Health(BaseModel):
@@ -19,12 +29,46 @@ class Health(BaseModel):
     message: str
 
 
-@app.get("/health")
-def health(settings: Annotated[Settings, Depends(get_settings)]) -> Health:
-    database_ok = db.ping(settings.database_url)
-    return Health(
-        status="ok" if database_ok else "degraded",
-        version=__version__,
-        database=database_ok,
-        message=t("health.ok" if database_ok else "health.db_down", settings.default_locale),
-    )
+def create_app(settings: Settings | None = None, store: EventStore | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    if store is None:
+        if settings.store == "memory":
+            store = InMemoryEventStore()
+        else:
+            store = PostgresEventStore(settings.database_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if isinstance(store, PostgresEventStore):
+            store.migrate()
+        yield
+
+    app = FastAPI(title="JDR", version=__version__, lifespan=lifespan)
+    app.state.settings = settings
+    app.state.service = GameService(store)
+    app.state.hub = Hub()
+
+    @app.get("/health")
+    def health(settings: Annotated[Settings, Depends(get_settings)]) -> Health:
+        database_ok = db.ping(settings.database_url)
+        return Health(
+            status="ok" if database_ok else "degraded",
+            version=__version__,
+            database=database_ok,
+            message=t("health.ok" if database_ok else "health.db_down", settings.default_locale),
+        )
+
+    app.include_router(router)
+
+    if (STATIC / "index.html").exists():
+        app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str) -> FileResponse:
+            """Les écrans sont une application Svelte : toute autre URL sert index.html."""
+            return FileResponse(STATIC / "index.html")
+
+    return app
+
+
+app = create_app()
