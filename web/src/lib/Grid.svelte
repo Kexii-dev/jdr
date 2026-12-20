@@ -1,6 +1,7 @@
 <script lang="ts">
   import { portrait } from "./avatar";
-  import type { EncounterView } from "./types";
+  import sheet from "./tiles/tiny-dungeon.png";
+  import type { EncounterView, Token } from "./types";
 
   interface Props {
     encounter: EncounterView;
@@ -15,15 +16,47 @@
   let { encounter, highlight = null, onCell, reach = [], targets = [], onToken }: Props = $props();
   let reachable = $derived(new Set(reach.map(([x, y]) => `${x},${y}`)));
 
+  // Tuiles « Tiny Dungeon » de Kenney (CC0) : une planche de 12 × 11 tuiles de 16 px.
+  const TILE = 16;
+  const COLS = 12;
   const cell = 40;
+  const FLOORS = [48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 42];
+  // Murs : la face en briques ; le dessus (tuile sombre) quand un autre mur suit dessous.
+  const WALL_FACE = 40;
+  const WALL_TOP = 57;
+
+  // Monstres du SRD vers les sprites de la planche (repli : brigand encapuchonné).
+  const MONSTERS: [RegExp, number][] = [
+    [/goblin|bandit|thug/, 112],
+    [/orc|hobgoblin|cultist|bugbear/, 111],
+    [/ooze|slime|jelly|pudding/, 108],
+    [/ogre|troll|giant|cyclops/, 109],
+    [/crab|scorpion/, 110],
+    [/bat/, 120],
+    [/ghost|specter|wraith|shadow/, 121],
+    [/spider/, 122],
+    [/rat/, 123],
+    [/wolf|dog|jackal|hyena|boar/, 124],
+    [/skeleton|zombie|ghoul/, 100],
+  ];
+  const sprite = (t: Token) => MONSTERS.find(([re]) => re.test(t.ref))?.[1] ?? 111;
+
+  /** Petit hachage stable : les mêmes cases ont toujours les mêmes variantes de sol. */
+  const noise = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+
   let walls = $derived(new Set(encounter.walls.map(([x, y]) => `${x},${y}`)));
   let cells = $derived(
-    Array.from({ length: encounter.width * encounter.height }, (_, i) => ({
-      x: i % encounter.width,
-      y: Math.floor(i / encounter.width),
-      wall: walls.has(`${i % encounter.width},${Math.floor(i / encounter.width)}`),
-    })),
+    Array.from({ length: encounter.width * encounter.height }, (_, i) => {
+      const x = i % encounter.width;
+      const y = Math.floor(i / encounter.width);
+      const wall = walls.has(`${x},${y}`);
+      const openBelow = y + 1 < encounter.height && !walls.has(`${x},${y + 1}`);
+      const tile = wall ? (openBelow ? WALL_FACE : WALL_TOP) : FLOORS[noise(x, y) % FLOORS.length];
+      return { x, y, wall, tile };
+    }),
   );
+  const view = (tile: number) =>
+    `${(tile % COLS) * TILE} ${Math.floor(tile / COLS) * TILE} ${TILE} ${TILE}`;
 </script>
 
 <svg
@@ -36,12 +69,15 @@
     <clipPath id="token-clip"><circle r={cell * 0.36} /></clipPath>
   </defs>
   {#each cells as c (`${c.x},${c.y}`)}
+    <svg x={c.x * cell} y={c.y * cell} width={cell} height={cell} viewBox={view(c.tile)}>
+      <image href={sheet} width={TILE * COLS} height={TILE * 11} class="px" />
+    </svg>
     <rect
       x={c.x * cell}
       y={c.y * cell}
       width={cell}
       height={cell}
-      class={{ wall: c.wall, reach: reachable.has(`${c.x},${c.y}`) }}
+      class={["cell", { wall: c.wall, reach: reachable.has(`${c.x},${c.y}`) }]}
       onclick={() => reachable.has(`${c.x},${c.y}`) && onCell?.(c.x, c.y)}
       role="presentation"
     />
@@ -58,7 +94,7 @@
       onclick={() => targets.includes(t.id) && onToken?.(t.id)}
       role="presentation"
     >
-      <circle r={cell * 0.4} />
+      <circle r={cell * 0.42} class="ring" />
       {#if t.team === "party"}
         <image
           href={portrait(t.appearance, t.id)}
@@ -70,11 +106,16 @@
           class={{ faded: t.down }}
         />
       {:else}
-        <text dy="0.35em">{t.name.slice(0, 1)}{t.name.match(/\d+$/)?.[0] ?? ""}</text>
+        <svg x={-cell * 0.4} y={-cell * 0.45} width={cell * 0.8} height={cell * 0.8} viewBox={view(sprite(t))}>
+          <image href={sheet} width={TILE * COLS} height={TILE * 11} class={["px", { faded: t.down }]} />
+        </svg>
+        {#if t.name.match(/\d+$/)}
+          <text x={cell * 0.3} y={-cell * 0.22} class="badge">{t.name.match(/\d+$/)?.[0]}</text>
+        {/if}
       {/if}
       <rect
         x={-cell * 0.4}
-        y={cell * 0.32}
+        y={cell * 0.34}
         width={cell * 0.8 * Math.max(0, t.hp / t.hp_max)}
         height="4"
         class="hp"
@@ -87,24 +128,29 @@
   .grid {
     width: 100%;
     height: auto;
-    background: #2b2620;
+    background: #1b1410;
     border-radius: 8px;
     touch-action: manipulation;
   }
-  rect {
-    fill: #3a332a;
-    stroke: #4a4136;
+  .px {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  rect.cell {
+    fill: transparent;
+    stroke: #00000022;
     stroke-width: 1;
   }
-  rect.wall {
-    fill: #15120f;
+  rect.cell.wall {
+    stroke: none;
   }
   rect.reach {
-    fill: #44513a;
+    fill: #7bd38955;
+    stroke: #7bd389aa;
     cursor: pointer;
   }
   rect.reach:hover {
-    fill: #56684a;
+    fill: #7bd38999;
   }
   .token {
     pointer-events: none;
@@ -113,39 +159,44 @@
     pointer-events: auto;
     cursor: pointer;
   }
-  .target circle {
+  .ring {
+    stroke: #111;
+    stroke-width: 2;
+  }
+  .party .ring {
+    fill: #3f7fbf;
+  }
+  .enemies .ring {
+    fill: #00000055;
+    stroke: #b5432f;
+    stroke-width: 2.5;
+  }
+  .down .ring {
+    fill: #555;
+  }
+  .active .ring {
+    stroke: #f2c14e;
+    stroke-width: 4;
+  }
+  .mine .ring {
+    stroke-dasharray: 4 2;
+  }
+  .target .ring {
     stroke: #ff8a73;
     stroke-width: 4;
     animation: pulse 1.2s infinite;
   }
-  .token circle {
-    stroke: #111;
-    stroke-width: 2;
-  }
-  .party circle {
-    fill: #3f7fbf;
-  }
-  .enemies circle {
-    fill: #b5432f;
-  }
-  .down circle {
-    fill: #555;
-  }
-  .active circle {
-    stroke: #f2c14e;
-    stroke-width: 4;
-  }
-  .mine circle {
-    stroke-dasharray: 4 2;
-  }
-  text {
-    fill: white;
-    font: bold 14px system-ui;
-    text-anchor: middle;
-  }
-  image.faded {
+  .faded {
     opacity: 0.4;
     filter: grayscale(1);
+  }
+  .badge {
+    fill: white;
+    font: bold 11px system-ui;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: #000;
+    stroke-width: 3px;
   }
   rect.hp {
     fill: #7bd389;

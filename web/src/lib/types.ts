@@ -20,6 +20,8 @@ export interface Appearance {
 
 export interface Token {
   id: string;
+  /** Personnage ou monstre du SRD (choisit le sprite). */
+  ref: string;
   appearance: Appearance | null;
   name: string;
   team: "party" | "enemies";

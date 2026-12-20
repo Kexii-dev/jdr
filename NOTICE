@@ -30,3 +30,7 @@ La voix du maître du jeu est fabriquée par Piper (https://github.com/OHF-Voice
 licence GPL-3.0-or-later) avec la voix « fr_FR-tom-medium »
 (https://huggingface.co/rhasspy/piper-voices), entraînée sur le jeu de
 données French-tts-model-piper de Tjiho, sous licence AGPL-3.0.
+
+Les tuiles et sprites des cartes viennent du pack « Tiny Dungeon » de Kenney
+(https://kenney.nl/assets/tiny-dungeon), sous licence CC0 1.0 ; voir
+web/src/lib/tiles/LICENSE-tiny-dungeon.txt.
