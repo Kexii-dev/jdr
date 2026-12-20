@@ -61,3 +61,11 @@ class CheckMade(Event):
     dc: int | None = None
     success: bool | None = None
     natural: int = Field(description="Le d20 retenu")
+
+
+@register_event("dnd5e.character_claimed")
+class CharacterClaimed(Event):
+    """Un joueur prend le contrôle d'un personnage (prétiré ou libéré)."""
+
+    character_id: str
+    player_id: str

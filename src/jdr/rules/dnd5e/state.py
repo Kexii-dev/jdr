@@ -6,6 +6,7 @@ from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.dnd5e.character import Character, InventoryItem
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.events import (
+    CharacterClaimed,
     CharacterCreated,
     CheckMade,
     ItemEquipped,
@@ -105,3 +106,9 @@ def _unequipped(event: ItemUnequipped, state: GameState) -> GameState:
 @reducer(CheckMade)
 def _check(event: CheckMade, state: GameState) -> GameState:
     return state
+
+
+@reducer(CharacterClaimed)
+def _claimed(event: CharacterClaimed, state: GameState) -> GameState:
+    c = _character(state, event.character_id)
+    return _with_character(state, c.model_copy(update={"player_id": event.player_id}))

@@ -14,6 +14,7 @@ from jdr.core.state import GameState
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import (
+    CharacterClaimed,
     CharacterCreated,
     CheckMade,
     ItemEquipped,
@@ -140,6 +141,19 @@ class Dnd5e:
             return decide(character, roller)
 
         return self.service.execute(game_id, wrapped)
+
+    def claim(self, game_id: str, character_id: str, player_id: str) -> None:
+        """Attribue un personnage libre à un joueur."""
+
+        def decide(c: Character, _: Roller) -> list[Event]:
+            if c.player_id not in (None, player_id):
+                raise CommandError("Ce personnage est déjà pris.")
+            return [CharacterClaimed(character_id=c.character_id, player_id=player_id)]
+
+        state = self.service.load(game_id)
+        if player_id not in state.players:
+            raise CommandError("Ce joueur n'est pas dans la partie.")
+        self._execute_on(game_id, character_id, decide)
 
     # --- Inventaire ------------------------------------------------------
 

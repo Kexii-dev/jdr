@@ -1,0 +1,98 @@
+<script lang="ts">
+  import Grid from "../lib/Grid.svelte";
+  import { connect } from "../lib/socket";
+  import type { TvView } from "../lib/types";
+
+  let { code }: { code: string } = $props();
+  let view = $state<TvView | null>(null);
+  let online = $state(false);
+  let missing = $state(false);
+  // Le code du salon ne change pas pendant la vie de la page.
+  // svelte-ignore state_referenced_locally
+  const joinUrl = `${location.origin}/p/${code}`;
+
+  // svelte-ignore state_referenced_locally
+  connect(`/ws/${code}`, (m) => {
+    if (m.type === "tv") view = m.view as TvView;
+  }, (s) => {
+    online = s;
+  });
+  // svelte-ignore state_referenced_locally
+  fetch(`/api/games/${code}`).then((r) => (missing = r.status === 404));
+
+  async function demo() {
+    await fetch(`/api/games/${code}/demo`, { method: "POST" });
+  }
+
+  let logBox = $state<HTMLDivElement>();
+  $effect(() => {
+    void view?.log.length;
+    logBox?.scrollTo({ top: logBox.scrollHeight, behavior: "smooth" });
+  });
+
+  let enc = $derived(view?.encounter ?? null);
+  let byId = $derived(new Map(enc?.tokens.map((t) => [t.id, t]) ?? []));
+  let ordered = $derived(enc ? enc.order.flatMap((id) => byId.get(id) ?? []) : []);
+</script>
+
+{#if missing}
+  <main class="home"><h1>Salon {code} introuvable</h1><a href="/">Retour</a></main>
+{:else}
+  <main class="tv">
+    <aside>
+      <h1>{view?.game.name ?? "…"}</h1>
+      <div class="join">
+        <img src={`/api/games/${code}/qr.svg?url=${encodeURIComponent(joinUrl)}`} alt="QR code" />
+        <p>Scanne pour rejoindre<br /><strong class="code">{code}</strong></p>
+      </div>
+      <h2>Joueurs</h2>
+      <ul>
+        {#each view?.players ?? [] as p (p.id)}
+          <li>
+            {p.name}
+            {#each view?.characters.filter((c) => c.player_id === p.id) ?? [] as c (c.id)}
+              <span class="muted"> · {c.name}</span>
+            {/each}
+          </li>
+        {:else}
+          <li class="muted">En attente des joueurs…</li>
+        {/each}
+      </ul>
+      {#if !view?.encounter || view.encounter.winner}
+        <button onclick={demo}>Lancer l'embuscade (démo)</button>
+      {/if}
+      {#if !online}<p class="error">Connexion perdue, reconnexion…</p>{/if}
+    </aside>
+
+    <section class="board">
+      {#if enc}
+        <div class="status">
+          {#if enc.winner}
+            <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
+          {:else}
+            Round {enc.round} · au tour de <strong>{byId.get(enc.active ?? "")?.name}</strong>
+          {/if}
+        </div>
+        <Grid encounter={enc} />
+        <ol class="initiative">
+          {#each ordered as t (t.id)}
+            <li class={[t.team, { active: t.id === enc.active, down: t.down }]}>
+              {t.name} <span class="muted">{t.hp}/{t.hp_max} PV · CA {t.ac}</span>
+            </li>
+          {/each}
+        </ol>
+      {:else}
+        <p class="muted big">Le maître du jeu prépare la scène…</p>
+      {/if}
+    </section>
+
+    <section class="log">
+      <h2>Journal</h2>
+      <div class="lines" bind:this={logBox}>
+        {#each view?.log ?? [] as line, i (i)}
+          <p class={{ turn: line.startsWith("—"), last: i === (view?.log.length ?? 0) - 1 }}>{line}</p>
+        {/each}
+      </div>
+    </section>
+  </main>
+{/if}

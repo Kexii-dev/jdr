@@ -8,3 +8,7 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+
+# Build du front (générée par web/, servie par FastAPI)
+src/jdr/static/
+web/node_modules/

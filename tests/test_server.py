@@ -1,0 +1,98 @@
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from jdr.config import Settings
+from jdr.core.store import InMemoryEventStore
+from jdr.main import create_app
+from jdr.server.tokens import device_token, read_token
+
+
+def client() -> TestClient:
+    return TestClient(create_app(Settings(store="memory", secret_key="test"), InMemoryEventStore()))
+
+
+def test_jetons_signes() -> None:
+    token = device_token("s", "ABCDEF", "p1")
+    assert read_token("s", token) == ("ABCDEF", "p1")
+    assert read_token("autre", token) is None
+    assert read_token("s", token.replace("p1", "p2")) is None
+    assert read_token("s", "n'importe quoi") is None
+
+
+def test_salon_rejoindre_et_qr() -> None:
+    c = client()
+    code = c.post("/api/games", json={"name": "Soirée"}).json()["code"]
+    assert len(code) == 6
+    joined = c.post(f"/api/games/{code}/join", json={"name": "David"}).json()
+    assert joined["player_id"] == "p1"
+    view = c.get(f"/api/games/{code}").json()
+    assert view["players"] == [{"id": "p1", "name": "David"}]
+    qr = c.get(f"/api/games/{code}/qr.svg", params={"url": f"http://tv.local/p/{code}"})
+    assert qr.headers["content-type"].startswith("image/svg+xml")
+    assert c.get("/api/games/ZZZZZZ").status_code == 404
+    assert c.get(f"/api/games/{code}/qr.svg", params={"url": "javascript:x"}).status_code == 400
+
+
+def test_partie_au_salon_par_websocket() -> None:
+    c = client()
+    code = c.post("/api/games", json={}).json()["code"]
+    token = c.post(f"/api/games/{code}/join", json={"name": "David"}).json()["token"]
+    with (
+        c.websocket_connect(f"/ws/{code}") as tv,
+        c.websocket_connect(f"/ws/{code}?token={token}") as phone,
+    ):
+        assert tv.receive_json()["type"] == "tv"
+        tv.receive_json()  # diffusion due à la connexion du téléphone
+        view = phone.receive_json()["view"]
+        assert view["player"]["name"] == "David" and view["characters"] == []
+
+        assert c.post(f"/api/games/{code}/demo").status_code == 200
+        tv_view = tv.receive_json()["view"]
+        assert tv_view["encounter"]["tokens"]
+        claimable = phone.receive_json()["view"]["claimable"]
+        assert {ch["id"] for ch in claimable} == {"aria", "brann"}
+
+        phone.send_json({"action": "claim", "character_id": "aria"})
+        view = phone.receive_json()["view"]
+        tv.receive_json()
+        assert view["characters"][0]["name"] == "Aria"
+
+        phone.send_json({"action": "claim", "character_id": "brann"})
+        phone.receive_json()
+        tv.receive_json()
+
+        # Jouer jusqu'à la fin avec « finir le tour » : les gobelins jouent seuls.
+        for _ in range(100):
+            enc = c.get(f"/api/games/{code}").json()["encounter"]
+            if enc["winner"]:
+                break
+            phone.send_json({"action": "end_turn", "character_id": enc["active"]})
+            msg = phone.receive_json()
+            assert msg["type"] == "player", msg
+            tv.receive_json()
+        assert c.get(f"/api/games/{code}").json()["encounter"]["winner"] == "enemies"
+
+        phone.send_json({"action": "end_turn", "character_id": "aria"})
+        assert phone.receive_json()["type"] == "error"
+
+
+def test_jeton_d_un_autre_salon_refuse() -> None:
+    c = client()
+    a = c.post("/api/games", json={}).json()["code"]
+    b = c.post("/api/games", json={}).json()["code"]
+    token = c.post(f"/api/games/{a}/join", json={"name": "X"}).json()["token"]
+    with pytest.raises(WebSocketDisconnect) as refused:
+        c.websocket_connect(f"/ws/{b}?token={token}").__enter__()
+    assert refused.value.code == 4401
+
+
+def test_on_ne_joue_pas_le_personnage_d_un_autre() -> None:
+    c = client()
+    code = c.post("/api/games", json={}).json()["code"]
+    t1 = c.post(f"/api/games/{code}/join", json={"name": "A"}).json()["token"]
+    c.post(f"/api/games/{code}/demo")
+    with c.websocket_connect(f"/ws/{code}?token={t1}") as phone:
+        phone.receive_json()
+        phone.send_json({"action": "end_turn", "character_id": "aria"})
+        assert "pas le tien" in phone.receive_json()["message"]
