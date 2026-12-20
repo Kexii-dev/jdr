@@ -16,8 +16,12 @@ from jdr.core.events import (
     DiceRolled,
     Event,
     GameCreated,
+    MoneyChanged,
     PlayerJoined,
     PlayerLeft,
+    Shop,
+    ShopClosed,
+    ShopOpened,
 )
 
 
@@ -62,6 +66,10 @@ class GameState(BaseModel):
     appearances: dict[str, Appearance] = Field(
         default_factory=dict, description="Portrait choisi pour chaque personnage"
     )
+    purses: dict[str, int] = Field(
+        default_factory=dict, description="Bourse de chaque personnage, unité du système"
+    )
+    shop: Shop | None = Field(default=None, description="Boutique ouverte par le MJ")
 
 
 @singledispatch
@@ -112,6 +120,22 @@ def _(event: DiceRolled, state: GameState) -> GameState:
 def _(event: AppearanceSet, state: GameState) -> GameState:
     appearances = {**state.appearances, event.character_id: event.appearance}
     return state.model_copy(update={"appearances": appearances})
+
+
+@reducer(MoneyChanged)
+def _(event: MoneyChanged, state: GameState) -> GameState:
+    purse = state.purses.get(event.character_id, 0) + event.amount
+    return state.model_copy(update={"purses": {**state.purses, event.character_id: purse}})
+
+
+@reducer(ShopOpened)
+def _(event: ShopOpened, state: GameState) -> GameState:
+    return state.model_copy(update={"shop": event.shop})
+
+
+@reducer(ShopClosed)
+def _(event: ShopClosed, state: GameState) -> GameState:
+    return state.model_copy(update={"shop": None})
 
 
 def apply(state: GameState, event: Event) -> GameState:

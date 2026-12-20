@@ -3,9 +3,11 @@
 
   let {
     items,
+    purse,
     onAct,
   }: {
     items: InventoryItem[];
+    purse?: string;
     onAct: (op: ItemAction["op"], item: string, target?: string) => void;
   } = $props();
 
@@ -36,6 +38,7 @@
 
 <section class="inventory">
   <h3>Inventaire</h3>
+  {#if purse}<p class="purse small">Bourse : {purse}</p>{/if}
   {#if !items.length}
     <p class="muted small">Ton sac est vide.</p>
   {/if}

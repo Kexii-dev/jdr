@@ -18,6 +18,7 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.gm.events import AdventureEnded, Narrated, NoteAdded, SceneEnded, SceneStarted
 from jdr.gm.scenes import Adventure, Scene, prompt_text
+from jdr.rules import trade
 from jdr.rules.system import (
     GmContext,
     GmHandler,
@@ -63,6 +64,22 @@ class EndInput(_Input):
     epilogue: str = Field(min_length=1, max_length=MAX_TEXT)
 
 
+class MoneyInput(_Input):
+    character_id: str
+    amount: int = Field(ge=-1_000_000, le=1_000_000)
+    reason: str = Field(max_length=200)
+
+
+class ShopInput(_Input):
+    name: str = Field(min_length=1, max_length=80)
+    items: list[str] = Field(min_length=1, max_length=30)
+    markup: int = Field(ge=50, le=300)
+
+
+class NoInput(_Input):
+    pass
+
+
 SCHEMAS: dict[str, dict[str, Any]] = {
     "narrate": obj_schema({"text": {"type": "string"}}),
     "whisper": obj_schema({"character_id": {"type": "string"}, "text": {"type": "string"}}),
@@ -70,6 +87,21 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "change_scene": obj_schema({"scene_id": {"type": "string"}, "summary": {"type": "string"}}),
     "remember": obj_schema({"text": {"type": "string"}}),
     "end_adventure": obj_schema({"summary": {"type": "string"}, "epilogue": {"type": "string"}}),
+    "give_money": obj_schema(
+        {
+            "character_id": {"type": "string"},
+            "amount": {"type": "integer"},
+            "reason": {"type": "string"},
+        }
+    ),
+    "open_shop": obj_schema(
+        {
+            "name": {"type": "string"},
+            "items": {"type": "array", "items": {"type": "string"}},
+            "markup": {"type": "integer"},
+        }
+    ),
+    "close_shop": obj_schema({}),
 }
 
 
@@ -107,6 +139,9 @@ class ToolBox:
             "change_scene": (SceneInput, self.change_scene),
             "remember": (NoteInput, self.remember),
             "end_adventure": (EndInput, self.end_adventure),
+            "give_money": (MoneyInput, self.give_money),
+            "open_shop": (ShopInput, self.open_shop),
+            "close_shop": (NoInput, self.close_shop),
         }
 
     def _handlers(self) -> dict[str, GmHandler]:
@@ -130,6 +165,23 @@ class ToolBox:
             return f"Paramètres invalides : {problems}", True
         except CommandError as exc:
             return f"Refusé par le moteur de règles : {exc}", True
+
+    # --- Argent et boutiques ------------------------------------------------
+
+    def give_money(self, args: MoneyInput) -> str:
+        purse = trade.give_money(
+            self.service, self.game_id, args.character_id, args.amount, args.reason
+        )
+        return f"Bourse de {args.character_id} : {self.system.money_label(purse)}."
+
+    def open_shop(self, args: ShopInput) -> str:
+        shop = trade.open_shop(self.service, self.game_id, args.name, args.items, args.markup)
+        stock = ", ".join(f"{i.item_id} {self.system.money_label(i.price)}" for i in shop.items)
+        return f"Boutique ouverte sur les téléphones : {stock}. Ferme-la avec close_shop."
+
+    def close_shop(self, _: NoInput) -> str:
+        trade.close_shop(self.service, self.game_id)
+        return "Boutique fermée."
 
     # --- Récit -------------------------------------------------------------
 

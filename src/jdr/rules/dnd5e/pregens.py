@@ -4,6 +4,7 @@ from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.commands import CharacterSpec, Dnd5e
 from jdr.rules.dnd5e.state import system_state
+from jdr.rules.trade import give_money
 
 PREGENS = [
     (
@@ -35,6 +36,7 @@ PREGENS = [
 ]
 
 STARTING_POTION = "potion-of-healing"
+STARTING_MONEY = 1500  # 15 po, en pièces de cuivre
 AMBUSH_MAP = MapSpec(width=12, height=8, walls=[(5, 0), (5, 1), (5, 2), (5, 6), (5, 7)])
 
 
@@ -49,6 +51,7 @@ def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None
             if item != "shortsword":
                 rules.equip(game_id, spec.character_id, item)
         rules.give_item(game_id, spec.character_id, STARTING_POTION)
+        give_money(rules.service, game_id, spec.character_id, STARTING_MONEY, "bourse de départ")
 
 
 def start_ambush(combat: Combat, game_id: str) -> Encounter:

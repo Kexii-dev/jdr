@@ -1,0 +1,80 @@
+"""Argent, butin et boutiques, communs aux systèmes de règles."""
+
+import pytest
+
+import jdr.rules.d100
+import jdr.rules.dnd5e.plugin  # noqa: F401
+from jdr.core.game import CommandError, GameService
+from jdr.core.store import InMemoryEventStore
+from jdr.rules import trade
+from jdr.rules.system import rule_systems
+
+
+def partie(system: str) -> tuple[GameService, str]:
+    service = GameService(InMemoryEventStore())
+    game = service.create_game("Test", rules_system=system).game_id
+    rule_systems()[system].create_pregens(service, game)
+    return service, game
+
+
+def test_monnaie_affichee_par_systeme() -> None:
+    dnd5e, d100 = rule_systems()["dnd5e"], rule_systems()["d100"]
+    assert dnd5e.money_label(1525) == "15 po 2 pa 5 pc"
+    assert dnd5e.money_label(0) == "0 po"
+    assert dnd5e.item_price("potion-of-healing") == 5000
+    assert d100.money_label(1) == "1 sou" and d100.money_label(20) == "20 sous"
+    assert d100.item_price("sword") == 60 and d100.item_price("claws") is None
+
+
+def test_bourse_de_depart_et_butin() -> None:
+    service, game = partie("d100")
+    assert service.load(game).purses["edda"] == 20
+    assert trade.give_money(service, game, "edda", 15, "bourse du bandit") == 35
+    assert trade.give_money(service, game, "edda", -5, "péage") == 30
+    with pytest.raises(CommandError, match="n'a que"):
+        trade.give_money(service, game, "edda", -100)
+
+
+def test_acheter_et_vendre_en_boutique() -> None:
+    service, game = partie("d100")
+    with pytest.raises(CommandError, match="Aucune boutique"):
+        trade.buy(service, game, "edda", "bandages")
+    shop = trade.open_shop(service, game, "Chez Mère Ursule", ["bandages", "tonic", "mail"], 200)
+    assert [i.price for i in shop.items] == [6, 30, 240]
+    trade.buy(service, game, "edda", "bandages")
+    state = service.load(game)
+    assert state.purses["edda"] == 14
+    assert rule_systems()["d100"].inventory(state, "edda")["bandages"] == (2, False)
+    with pytest.raises(CommandError, match="Trop cher"):
+        trade.buy(service, game, "edda", "mail")
+    with pytest.raises(CommandError, match="pas en vente"):
+        trade.buy(service, game, "edda", "sword")
+    with pytest.raises(CommandError, match="Range d'abord"):
+        trade.sell(service, game, "edda", "sword")
+    trade.sell(service, game, "edda", "rations")  # 2 sous, revendu 1
+    assert service.load(game).purses["edda"] == 15
+    view = trade.character_trade_view(service.load(game), "edda")
+    assert view["purse"] == "15 sous"
+    assert view["shop"]["name"] == "Chez Mère Ursule"
+    assert {b["id"]: b["affordable"] for b in view["shop"]["buy"]} == {
+        "bandages": True,
+        "tonic": False,
+        "mail": False,
+    }
+    assert "sword" not in {s["id"] for s in view["shop"]["sell"]}
+    trade.close_shop(service, game)
+    assert trade.character_trade_view(service.load(game), "edda")["shop"] is None
+    with pytest.raises(CommandError, match="Objet inconnu"):
+        trade.open_shop(service, game, "Bazar", ["laser"])
+
+
+def test_pas_d_emplettes_en_combat_5e() -> None:
+    service, game = partie("dnd5e")
+    assert service.load(game).purses["aria"] == 1500
+    trade.open_shop(service, game, "Forge", ["potion-of-healing", "dagger"])
+    trade.buy(service, game, "aria", "dagger")  # 2 po
+    assert service.load(game).purses["aria"] == 1300
+    rule_systems()["dnd5e"].start_demo(service, game, None)
+    with pytest.raises(CommandError, match="combat"):
+        trade.buy(service, game, "aria", "dagger")
+    assert trade.character_trade_view(service.load(game), "aria")["shop"] is None
