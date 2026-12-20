@@ -98,3 +98,9 @@ input {
 .phone .speak { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .phone .speak textarea { flex: 1; min-height: 3em; font: inherit; border-radius: 6px; padding: 0.5em; }
 @keyframes pulse { 50% { opacity: 0.4; } }
+.story p.scene { color: var(--accent); text-align: center; letter-spacing: 0.05em; margin: 0.6em 0; }
+.journal { background: var(--panel); border-radius: 10px; padding: 0.6rem 0.8rem; margin: 1rem 0; }
+.journal summary { cursor: pointer; color: var(--accent); }
+.journal h4 { margin: 0.8em 0 0.2em; }
+.journal p, .journal ul { margin: 0; font-size: 0.95rem; }
+.tv button.adventure { text-align: left; width: 100%; margin-bottom: 0.5rem; font-weight: normal; }

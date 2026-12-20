@@ -20,6 +20,7 @@
     <p class={e.kind}>
       {#if e.kind === "player"}<strong>{e.who ?? "?"} :</strong> {e.text}
       {:else if e.kind === "whisper"}<em>En secret :</em> {e.text}
+      {:else if e.kind === "scene"}— {e.text} —
       {:else}{e.text}{/if}
     </p>
   {:else}

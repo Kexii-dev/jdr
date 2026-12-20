@@ -26,7 +26,7 @@ export interface EncounterView {
 }
 
 export interface StoryEntry {
-  kind: "gm" | "whisper" | "player" | "roll" | "info";
+  kind: "gm" | "whisper" | "player" | "roll" | "info" | "scene";
   text: string;
   who: string | null;
 }
@@ -35,6 +35,21 @@ export interface GmStatus {
   enabled: boolean;
   busy: boolean;
   scene: string | null;
+}
+
+export interface Journal {
+  adventure: string | null;
+  scene: string | null;
+  scenes: { title: string; summary: string }[];
+  notes: string[];
+  epilogue: string | null;
+}
+
+export interface AdventureInfo {
+  id: string;
+  title: string;
+  pitch: string;
+  players: string;
 }
 
 export interface TvView {
@@ -52,6 +67,7 @@ export interface TvView {
   log: string[];
   story: StoryEntry[];
   gm: GmStatus;
+  journal: Journal;
 }
 
 export interface Field {
@@ -87,5 +103,6 @@ export interface PlayerView {
   encounter: EncounterView | null;
   story: StoryEntry[];
   gm: GmStatus;
+  journal: Journal;
   can_speak: boolean;
 }

@@ -69,6 +69,7 @@ def add_story(
     view = message["view"]
     view["story"] = [e.as_view() for e in story.visible(client.player_id)]
     view["gm"] = {"enabled": gm_enabled, "busy": busy, "scene": story.scene_id}
+    view["journal"] = story.journal()
     if client.role == "player":
         enc = system_state(state).encounter
         in_combat = enc is not None and not enc.over

@@ -13,6 +13,28 @@ from jdr.core.events import Event, register_event
 @register_event("gm.scene_started")
 class SceneStarted(Event):
     scene_id: str
+    adventure_id: str = "sel-de-brumeval"
+
+
+@register_event("gm.scene_ended")
+class SceneEnded(Event):
+    """Fin d'une scène, avec le résumé écrit par le MJ pour la mémoire de campagne."""
+
+    scene_id: str
+    summary: str
+
+
+@register_event("gm.note_added")
+class NoteAdded(Event):
+    """Un fait à retenir pour la suite de la campagne (PNJ, promesse, indice…)."""
+
+    text: str
+
+
+@register_event("gm.adventure_ended")
+class AdventureEnded(Event):
+    adventure_id: str
+    epilogue: str
 
 
 @register_event("gm.player_spoke")

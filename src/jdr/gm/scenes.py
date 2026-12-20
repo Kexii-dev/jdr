@@ -1,18 +1,26 @@
-"""Scènes jouables par le MJ IA.
+"""Packs d'univers et d'aventures, en données.
 
-Une scène donne au MJ une trame écrite (le secret du MJ), les cartes de
-combat possibles et les monstres prévus. Il improvise autour. Le J6
-remplacera cette scène codée en dur par des packs d'aventure en données.
+Un pack d'univers (`packs/<univers>/`) contient :
+- `universe.json` : titre, système de règles, nom du fichier de lore ;
+- `<lore>.<langue>.md` : ce que le MJ doit savoir du monde ;
+- `adventures/<aventure>/adventure.json` : les scènes, leurs cartes de combat
+  et les scènes qui peuvent suivre ;
+- `adventures/<aventure>/<scène>.<langue>.md` : la trame de chaque scène
+  (ce que savent les joueurs, le secret du MJ, la fin de la scène).
+
+Le MJ IA suit la trame et improvise autour. Ajouter une aventure ou une
+langue revient à ajouter des fichiers, sans toucher au code.
 """
 
+import json
 from functools import cache
 from importlib import resources
+from importlib.resources.abc import Traversable
 
 from pydantic import BaseModel, ConfigDict
 
 from jdr.rules.dnd5e.combat import MapSpec
 from jdr.rules.dnd5e.combat.model import Cell
-from jdr.rules.dnd5e.pregens import AMBUSH_MAP
 
 
 class BattleMap(BaseModel):
@@ -22,9 +30,15 @@ class BattleMap(BaseModel):
 
     map_id: str
     description: str
-    spec: MapSpec
+    width: int
+    height: int
+    walls: list[Cell] = []
     party_spawns: list[Cell]
     enemy_spawns: list[Cell]
+
+    @property
+    def spec(self) -> MapSpec:
+        return MapSpec(width=self.width, height=self.height, walls=self.walls)
 
 
 class Scene(BaseModel):
@@ -32,62 +46,93 @@ class Scene(BaseModel):
 
     scene_id: str
     title: str
-    brief_file: str
-    maps: list[BattleMap]
+    brief: str
+    next: list[str] = []
+    ending: bool = False
+    maps: list[BattleMap] = []
 
     def battle_map(self, map_id: str) -> BattleMap | None:
         return next((m for m in self.maps if m.map_id == map_id), None)
 
-    def brief(self, locale: str = "fr") -> str:
-        return prompt_text(self.brief_file, locale)
+
+class Universe(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    universe_id: str
+    title: str
+    rules_system: str
+    lore: str
+
+
+class Adventure(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    adventure_id: str
+    universe_id: str
+    title: str
+    pitch: str
+    players: str
+    first_scene: str
+    scenes: list[Scene]
+
+    def scene(self, scene_id: str) -> Scene | None:
+        return next((s for s in self.scenes if s.scene_id == scene_id), None)
+
+    def brief(self, scene: Scene, locale: str = "fr") -> str:
+        return _localized(
+            _packs() / self.universe_id / "adventures" / self.adventure_id, scene.brief, locale
+        )
+
+    def lore(self, locale: str = "fr") -> str:
+        universe = universes()[self.universe_id]
+        return _localized(_packs() / self.universe_id, universe.lore, locale)
+
+
+def _packs() -> Traversable:
+    return resources.files("jdr.gm").joinpath("packs")
+
+
+def _localized(folder: Traversable, name: str, locale: str) -> str:
+    path = folder / f"{name}.{locale}.md"
+    if not path.is_file():
+        path = folder / f"{name}.fr.md"
+    return path.read_text(encoding="utf-8")
+
+
+@cache
+def universes() -> dict[str, Universe]:
+    found = {}
+    for folder in _packs().iterdir():
+        meta = folder / "universe.json"
+        if meta.is_file():
+            u = Universe.model_validate_json(meta.read_text(encoding="utf-8"))
+            found[u.universe_id] = u
+    return found
+
+
+@cache
+def adventures() -> dict[str, Adventure]:
+    found = {}
+    for universe_id in universes():
+        folder = _packs() / universe_id / "adventures"
+        if not folder.is_dir():
+            continue
+        for sub in sorted(folder.iterdir(), key=lambda p: p.name):
+            meta = sub / "adventure.json"
+            if meta.is_file():
+                a = Adventure.model_validate(json.loads(meta.read_text(encoding="utf-8")))
+                found[a.adventure_id] = a
+    return found
+
+
+DEFAULT_ADVENTURE = "sel-de-brumeval"
 
 
 @cache
 def prompt_text(name: str, locale: str = "fr") -> str:
+    """Textes fixes du MJ (`prompts/<langue>/<name>`), avec repli sur le français."""
     folder = resources.files("jdr.gm").joinpath("prompts")
     path = folder.joinpath(locale, name)
     if not path.is_file():
         path = folder.joinpath("fr", name)
     return path.read_text(encoding="utf-8")
-
-
-BRUMEVAL = Scene(
-    scene_id="brumeval",
-    title="Le col de Brumeval",
-    brief_file="scene_brumeval.md",
-    maps=[
-        BattleMap(
-            map_id="col",
-            description=(
-                "Le chemin du col : 12 cases sur 8. Un muret de pierres sèches coupe la carte "
-                "en x=5, avec une brèche au milieu (y=3 à 5). Le groupe arrive par l'ouest, "
-                "les ennemis attendent à l'est."
-            ),
-            spec=AMBUSH_MAP,
-            party_spawns=[(2, 4), (1, 5), (2, 3), (1, 3), (1, 4), (2, 5)],
-            enemy_spawns=[(9, 3), (10, 5), (8, 6), (10, 2), (9, 5), (11, 4), (8, 1), (11, 6)],
-        ),
-        BattleMap(
-            map_id="bergerie",
-            description=(
-                "L'intérieur de la bergerie en ruine : 8 cases sur 6, murs tout autour sauf "
-                "la porte à l'ouest (x=0, y=2 à 3). Le groupe entre par la porte."
-            ),
-            spec=MapSpec(
-                width=8,
-                height=6,
-                walls=[
-                    *[(x, 0) for x in range(8)],
-                    *[(x, 5) for x in range(8)],
-                    (0, 1),
-                    (0, 4),
-                    *[(7, y) for y in range(1, 5)],
-                ],
-            ),
-            party_spawns=[(0, 2), (0, 3), (1, 2), (1, 3)],
-            enemy_spawns=[(5, 2), (6, 3), (5, 4), (6, 1), (4, 1)],
-        ),
-    ],
-)
-
-SCENES = {s.scene_id: s for s in [BRUMEVAL]}
