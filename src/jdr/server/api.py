@@ -7,8 +7,10 @@ import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
+from jdr.core.appearance import Appearance
+from jdr.core.events import AppearanceSet
 from jdr.core.game import CommandError, GameService
 from jdr.gm.events import PlayerSpoke, SceneStarted
 from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
@@ -183,6 +185,14 @@ def run_player_command(
     _owns(service, code, player_id, cid)
     if action == "say":
         say(service, code, player_id, cid, str(msg.get("text", "")))
+        return
+    if action == "appearance":
+        try:
+            look = Appearance.model_validate(msg.get("appearance"))
+        except ValidationError as exc:
+            raise CommandError("Apparence invalide.") from exc
+        event = AppearanceSet(character_id=cid, appearance=look)
+        service.execute(code, lambda _s, _r: [event])
         return
     combat = Combat(service, monster_ai)
     match action:

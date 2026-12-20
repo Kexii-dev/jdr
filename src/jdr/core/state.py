@@ -10,7 +10,15 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
 
-from jdr.core.events import DiceRolled, Event, GameCreated, PlayerJoined, PlayerLeft
+from jdr.core.appearance import Appearance
+from jdr.core.events import (
+    AppearanceSet,
+    DiceRolled,
+    Event,
+    GameCreated,
+    PlayerJoined,
+    PlayerLeft,
+)
 
 
 class Player(BaseModel):
@@ -51,6 +59,9 @@ class GameState(BaseModel):
     dice_rolls: int = Field(default=0, description="Nombre de tirages déjà faits")
     last_roll: DiceRolled | None = None
     system: SerializeAsAny[SystemState] | None = None
+    appearances: dict[str, Appearance] = Field(
+        default_factory=dict, description="Portrait choisi pour chaque personnage"
+    )
 
 
 @singledispatch
@@ -95,6 +106,12 @@ def _(event: PlayerLeft, state: GameState) -> GameState:
 @_apply.register
 def _(event: DiceRolled, state: GameState) -> GameState:
     return state.model_copy(update={"dice_rolls": state.dice_rolls + 1, "last_roll": event})
+
+
+@_apply.register
+def _(event: AppearanceSet, state: GameState) -> GameState:
+    appearances = {**state.appearances, event.character_id: event.appearance}
+    return state.model_copy(update={"appearances": appearances})
 
 
 def apply(state: GameState, event: Event) -> GameState:

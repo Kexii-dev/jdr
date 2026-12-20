@@ -8,18 +8,25 @@ dans le même format.
 from typing import Any
 
 from jdr.core.state import GameState
+from jdr.i18n import t
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter
 from jdr.rules.dnd5e.data import label, srd
-from jdr.rules.dnd5e.rules import ABILITIES
+from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
 
 View = dict[str, Any]
 
 
-def _token(c: Combatant) -> View:
+def _look(state: GameState, character_id: str) -> View | None:
+    a = state.appearances.get(character_id)
+    return a.model_dump() if a else None
+
+
+def _token(c: Combatant, state: GameState | None) -> View:
     return {
+        "appearance": _look(state, c.combatant_id) if state and c.team == "party" else None,
         "id": c.combatant_id,
         "name": c.name,
         "team": c.team,
@@ -34,14 +41,14 @@ def _token(c: Combatant) -> View:
     }
 
 
-def encounter_view(enc: Encounter | None) -> View | None:
+def encounter_view(enc: Encounter | None, state: GameState | None = None) -> View | None:
     if enc is None:
         return None
     return {
         "width": enc.width,
         "height": enc.height,
         "walls": [list(w) for w in sorted(enc.walls)],
-        "tokens": [_token(c) for c in enc.combatants.values()],
+        "tokens": [_token(c, state) for c in enc.combatants.values()],
         "order": enc.order,
         "active": enc.active.combatant_id if enc.order else None,
         "round": enc.round,
@@ -62,12 +69,26 @@ def tv_view(state: GameState, log: list[str]) -> View:
                 "class": label("classes", c.class_id),
                 "hp": c.hp,
                 "hp_max": c.hp_max,
+                "appearance": _look(state, c.character_id),
             }
             for c in sys.characters.values()
         ],
-        "encounter": encounter_view(sys.encounter),
+        "encounter": encounter_view(sys.encounter, state),
         "log": log[-40:],
     }
+
+
+def _ability_help(a: str) -> str:
+    return t("dnd5e.help.ability", name=label("abilities", a), what=t(f"dnd5e.help.abilities.{a}"))
+
+
+def _skill_help(s: str) -> str:
+    return t(
+        "dnd5e.help.skill",
+        name=label("skills", s),
+        ability=label("abilities", SKILLS[s]),
+        what=t(f"dnd5e.help.skills.{s}"),
+    )
 
 
 def _sheet(c: Character, hp: int | None = None) -> list[View]:
@@ -77,23 +98,39 @@ def _sheet(c: Character, hp: int | None = None) -> list[View]:
         {
             "title": title,
             "fields": [
-                {"label": "PV", "value": f"{c.hp if hp is None else hp}/{c.hp_max}"},
-                {"label": "CA", "value": c.armor_class},
-                {"label": "Vitesse", "value": f"{c.speed} pi"},
-                {"label": "Maîtrise", "value": f"+{c.proficiency}"},
+                {
+                    "label": "PV",
+                    "value": f"{c.hp if hp is None else hp}/{c.hp_max}",
+                    "help": t("dnd5e.help.hp"),
+                },
+                {"label": "CA", "value": c.armor_class, "help": t("dnd5e.help.ac")},
+                {"label": "Vitesse", "value": f"{c.speed} pi", "help": t("dnd5e.help.speed")},
+                {
+                    "label": "Maîtrise",
+                    "value": f"+{c.proficiency}",
+                    "help": t("dnd5e.help.proficiency"),
+                },
             ],
         },
         {
             "title": "Caractéristiques",
             "fields": [
-                {"label": label("abilities", a), "value": f"{c.score(a)} ({c.mod(a):+d})"}
+                {
+                    "label": label("abilities", a),
+                    "value": f"{c.score(a)} ({c.mod(a):+d})",
+                    "help": _ability_help(a),
+                }
                 for a in ABILITIES
             ],
         },
         {
             "title": "Compétences",
             "fields": [
-                {"label": label("skills", s), "value": f"{c.skill_bonus(s):+d}"}
+                {
+                    "label": label("skills", s),
+                    "value": f"{c.skill_bonus(s):+d}",
+                    "help": _skill_help(s),
+                }
                 for s in sorted(c.skills)
             ],
         },
@@ -162,6 +199,7 @@ def player_view(state: GameState, player_id: str) -> View:
             {
                 "id": c.character_id,
                 "name": c.name,
+                "appearance": _look(state, c.character_id),
                 "sections": _sheet(c),
                 "combat": status,
                 "your_turn": bool(actions),
@@ -176,5 +214,5 @@ def player_view(state: GameState, player_id: str) -> View:
             {"id": c.character_id, "name": c.name, "class": label("classes", c.class_id)}
             for c in free
         ],
-        "encounter": encounter_view(enc),
+        "encounter": encounter_view(enc, state),
     }

@@ -1,9 +1,14 @@
 <script lang="ts">
+  import Avatar from "../lib/Avatar.svelte";
+  import AvatarEditor from "../lib/AvatarEditor.svelte";
+  import { randomLook } from "../lib/avatar";
   import Grid from "../lib/Grid.svelte";
   import JournalView from "../lib/JournalView.svelte";
   import Story from "../lib/Story.svelte";
+  import Tutorial from "../lib/Tutorial.svelte";
+  import { canListen, listen, listenNeedsHttps } from "../lib/voice";
   import { connect, type Live } from "../lib/socket";
-  import type { Action, CharacterView, PlayerView } from "../lib/types";
+  import type { Action, Appearance, CharacterView, Field, PlayerView } from "../lib/types";
 
   let { code }: { code: string } = $props();
   // Le code du salon ne change pas pendant la vie de la page.
@@ -17,11 +22,23 @@
   let tab = $state<"jeu" | "fiche" | "journal">("jeu");
   let sheetOf = $state("");
   let live: Live | null = null;
+  let tutorial = $state(false);
+  let help = $state<Field | null>(null);
+  let editing = $state(false);
+
+  function showTutorialOnce() {
+    if (!localStorage.getItem("jdr:tuto")) tutorial = true;
+  }
+  function closeTutorial() {
+    tutorial = false;
+    localStorage.setItem("jdr:tuto", "vu");
+  }
 
   function start() {
     live?.close();
     live = connect(`/ws/${code}?token=${encodeURIComponent(token ?? "")}`, (m) => {
       if (m.type === "player") {
+        if (!view) showTutorialOnce();
         view = m.view as PlayerView;
         error = "";
       } else if (m.type === "error") {
@@ -85,6 +102,33 @@
     speech = "";
   }
 
+  function saveLook(c: CharacterView, look: Appearance) {
+    live?.send({ action: "appearance", character_id: c.id, appearance: look });
+    editing = false;
+  }
+
+  // Dictée : le texte reconnu remplit la zone de saisie, le joueur relit puis envoie.
+  let stopListening = $state<(() => void) | null>(null);
+  function dictate() {
+    if (stopListening) {
+      stopListening();
+      return;
+    }
+    if (listenNeedsHttps) {
+      error = "La dictée du navigateur demande une connexion sécurisée (https). En attendant, utilise le micro de ton clavier.";
+      return;
+    }
+    const before = speech.trim();
+    stopListening = listen(
+      (text) => (speech = before ? `${before} ${text}` : text),
+      (err) => {
+        stopListening = null;
+        if (err === "not-allowed") error = "Autorise le micro pour dicter.";
+        else if (err && err !== "no-speech" && err !== "aborted") error = "La dictée n'a pas marché, réessaie.";
+      },
+    );
+  }
+
   function leave() {
     localStorage.removeItem(key);
     location.reload();
@@ -106,8 +150,14 @@
     <p class="muted">Connexion au salon {code}…</p>
   {:else}
     <header>
-      <span>{view.player.name}{#if view.characters.length} · {view.characters.map((c) => c.name).join(", ")}{/if}</span>
-      <span class={["dot", { off: !online }]} title={online ? "connecté" : "reconnexion…"}></span>
+      <span class="who">
+        {#each view.characters as c (c.id)}<Avatar look={c.appearance} seed={c.id} size={28} />{/each}
+        {view.player.name}{#if view.characters.length}&nbsp;· {view.characters.map((c) => c.name).join(", ")}{/if}
+      </span>
+      <span class="right">
+        <button class="help-btn" aria-label="Guide du débutant" onclick={() => (tutorial = true)}>?</button>
+        <span class={["dot", { off: !online }]} title={online ? "connecté" : "reconnexion…"}></span>
+      </span>
     </header>
 
     <div class="content">
@@ -117,7 +167,8 @@
             <h2>Choisis ton personnage</h2>
             {#each view.claimable as c (c.id)}
               <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
-                <strong>{c.name}</strong><span>{c.class}</span>
+                <Avatar look={null} seed={c.id} size={52} />
+                <span class="txt"><strong>{c.name}</strong><span>{c.class}</span></span>
               </button>
             {/each}
           {:else}
@@ -173,25 +224,49 @@
             {/each}
           </div>
         {/if}
-        <article>
-          <h1>{sheet.name}</h1>
-          {#each sheet.sections as s (s.title)}
-            <section>
-              <h3>{s.title}</h3>
-              <dl>
-                {#each s.fields as f (f.label)}
-                  <dt>{f.label}</dt>
-                  <dd>{f.value}</dd>
-                {/each}
-              </dl>
-            </section>
-          {/each}
-        </article>
+        {#if editing}
+          <article>
+            <AvatarEditor
+              initial={sheet.appearance ?? randomLook(sheet.id)}
+              seed={sheet.id}
+              onSave={(look) => saveLook(sheet, look)}
+              onCancel={() => (editing = false)}
+            />
+          </article>
+        {:else}
+          <article>
+            <div class="sheet-head">
+              <Avatar look={sheet.appearance} seed={sheet.id} size={88} />
+              <div>
+                <h1>{sheet.name}</h1>
+                <button class="link" onclick={() => (editing = true)}>Changer le portrait</button>
+              </div>
+            </div>
+            <p class="muted small">Touche une ligne pour savoir à quoi elle sert.</p>
+            {#each sheet.sections as s (s.title)}
+              <section>
+                <h3>{s.title}</h3>
+                <dl>
+                  {#each s.fields as f (f.label)}
+                    {#if f.help}
+                      <button class="field" onclick={() => (help = f)}>
+                        <span>{f.label} <span class="i">ⓘ</span></span><span>{f.value}</span>
+                      </button>
+                    {:else}
+                      <div class="field"><span>{f.label}</span><span>{f.value}</span></div>
+                    {/if}
+                  {/each}
+                </dl>
+              </section>
+            {/each}
+          </article>
+        {/if}
         {#if view.claimable.length}
           <h3>Jouer aussi un autre personnage</h3>
           {#each view.claimable as c (c.id)}
             <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
-              <strong>{c.name}</strong><span>{c.class}</span>
+              <Avatar look={null} seed={c.id} size={52} />
+              <span class="txt"><strong>{c.name}</strong><span>{c.class}</span></span>
             </button>
           {/each}
         {/if}
@@ -224,9 +299,29 @@
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); speak(); }
           }}
         ></textarea>
+        {#if canListen}
+          <button
+            type="button"
+            class={["mic", { on: !!stopListening }]}
+            aria-label={stopListening ? "Arrêter la dictée" : "Dicter"}
+            onclick={dictate}
+          >🎤</button>
+        {/if}
         <button disabled={!speech.trim()} aria-label="Envoyer">➤</button>
       </form>
     {/if}
+
+    {#if help}
+      <div class="sheet-help" role="dialog" aria-modal="true" aria-label={help.label}>
+        <button class="backdrop" aria-label="Fermer" onclick={() => (help = null)}></button>
+        <div class="panel">
+          <h3>{help.label} <span class="muted">{help.value}</span></h3>
+          <p>{help.help}</p>
+          <button onclick={() => (help = null)}>Compris</button>
+        </div>
+      </div>
+    {/if}
+    {#if tutorial}<Tutorial onClose={closeTutorial} />{/if}
 
     <nav class="tabs">
       <button class={{ on: tab === "jeu", alert: !!active && tab !== "jeu" }} onclick={() => (tab = "jeu")}>

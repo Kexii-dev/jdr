@@ -165,3 +165,26 @@ def test_partie_rechargee_identique(partie: tuple[Dnd5e, str]) -> None:
     rules.equip(gid, "aria", "longsword")
     rules.check(gid, "aria", skill="perception")
     assert GameService(rules.service.store).load(gid) == rules.service.load(gid)
+
+
+def test_la_fiche_explique_chaque_caracteristique() -> None:
+    from jdr.core.events import PlayerJoined
+    from jdr.rules.dnd5e.pregens import create_pregens
+    from jdr.rules.dnd5e.state import system_state
+    from jdr.rules.dnd5e.views import player_view
+
+    service = GameService(InMemoryEventStore())
+    game = service.create_game("Test", seed=1).game_id
+    dnd = Dnd5e(service)
+    create_pregens(dnd, game)
+    state = service.load(game)
+    cid = next(iter(system_state(state).characters))
+    service.execute(game, lambda _s, _r: [PlayerJoined(player_id="p1", name="Ana")])
+    dnd.claim(game, cid, "p1")
+    sheet = player_view(service.load(game), "p1")["characters"][0]["sections"]
+    by_title = {s["title"]: s["fields"] for s in sheet}
+    abilities = by_title["Caractéristiques"]
+    assert len(abilities) == 6 and all(f["help"] for f in abilities)
+    assert abilities[0]["help"].startswith("Force : la puissance physique")
+    assert all("{" not in f["help"] for f in abilities + by_title["Compétences"])
+    assert all(f.get("help") for f in sheet[0]["fields"])

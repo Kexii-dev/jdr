@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portrait } from "./avatar";
   import type { EncounterView } from "./types";
 
   interface Props {
@@ -31,6 +32,9 @@
   role="img"
   aria-label="Carte du combat"
 >
+  <defs>
+    <clipPath id="token-clip"><circle r={cell * 0.36} /></clipPath>
+  </defs>
   {#each cells as c (`${c.x},${c.y}`)}
     <rect
       x={c.x * cell}
@@ -55,7 +59,19 @@
       role="presentation"
     >
       <circle r={cell * 0.4} />
-      <text dy="0.35em">{t.name.slice(0, 1)}{t.name.match(/\d+$/)?.[0] ?? ""}</text>
+      {#if t.team === "party"}
+        <image
+          href={portrait(t.appearance, t.id)}
+          x={-cell * 0.36}
+          y={-cell * 0.36}
+          width={cell * 0.72}
+          height={cell * 0.72}
+          clip-path="url(#token-clip)"
+          class={{ faded: t.down }}
+        />
+      {:else}
+        <text dy="0.35em">{t.name.slice(0, 1)}{t.name.match(/\d+$/)?.[0] ?? ""}</text>
+      {/if}
       <rect
         x={-cell * 0.4}
         y={cell * 0.32}
@@ -126,6 +142,10 @@
     fill: white;
     font: bold 14px system-ui;
     text-anchor: middle;
+  }
+  image.faded {
+    opacity: 0.4;
+    filter: grayscale(1);
   }
   rect.hp {
     fill: #7bd389;
