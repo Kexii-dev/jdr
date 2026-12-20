@@ -4,46 +4,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Cell = tuple[int, int]
+from jdr.core.grid import PASSABLE_DECOR, Cell, Decor, DecorKind
+
+__all__ = ["PASSABLE_DECOR", "Cell", "Decor", "DecorKind"]
+
 Team = Literal["party", "enemies"]
 FEET_PER_CELL = 5
-
-
-DecorKind = Literal[
-    "barrel",
-    "crate",
-    "shelf",
-    "table",
-    "stool",
-    "anvil",
-    "chest",
-    "sack",
-    "tombstone",
-    "grave",
-    "well",
-    "fountain",
-    "statue",
-    "fence",
-    "cart",
-    "rocks",
-    "door",
-    "banner",
-]
-# Décor qu'on traverse (dessiné, sans gêner le déplacement) ; le reste bloque comme un mur.
-PASSABLE_DECOR: frozenset[str] = frozenset({"rocks", "door", "banner", "stool"})
-
-
-class Decor(BaseModel):
-    """Objet du décor posé sur une case : il habille la carte (tonneau, porte…)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: DecorKind
-    at: Cell
-
-    @property
-    def blocks(self) -> bool:
-        return self.kind not in PASSABLE_DECOR
 
 
 def distance(a: Cell, b: Cell) -> int:

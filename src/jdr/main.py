@@ -68,7 +68,7 @@ def create_app(
     if gm is None:
         gm, monster_ai = build_gm(settings)
     else:
-        monster_ai = gm.monster_ai
+        monster_ai = gm.monster_ai or monster_turn
     if store is None:
         if settings.store == "memory":
             store = InMemoryEventStore()

@@ -15,13 +15,7 @@ from jdr.core.game import CommandError, GameService
 from jdr.gm.events import PlayerSpoke, SceneStarted
 from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
 from jdr.gm.story import build_story
-from jdr.rules.dnd5e import Dnd5e
-from jdr.rules.dnd5e.combat import Combat
-from jdr.rules.dnd5e.combat.ai import monster_turn
-from jdr.rules.dnd5e.combat.engine import MonsterTurn
-from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
-from jdr.rules.dnd5e.state import system_state
-from jdr.rules.dnd5e.views import tv_view
+from jdr.rules.system import MonsterTurn, rule_systems, rules_for
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
 from jdr.server.tokens import device_token, new_room_code, read_token
@@ -41,6 +35,7 @@ Service = Annotated[GameService, Depends(get_service)]
 
 class NewGame(BaseModel):
     name: str = Field(default="Nouvelle partie", max_length=80)
+    rules_system: str = "dnd5e"
 
 
 class Join(BaseModel):
@@ -54,10 +49,12 @@ def _existing(service: GameService, code: str) -> None:
 
 @router.post("/api/games")
 def create_game(body: NewGame, service: Service) -> dict[str, str]:
+    if body.rules_system not in rule_systems():
+        raise HTTPException(400, "Système de règles inconnu.")
     for _ in range(10):
         code = new_room_code()
         if not service.load(code).created:
-            service.create_game(body.name, game_id=code)
+            service.create_game(body.name, game_id=code, rules_system=body.rules_system)
             return {"code": code}
     raise HTTPException(503, "Impossible de créer un salon.")
 
@@ -66,7 +63,13 @@ def create_game(body: NewGame, service: Service) -> dict[str, str]:
 def get_game(code: str, service: Service) -> dict[str, Any]:
     _existing(service, code)
     state = service.load(code)
-    return tv_view(state, journal(service, state))
+    system = rules_for(state)
+    return {**system.tv_view(state, journal(service, state)), "system": system.system_id}
+
+
+@router.get("/api/systems")
+def list_systems() -> list[dict[str, str]]:
+    return [{"id": s.system_id, "title": s.title} for s in rule_systems().values()]
 
 
 @router.get("/api/server")
@@ -123,10 +126,17 @@ class StartAdventure(BaseModel):
 
 
 @router.get("/api/adventures")
-def list_adventures() -> list[dict[str, str]]:
+def list_adventures(system: str | None = None) -> list[dict[str, str]]:
     return [
-        {"id": a.adventure_id, "title": a.title, "pitch": a.pitch, "players": a.players}
+        {
+            "id": a.adventure_id,
+            "title": a.title,
+            "pitch": a.pitch,
+            "players": a.players,
+            "system": a.rules_system,
+        }
         for a in adventures().values()
+        if system is None or a.rules_system == system
     ]
 
 
@@ -143,9 +153,11 @@ async def adventure(
     if not desk.enabled:
         raise HTTPException(409, "Le MJ IA est désactivé sur ce serveur (JDR_GM=off).")
     state = service.load(code)
+    if chosen.rules_system != state.rules_system:
+        raise HTTPException(409, "Cette aventure n'est pas faite pour les règles de ce salon.")
     events = [s.event for s in service.store.load(code)]
     if build_story(state, events).scene_id is None:
-        create_pregens(Dnd5e(service), code)
+        rules_for(state).create_pregens(service, code)
         start = SceneStarted(scene_id=chosen.first_scene, adventure_id=chosen.adventure_id)
         service.execute(code, lambda _s, _r: [start])
         desk.request(code, "start")
@@ -158,10 +170,8 @@ async def demo_setup(code: str, request: Request, service: Service) -> dict[str,
     """Le MJ humain prépare les prétirés et lance l'embuscade de gobelins."""
     _existing(service, code)
     try:
-        create_pregens(Dnd5e(service), code)
-        enc = system_state(service.load(code)).encounter
-        if enc is None or enc.over:
-            start_ambush(Combat(service, request.app.state.monster_ai), code)
+        state = service.load(code)
+        rules_for(state).start_demo(service, code, request.app.state.monster_ai)
     except CommandError as exc:
         raise HTTPException(409, str(exc)) from exc
     await request.app.state.hub.broadcast(service, code)
@@ -169,14 +179,17 @@ async def demo_setup(code: str, request: Request, service: Service) -> dict[str,
 
 
 def _fighting(service: GameService, code: str) -> bool:
-    enc = system_state(service.load(code)).encounter
-    return enc is not None and not enc.over
+    state = service.load(code)
+    return rules_for(state).in_combat(state)
 
 
 def _owns(service: GameService, code: str, player_id: str, character_id: str) -> None:
-    characters = system_state(service.load(code)).characters
-    c = characters.get(character_id)
-    if c is None or c.player_id != player_id:
+    state = service.load(code)
+    mine = any(
+        c.character_id == character_id and c.player_id == player_id
+        for c in rules_for(state).characters(state)
+    )
+    if not mine:
         raise CommandError("Ce personnage n'est pas le tien.")
 
 
@@ -185,8 +198,7 @@ def say(service: GameService, code: str, player_id: str, cid: str, text: str) ->
     text = text.strip()
     if not text or len(text) > MAX_SPEECH:
         raise CommandError(f"Message vide ou trop long ({MAX_SPEECH} caractères au plus).")
-    enc = system_state(service.load(code)).encounter
-    if enc is not None and not enc.over:
+    if _fighting(service, code):
         raise CommandError("Pendant le combat, joue ton tour avec les boutons.")
     event = PlayerSpoke(player_id=player_id, character_id=cid, text=text)
     service.execute(code, lambda _s, _r: [event])
@@ -197,13 +209,14 @@ def run_player_command(
     code: str,
     player_id: str,
     msg: dict[str, Any],
-    monster_ai: MonsterTurn = monster_turn,
+    monster_ai: MonsterTurn | None = None,
 ) -> None:
     """Exécute une commande envoyée par un téléphone."""
     action = msg.get("action")
     cid = str(msg.get("character_id", ""))
+    system = rules_for(service.load(code))
     if action == "claim":
-        Dnd5e(service).claim(code, cid, player_id)
+        system.claim(service, code, cid, player_id)
         return
     _owns(service, code, player_id, cid)
     if action == "say":
@@ -217,18 +230,7 @@ def run_player_command(
         event = AppearanceSet(character_id=cid, appearance=look)
         service.execute(code, lambda _s, _r: [event])
         return
-    combat = Combat(service, monster_ai)
-    match action:
-        case "move":
-            combat.move_to(code, cid, (int(msg["x"]), int(msg["y"])))
-        case "attack":
-            combat.attack(code, cid, str(msg["target"]))
-        case "dash" | "dodge" | "disengage":
-            combat.take_action(code, cid, action)
-        case "end_turn":
-            combat.end_turn(code, cid)
-        case _:
-            raise CommandError("Action inconnue.")
+    system.player_action(service, code, cid, msg, monster_ai)
 
 
 @router.websocket("/ws/{code}")

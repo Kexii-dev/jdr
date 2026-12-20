@@ -17,13 +17,15 @@ from jdr.gm.orchestrator import GameMaster, GmConfig
 from jdr.gm.scenes import adventures
 from jdr.gm.story import build_story
 from jdr.gm.tactics import Tactic, describe, llm_monster_ai, play_tactic
-from jdr.gm.tools import SCHEMAS, ToolBox, tool_definitions
+from jdr.gm.tools import SCHEMAS, ToolBox, all_tool_definitions
 from jdr.main import create_app
 from jdr.rules.dnd5e import Dnd5e
 from jdr.rules.dnd5e.combat import Combat
 from jdr.rules.dnd5e.combat.reducers import encounter
+from jdr.rules.dnd5e.plugin import SCHEMAS as DND_SCHEMAS
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
+from jdr.rules.system import rule_systems
 
 ADV = adventures()["sel-de-brumeval"]
 
@@ -80,8 +82,8 @@ def play(gm: GameMaster, service: GameService, game: str, trigger: Any = "start"
 
 
 def test_definitions_strictes_et_traduites() -> None:
-    defs = tool_definitions()
-    assert [d["name"] for d in defs] == list(SCHEMAS)
+    defs = all_tool_definitions(rule_systems()["dnd5e"])
+    assert [d["name"] for d in defs] == [*SCHEMAS, *DND_SCHEMAS]
     for d in defs:
         assert d["strict"] is True and d["description"]
         schema = d["input_schema"]

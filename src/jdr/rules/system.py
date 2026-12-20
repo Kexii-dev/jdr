@@ -1,0 +1,207 @@
+"""Greffons de règles : ce que le serveur et le MJ IA demandent à un système de jeu.
+
+Le salon, les écrans et le MJ IA ne connaissent que cette interface. Chaque
+système (5e, d100…) l'implémente dans son paquet et s'enregistre à l'import ;
+une partie choisit le sien à sa création (`GameCreated.rules_system`).
+"""
+
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from importlib import resources
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
+
+from pydantic import BaseModel
+
+from jdr.core.draft import Draft
+from jdr.core.events import Event
+from jdr.core.game import CommandError, GameService
+from jdr.core.state import GameState
+
+if TYPE_CHECKING:
+    from jdr.gm.scenes import Scene
+
+# Joue le tour d'un monstre (règles simples, ou Claude en tacticien).
+MonsterTurn = Callable[[Draft, str], None]
+StoryKind = Literal["roll", "info"]
+
+
+@dataclass(frozen=True)
+class CharacterRef:
+    """Ce que le salon et le MJ doivent savoir d'un personnage, quel que soit le système."""
+
+    character_id: str
+    name: str
+    player_id: str | None
+    alive: bool = True
+
+
+@dataclass(frozen=True)
+class GmContext:
+    """Ce dont les outils du MJ ont besoin pour agir sur une partie."""
+
+    service: GameService
+    game_id: str
+    scene: "Scene | None"
+    monster_ai: MonsterTurn | None = None
+
+
+# Un outil du MJ propre au système : le modèle de ses paramètres et ce qu'il fait.
+GmHandler = tuple[type[BaseModel], Callable[[Any], str]]
+
+
+class RuleSystem(ABC):
+    system_id: ClassVar[str]
+    title: ClassVar[str]
+
+    # --- Lecture -----------------------------------------------------------
+
+    @abstractmethod
+    def characters(self, state: GameState) -> list[CharacterRef]: ...
+
+    @abstractmethod
+    def in_combat(self, state: GameState) -> bool:
+        """Un combat est-il en cours (et pas encore terminé) ?"""
+
+    @abstractmethod
+    def tv_view(self, state: GameState, log: list[str]) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def player_view(self, state: GameState, player_id: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def battle_log(self, service: GameService, state: GameState) -> list[str]:
+        """Narration de la dernière rencontre, pour la TV."""
+
+    @abstractmethod
+    def story_line(
+        self, state: GameState, event: Event, in_scene: bool
+    ) -> tuple[StoryKind, str] | None:
+        """Ligne du récit pour un événement du système (jet, objet, début de combat…).
+
+        `in_scene` est faux avant la première scène (préparation des prétirés).
+        """
+
+    # --- Commandes ---------------------------------------------------------
+
+    @abstractmethod
+    def create_pregens(self, service: GameService, game_id: str) -> None:
+        """Crée les personnages prêts à jouer, s'ils n'existent pas encore."""
+
+    @abstractmethod
+    def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
+        """Un joueur prend un personnage libre."""
+
+    @abstractmethod
+    def player_action(
+        self,
+        service: GameService,
+        game_id: str,
+        character_id: str,
+        msg: dict[str, Any],
+        monster_ai: MonsterTurn | None,
+    ) -> None:
+        """Action de jeu envoyée par un téléphone (déplacement, attaque…)."""
+
+    def start_demo(
+        self, service: GameService, game_id: str, monster_ai: MonsterTurn | None
+    ) -> None:
+        raise CommandError("Pas de démo pour ce système.")
+
+    # --- MJ IA -------------------------------------------------------------
+
+    @abstractmethod
+    def gm_rules(self, locale: str) -> str:
+        """Consignes du MJ propres aux règles (ajoutées aux consignes communes)."""
+
+    @abstractmethod
+    def gm_state(self, state: GameState) -> list[str]:
+        """Lignes « État de la partie » du prompt : personnages, combat."""
+
+    @abstractmethod
+    def gm_tool_definitions(self, locale: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def gm_tools(self, ctx: GmContext) -> dict[str, GmHandler]: ...
+
+    # --- Aides -------------------------------------------------------------
+
+    def character(self, state: GameState, character_id: str) -> CharacterRef:
+        for c in self.characters(state):
+            if c.character_id == character_id:
+                return c
+        raise CommandError(f"Personnage inconnu : {character_id}.")
+
+
+_RULES: dict[str, RuleSystem] = {}
+
+
+def register_rules(system: RuleSystem) -> None:
+    _RULES[system.system_id] = system
+
+
+def rule_systems() -> dict[str, RuleSystem]:
+    return dict(_RULES)
+
+
+def rules_for(state: GameState) -> RuleSystem:
+    system = _RULES.get(state.rules_system)
+    if system is None:
+        raise CommandError(f"Système de règles inconnu : {state.rules_system or 'aucun'}.")
+    return system
+
+
+@cache
+def package_text(package: str, name: str, locale: str = "fr") -> str:
+    """Texte fixe d'un paquet (`<paquet>/prompts/<langue>/<name>`), repli sur le français."""
+    folder = resources.files(package).joinpath("prompts")
+    path = folder.joinpath(locale, name)
+    if not path.is_file():
+        path = folder.joinpath("fr", name)
+    return path.read_text(encoding="utf-8")
+
+
+# --- Schémas des outils du MJ ------------------------------------------------
+
+NULLABLE_STR: dict[str, Any] = {"type": ["string", "null"]}
+
+
+def obj_schema(properties: dict[str, Any]) -> dict[str, Any]:
+    """Objet JSON strict : toutes les propriétés requises, aucune autre."""
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def _describe(schema: dict[str, Any], params: dict[str, str]) -> dict[str, Any]:
+    """Ajoute les descriptions traduites aux propriétés (récursivement)."""
+    out = dict(schema)
+    if "properties" in schema:
+        out["properties"] = {}
+        for key, sub in schema["properties"].items():
+            sub = _describe(sub, params)
+            if key in params:
+                sub = {**sub, "description": params[key]}
+            out["properties"][key] = sub
+    if "items" in schema:
+        out["items"] = _describe(schema["items"], params)
+    return out
+
+
+def tool_definitions(
+    schemas: dict[str, dict[str, Any]], texts: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Définitions d'outils pour l'API, dans l'ordre des schémas (stable, pour le cache)."""
+    return [
+        {
+            "name": name,
+            "description": texts[name]["description"],
+            "input_schema": _describe(schema, texts[name]["params"]),
+            "strict": True,
+        }
+        for name, schema in schemas.items()
+    ]

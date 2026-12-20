@@ -65,14 +65,18 @@ class GameService:
         return state
 
     def create_game(
-        self, name: str, seed: int | None = None, game_id: str | None = None
+        self,
+        name: str,
+        seed: int | None = None,
+        game_id: str | None = None,
+        rules_system: str = "dnd5e",
     ) -> GameState:
         game_id = game_id or str(uuid.uuid4())
         state = self.load(game_id)
         if state.created:
             raise CommandError("Cette partie existe déjà.")
         seed = seed if seed is not None else secrets.randbits(63)
-        return self._commit(state, [GameCreated(name=name, seed=seed)])
+        return self._commit(state, [GameCreated(name=name, seed=seed, rules_system=rules_system)])
 
     def join(self, game_id: str, player_id: str, name: str) -> GameState:
         state = self._existing(game_id)

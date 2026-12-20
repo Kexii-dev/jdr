@@ -19,13 +19,9 @@ from jdr.gm.events import (
     SceneStarted,
 )
 from jdr.gm.scenes import Adventure, Scene, adventures
-from jdr.rules.dnd5e.combat.events import EncounterEnded, EncounterStarted
-from jdr.rules.dnd5e.data import label
-from jdr.rules.dnd5e.events import CheckMade, ItemGiven, ItemRemoved
-from jdr.rules.dnd5e.state import system_state
+from jdr.rules.system import RuleSystem, rule_systems
 
 EntryKind = Literal["gm", "whisper", "player", "roll", "info", "scene"]
-KINDS = {"ability": "caractéristique", "skill": "compétence", "save": "sauvegarde"}
 
 
 @dataclass(frozen=True)
@@ -92,22 +88,17 @@ class Story:
         }
 
 
-def _name(state: GameState, character_id: str) -> str:
-    c = system_state(state).characters.get(character_id)
-    return c.name if c else character_id
-
-
-def check_line(state: GameState, e: CheckMade) -> str:
-    what = label("skills", e.skill) if e.skill else label("abilities", e.ability)
-    text = f"{_name(state, e.character_id)} — {KINDS[e.kind]} {what} : "
-    text += f"{e.natural}{e.bonus:+d} = {e.total}"
-    if e.dc is not None:
-        text += f" (DD {e.dc}, {'réussite' if e.success else 'échec'})"
-    return text
+def _name(system: RuleSystem | None, state: GameState, character_id: str) -> str:
+    if system is not None:
+        for c in system.characters(state):
+            if c.character_id == character_id:
+                return c.name
+    return character_id
 
 
 def build_story(state: GameState, events: list[Event]) -> Story:
     story = Story()
+    system = rule_systems().get(state.rules_system)
     for event in events:
         match event:
             case SceneStarted():
@@ -128,7 +119,7 @@ def build_story(state: GameState, events: list[Event]) -> Story:
                 story.epilogue = event.epilogue
                 story.entries.append(Entry("scene", "Fin de l'aventure"))
             case PlayerSpoke():
-                who = _name(state, event.character_id) if event.character_id else None
+                who = _name(system, state, event.character_id) if event.character_id else None
                 if who is None and event.player_id in state.players:
                     who = state.players[event.player_id].name
                 story.entries.append(Entry("player", event.text, who=who))
@@ -141,22 +132,8 @@ def build_story(state: GameState, events: list[Event]) -> Story:
                 story.entries.append(Entry(kind, event.text, audience=audience))
             case GmTurnEnded():
                 story.pending = []
-            case CheckMade():
-                story.entries.append(Entry("roll", check_line(state, event)))
-            case ItemGiven() if story.scene_id is not None:
-                item = label("items", event.item_id)
-                qty = f" x{event.quantity}" if event.quantity > 1 else ""
-                text = f"{_name(state, event.character_id)} reçoit : {item}{qty}"
-                story.entries.append(Entry("info", text))
-            case ItemRemoved() if story.scene_id is not None:
-                item = label("items", event.item_id)
-                text = f"{_name(state, event.character_id)} perd : {item}"
-                story.entries.append(Entry("info", text))
-            case EncounterStarted():
-                story.entries.append(Entry("info", "Le combat commence !"))
-            case EncounterEnded():
-                text = (
-                    "Victoire du groupe !" if event.winner == "party" else "Le groupe est vaincu."
-                )
-                story.entries.append(Entry("info", text))
+            case _ if system is not None:
+                line = system.story_line(state, event, story.scene_id is not None)
+                if line is not None:
+                    story.entries.append(Entry(line[0], line[1]))
     return story

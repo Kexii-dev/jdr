@@ -21,12 +21,9 @@ from jdr.core.state import GameState
 from jdr.gm.events import GmTurnEnded, Narrated
 from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.gm.story import Story, build_story
-from jdr.gm.tools import ToolBox, tool_definitions
+from jdr.gm.tools import ToolBox, all_tool_definitions
 from jdr.i18n import t
-from jdr.rules.dnd5e.combat.ai import monster_turn
-from jdr.rules.dnd5e.combat.engine import MonsterTurn
-from jdr.rules.dnd5e.data import label
-from jdr.rules.dnd5e.state import system_state
+from jdr.rules.system import MonsterTurn, RuleSystem, rules_for
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +57,7 @@ class GameMaster:
         self,
         create: CreateMessage,
         config: GmConfig | None = None,
-        monster_ai: MonsterTurn = monster_turn,
+        monster_ai: MonsterTurn | None = None,
     ) -> None:
         self.create = create
         self.config = config or GmConfig()
@@ -69,11 +66,12 @@ class GameMaster:
     # --- Prompt --------------------------------------------------------------
 
     def system_blocks(
-        self, adventure: Adventure | None, scene: Scene | None
+        self, system: RuleSystem, adventure: Adventure | None, scene: Scene | None
     ) -> list[dict[str, Any]]:
-        """Du plus stable au moins stable : consignes, univers et aventure, scène."""
+        """Du plus stable au moins stable : consignes et règles, univers et aventure, scène."""
         locale = self.config.locale
-        blocks: list[dict[str, Any]] = [{"type": "text", "text": prompt_text("system.md", locale)}]
+        rules = f"{prompt_text('system.md', locale)}\n{system.gm_rules(locale)}"
+        blocks: list[dict[str, Any]] = [{"type": "text", "text": rules}]
         if adventure is not None:
             scenes = "\n".join(f"- `{s.scene_id}` : {s.title}" for s in adventure.scenes)
             text = (
@@ -93,34 +91,8 @@ class GameMaster:
         return blocks
 
     def turn_prompt(self, state: GameState, story: Story, trigger: Trigger) -> str:
-        sys = system_state(state)
-        parts = ["# État de la partie"]
-        for c in sys.characters.values():
-            player = state.players.get(c.player_id or "")
-            items = ", ".join(
-                f"{label('items', i.item_id)} [{i.item_id}]" + (" (équipé)" if i.equipped else "")
-                for i in c.inventory.values()
-            )
-            skills = ", ".join(f"{s} {c.skill_bonus(s):+d}" for s in sorted(c.skills))
-            parts.append(
-                f"- `{c.character_id}` : {c.name}, {label('species', c.species_id)} "
-                f"{label('classes', c.class_id)} niv. {c.level} ; "
-                f"joueur : {player.name if player else 'aucun'} ; "
-                f"PV {c.hp}/{c.hp_max}, CA {c.armor_class} ; compétences : {skills} ; "
-                f"inventaire : {items or 'vide'}"
-            )
-        if not sys.characters:
-            parts.append("Aucun personnage.")
-        enc = sys.encounter
-        if enc is None:
-            parts.append("Pas de combat.")
-        elif enc.over:
-            parts.append(f"Dernier combat terminé, vainqueur : {enc.winner}.")
-            down = [c.name for c in enc.combatants.values() if c.down]
-            if down:
-                parts.append(f"Hors de combat : {', '.join(down)}.")
-        else:
-            parts.append(f"Combat en cours, round {enc.round}, au tour de {enc.active.name}.")
+        system = rules_for(state)
+        parts = ["# État de la partie", *system.gm_state(state)]
 
         if story.summaries or story.notes:
             parts.append("\n# Mémoire de campagne")
@@ -151,16 +123,17 @@ class GameMaster:
         parts.append(json.loads(prompt_text("triggers.json", self.config.locale))[trigger])
         for spoke in story.pending:
             player = state.players.get(spoke.player_id)
-            char = sys.characters.get(spoke.character_id or "")
+            names = {c.character_id: c.name for c in system.characters(state)}
+            char = names.get(spoke.character_id or "", "")
             parts.append(
                 f'<joueur nom="{player.name if player else spoke.player_id}" '
-                f'personnage="{char.name if char else ""}">{spoke.text}</joueur>'
+                f'personnage="{char}">{spoke.text}</joueur>'
             )
         return "\n".join(parts)
 
     # --- Boucle --------------------------------------------------------------
 
-    async def _create(self, **params: Any) -> Any:
+    async def _create(self, rules: RuleSystem, **params: Any) -> Any:
         extra: dict[str, Any] = {}
         if self.config.fallbacks:
             # Si une réponse est refusée par les filtres de sécurité, l'API la rejoue
@@ -171,7 +144,7 @@ class GameMaster:
             max_tokens=self.config.max_tokens,
             thinking={"type": "adaptive"},
             output_config={"effort": self.config.effort},
-            tools=tool_definitions(self.config.locale),
+            tools=all_tool_definitions(rules, self.config.locale),
             **extra,
             **params,
         )
@@ -190,14 +163,15 @@ class GameMaster:
         story = build_story(state, events)
         adventure, scene = story.adventure, story.scene
         toolbox = ToolBox(service, game_id, adventure, scene, self.monster_ai)
-        system = self.system_blocks(adventure, scene)
+        rules = rules_for(state)
+        system = self.system_blocks(rules, adventure, scene)
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": self.turn_prompt(state, story, trigger)}
         ]
         spoke = False
         try:
             for _ in range(self.config.max_steps):
-                response = await self._create(system=system, messages=messages)
+                response = await self._create(rules, system=system, messages=messages)
                 stop = _block(response, "stop_reason")
                 content = list(_block(response, "content") or [])
                 if stop == "refusal":
