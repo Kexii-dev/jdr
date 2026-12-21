@@ -34,9 +34,11 @@
 
   let adventures = $state<AdventureInfo[]>([]);
   let system = $derived(view?.system ?? "");
+  let ext = $derived((view?.extensions ?? []).join(","));
   $effect(() => {
     if (!system) return;
-    fetch(`/api/adventures?system=${system}`).then(async (r) => (adventures = await r.json()));
+    const query = new URLSearchParams({ system, ext });
+    fetch(`/api/adventures?${query}`).then(async (r) => (adventures = await r.json()));
   });
 
   async function adventure(id: string) {
@@ -191,7 +193,7 @@
 {#if missing}
   <main class="home"><h1>Salon {code} introuvable</h1><a href="/">Retour</a></main>
 {:else}
-  <main class="tv" data-system={view?.system}>
+  <main class="tv" data-system={view?.system} data-ext={view?.extensions?.join(" ")}>
     <aside>
       <h1>{view?.game.name ?? "…"}</h1>
       <div class="join">

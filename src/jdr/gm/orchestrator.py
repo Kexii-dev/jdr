@@ -18,6 +18,7 @@ from typing import Any, Literal, TypeVar
 
 from jdr.core.game import GameService
 from jdr.core.state import GameState
+from jdr.ext import extensions as extensions_by_id
 from jdr.gm.events import GmTurnEnded, Narrated
 from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.gm.story import Story, build_story
@@ -67,11 +68,17 @@ class GameMaster:
     # --- Prompt --------------------------------------------------------------
 
     def system_blocks(
-        self, system: RuleSystem, adventure: Adventure | None, scene: Scene | None
+        self,
+        system: RuleSystem,
+        adventure: Adventure | None,
+        scene: Scene | None,
+        extensions: tuple[str, ...] = (),
     ) -> list[dict[str, Any]]:
         """Du plus stable au moins stable : consignes et règles, univers et aventure, scène."""
         locale = self.config.locale
         rules = f"{prompt_text('system.md', locale)}\n{system.gm_rules(locale)}"
+        for ext_id in extensions:
+            rules += f"\n{extensions_by_id()[ext_id].gm_rules(system.system_id, locale)}"
         blocks: list[dict[str, Any]] = [{"type": "text", "text": rules}]
         if adventure is not None:
             scenes = "\n".join(f"- `{s.scene_id}` : {s.title}" for s in adventure.scenes)
@@ -165,7 +172,7 @@ class GameMaster:
         adventure, scene = story.adventure, story.scene
         toolbox = ToolBox(service, game_id, adventure, scene, self.monster_ai)
         rules = rules_for(state)
-        system = self.system_blocks(rules, adventure, scene)
+        system = self.system_blocks(rules, adventure, scene, state.extensions)
         messages: list[dict[str, Any]] = [
             {"role": "user", "content": self.turn_prompt(state, story, trigger)}
         ]

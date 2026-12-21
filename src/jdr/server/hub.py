@@ -51,12 +51,14 @@ class Hub:
 def view_for(client: Client, state: GameState, log: list[str]) -> dict[str, Any]:
     system = rules_for(state)
     if client.role == "tv":
-        return {"type": "tv", "view": {**system.tv_view(state, log), "system": system.system_id}}
+        view = {**system.tv_view(state, log), "system": system.system_id}
+        return {"type": "tv", "view": {**view, "extensions": list(state.extensions)}}
     assert client.player_id is not None
     view = system.player_view(state, client.player_id)
     for character in view["characters"]:
         character.update(trade.character_trade_view(state, character["id"]))
-    return {"type": "player", "view": {**view, "system": system.system_id}}
+    view = {**view, "system": system.system_id, "extensions": list(state.extensions)}
+    return {"type": "player", "view": view}
 
 
 def add_story(

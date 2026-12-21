@@ -1,13 +1,14 @@
 """Packs d'univers et d'aventures, en données.
 
 Un pack d'univers (`packs/<univers>/`) contient :
-- `universe.json` : titre, système de règles, nom du fichier de lore ;
+- `universe.json` : titre, système de règles, extensions exigées, nom du fichier de lore ;
 - `<lore>.<langue>.md` : ce que le MJ doit savoir du monde ;
 - `adventures/<aventure>/adventure.json` : les scènes, leurs cartes de combat
   et les scènes qui peuvent suivre ;
 - `adventures/<aventure>/<scène>.<langue>.md` : la trame de chaque scène
   (ce que savent les joueurs, le secret du MJ, la fin de la scène).
 
+Les extensions (`jdr/ext/<id>/packs/`) apportent leurs packs au même format.
 Le MJ IA suit la trame et improvise autour. Ajouter une aventure ou une
 langue revient à ajouter des fichiers, sans toucher au code.
 """
@@ -62,6 +63,7 @@ class Universe(BaseModel):
     title: str
     rules_system: str
     lore: str
+    extensions: list[str] = []
 
 
 class Adventure(BaseModel):
@@ -80,20 +82,42 @@ class Adventure(BaseModel):
 
     def brief(self, scene: Scene, locale: str = "fr") -> str:
         return _localized(
-            _packs() / self.universe_id / "adventures" / self.adventure_id, scene.brief, locale
+            _pack_folders()[self.universe_id] / "adventures" / self.adventure_id,
+            scene.brief,
+            locale,
         )
 
     @property
     def rules_system(self) -> str:
         return universes()[self.universe_id].rules_system
 
+    @property
+    def extensions(self) -> list[str]:
+        return universes()[self.universe_id].extensions
+
+    def playable(self, rules_system: str, extensions: tuple[str, ...]) -> bool:
+        """Jouable dans un salon : mêmes règles, et ses extensions y sont cochées."""
+        return self.rules_system == rules_system and set(self.extensions) <= set(extensions)
+
     def lore(self, locale: str = "fr") -> str:
         universe = universes()[self.universe_id]
-        return _localized(_packs() / self.universe_id, universe.lore, locale)
+        return _localized(_pack_folders()[self.universe_id], universe.lore, locale)
 
 
-def _packs() -> Traversable:
-    return resources.files("jdr.gm").joinpath("packs")
+@cache
+def _pack_folders() -> dict[str, Traversable]:
+    """Dossier de chaque univers : ceux du jeu, puis ceux des extensions."""
+    roots = [resources.files("jdr.gm").joinpath("packs")]
+    for ext in sorted(resources.files("jdr.ext").iterdir(), key=lambda p: p.name):
+        roots.append(ext.joinpath("packs"))
+    found: dict[str, Traversable] = {}
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for folder in sorted(root.iterdir(), key=lambda p: p.name):
+            if (folder / "universe.json").is_file():
+                found[folder.name] = folder
+    return found
 
 
 def _localized(folder: Traversable, name: str, locale: str) -> str:
@@ -106,11 +130,10 @@ def _localized(folder: Traversable, name: str, locale: str) -> str:
 @cache
 def universes() -> dict[str, Universe]:
     found = {}
-    for folder in _packs().iterdir():
+    for folder in _pack_folders().values():
         meta = folder / "universe.json"
-        if meta.is_file():
-            u = Universe.model_validate_json(meta.read_text(encoding="utf-8"))
-            found[u.universe_id] = u
+        u = Universe.model_validate_json(meta.read_text(encoding="utf-8"))
+        found[u.universe_id] = u
     return found
 
 
@@ -118,7 +141,7 @@ def universes() -> dict[str, Universe]:
 def adventures() -> dict[str, Adventure]:
     found = {}
     for universe_id in universes():
-        folder = _packs() / universe_id / "adventures"
+        folder = _pack_folders()[universe_id] / "adventures"
         if not folder.is_dir():
             continue
         for sub in sorted(folder.iterdir(), key=lambda p: p.name):

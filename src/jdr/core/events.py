@@ -85,6 +85,7 @@ class GameCreated(Event):
     name: str
     seed: int = Field(description="Graine des dés : même graine, mêmes tirages")
     rules_system: str = "dnd5e"
+    extensions: list[str] = Field(default_factory=list, description="Extensions cochées")
 
 
 @register_event("player_joined")
