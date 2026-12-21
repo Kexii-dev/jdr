@@ -75,3 +75,32 @@ def rect_gap(a: Cell, a_size: Size, b: Cell, b_size: Size = (1, 1)) -> int:
     dx = max(0, b[0] - (a[0] + a_size[0] - 1), a[0] - (b[0] + b_size[0] - 1))
     dy = max(0, b[1] - (a[1] + a_size[1] - 1), a[1] - (b[1] + b_size[1] - 1))
     return max(dx, dy)
+
+
+def place(
+    spawns: list[Cell], sizes: list[Size], spec: MapSpec, taken: list[Cell] | None = None
+) -> list[Cell]:
+    """Choisit une case de départ pour chaque combattant, dans l'ordre de `sizes`.
+
+    Les plus grands sont placés d'abord, sur la première case de départ où tout leur
+    rectangle tient (dans la carte, hors murs et décor, sans chevaucher personne).
+    Lève ValueError si l'un d'eux ne trouve pas de place.
+    """
+    blocked = set(spec.blocked) | set(taken or [])
+    free = list(spawns)
+    chosen: dict[int, Cell] = {}
+    order = sorted(range(len(sizes)), key=lambda i: -sizes[i][0] * sizes[i][1])
+    for i in order:
+        for pos in free:
+            cells = footprint(pos, sizes[i])
+            if all(
+                0 <= x < spec.width and 0 <= y < spec.height and (x, y) not in blocked
+                for x, y in cells
+            ):
+                chosen[i] = pos
+                free.remove(pos)
+                blocked |= set(cells)
+                break
+        else:
+            raise ValueError("Pas assez de place sur cette carte pour ce combattant.")
+    return [chosen[i] for i in range(len(sizes))]

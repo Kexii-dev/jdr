@@ -1,5 +1,6 @@
 """Personnages prétirés et rencontre d'exemple (démos et premier test au salon)."""
 
+from jdr.ext import pregen_kit
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.commands import CharacterSpec, Dnd5e
@@ -52,6 +53,11 @@ def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None
                 rules.equip(game_id, spec.character_id, item)
         rules.give_item(game_id, spec.character_id, STARTING_POTION)
         give_money(rules.service, game_id, spec.character_id, STARTING_MONEY, "bourse de départ")
+        give, equip = pregen_kit(rules.service.load(game_id), "dnd5e", spec.character_id)
+        for item, qty in give:
+            rules.give_item(game_id, spec.character_id, item, qty)
+        for item in equip:
+            rules.equip(game_id, spec.character_id, item)
 
 
 def start_ambush(combat: Combat, game_id: str) -> Encounter:

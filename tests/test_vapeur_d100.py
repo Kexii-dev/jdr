@@ -25,6 +25,9 @@ def armee(seed: int = 3, balles: int = 3) -> tuple[GameService, str, Combat]:
     ).game_id
     d100 = D100(service)
     create_pregens(d100, game)
+    # On retire le mousquet et les balles du kit « Vapeur » d'Edda : le test arme son pistolet.
+    d100.equip(game, "edda", "musket", equipped=False)
+    d100.remove_item(game, "edda", "shot", 12)
     d100.give_item(game, "edda", "pistol")
     d100.equip(game, "edda", "pistol")
     if balles:

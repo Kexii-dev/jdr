@@ -219,5 +219,73 @@
       "power": "1d3+1",
       "fault": 10
     }
+  },
+  "pregen_kits": {
+    "edda": {
+      "give": [
+        [
+          "musket",
+          1
+        ],
+        [
+          "shot",
+          12
+        ]
+      ],
+      "equip": [
+        "musket"
+      ]
+    },
+    "anselme": {
+      "give": [
+        [
+          "pistol",
+          1
+        ],
+        [
+          "shot",
+          8
+        ],
+        [
+          "galvanic-shield",
+          1
+        ],
+        [
+          "steam-cell",
+          2
+        ]
+      ],
+      "equip": [
+        "pistol"
+      ]
+    },
+    "tiphaine": {
+      "give": [
+        [
+          "steam-injector",
+          1
+        ],
+        [
+          "steam-cell",
+          3
+        ]
+      ],
+      "equip": []
+    },
+    "jasse": {
+      "give": [
+        [
+          "revolver",
+          1
+        ],
+        [
+          "cartridges",
+          12
+        ]
+      ],
+      "equip": [
+        "revolver"
+      ]
+    }
   }
 }

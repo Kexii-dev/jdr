@@ -1,0 +1,9 @@
+{
+  "universe_id": "charbonne",
+  "title": "Charbonne, la cité de suie",
+  "rules_system": "d100",
+  "extensions": [
+    "steampunk"
+  ],
+  "lore": "lore"
+}

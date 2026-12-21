@@ -84,6 +84,25 @@ def merged_data(system_id: str) -> list[dict[str, Any]]:
     return [e.data(system_id) for e in for_system(system_id)]
 
 
+def pregen_kit(
+    state: GameState, system_id: str, character_id: str
+) -> tuple[list[tuple[str, int]], list[str]]:
+    """Équipement que les extensions cochées ajoutent à un prétiré : (objets, à équiper).
+
+    Les données d'une extension le décrivent sous `pregen_kits` :
+    `{"edda": {"give": [["musket", 1], ["shot", 10]], "equip": ["musket"]}}`.
+    """
+    give: list[tuple[str, int]] = []
+    equip: list[str] = []
+    for ext in for_system(system_id):
+        if not active(state, ext.extension_id):
+            continue
+        kit = ext.data(system_id).get("pregen_kits", {}).get(character_id, {})
+        give += [(item, int(qty)) for item, qty in kit.get("give", [])]
+        equip += list(kit.get("equip", []))
+    return give, equip
+
+
 @cache
 def _load_all() -> None:
     for name in KNOWN:

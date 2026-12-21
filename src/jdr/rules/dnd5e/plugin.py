@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
+from jdr.core.grid import place
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
@@ -15,7 +16,7 @@ from jdr.rules.dnd5e.combat.events import EncounterEnded, EncounterStarted
 from jdr.rules.dnd5e.combat.narration import narrate
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.commands import Dnd5e
-from jdr.rules.dnd5e.data import label, srd
+from jdr.rules.dnd5e.data import MonsterData, label, srd
 from jdr.rules.dnd5e.events import (
     CheckMade,
     Healed,
@@ -321,21 +322,25 @@ class Dnd5eTools:
             CombatantSpec(combatant_id=c.character_id, character_id=c.character_id, pos=pos)
             for c, pos in zip(party, battle.party_spawns, strict=False)
         ]
-        spawns = iter(battle.enemy_spawns)
-        n = 0
+        foes: list[tuple[MonsterData, str]] = []
         for group in args.monsters:
             m = data.monsters.get(group.monster_id)
             if m is None:
                 raise CommandError(f"Monstre inconnu : {group.monster_id}. Utilise search_srd.")
+            base = group.name or m.name
             for i in range(group.count):
-                n += 1
-                base = group.name or m.name
-                name = f"{base} {i + 1}" if group.count > 1 else base
-                specs.append(
-                    CombatantSpec(
-                        combatant_id=f"m{n}", monster_id=m.id, name=name, pos=next(spawns)
-                    )
-                )
+                foes.append((m, f"{base} {i + 1}" if group.count > 1 else base))
+        try:
+            spots = place(
+                battle.enemy_spawns,
+                [m.footprint or (1, 1) for m, _ in foes],
+                battle.spec,
+                taken=[s.pos for s in specs],
+            )
+        except ValueError as e:
+            raise CommandError(str(e)) from e
+        for n, ((m, name), pos) in enumerate(zip(foes, spots, strict=True), start=1):
+            specs.append(CombatantSpec(combatant_id=f"m{n}", monster_id=m.id, name=name, pos=pos))
         enc = self.combat.start(self.game_id, battle.spec, specs)
         order = ", ".join(
             f"{enc.combatants[c].name} ({enc.combatants[c].initiative})" for c in enc.order
