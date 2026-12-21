@@ -68,6 +68,14 @@ le rôle du MJ.
   Kenney (CC0, `web/src/lib/tiles/`) : sol, murs en briques, sprites des
   monstres choisis d'après leur identifiant SRD (`ref` du pion).
 
+- **Plateau 3D (prototype)** : le bouton « Vue 3D » de l'écran de table
+  redessine la carte en 3D (Three.js via Threlte, `web/src/lib/board3d/`) :
+  sol et murs texturés, décor et monstres en figurines de carton, héros avec
+  leur portrait, barre de PV, anneau du combattant actif, ambiance sombre en
+  d100. Le choix est retenu par le navigateur ; sans WebGL, la grille 2D
+  reste seule. Le code 3D n'est chargé qu'à la demande : le téléphone ne le
+  télécharge jamais.
+
 ### https sur le réseau local
 
 La dictée du navigateur n'existe que sur une page sécurisée. Avec

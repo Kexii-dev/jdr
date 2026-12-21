@@ -5,7 +5,8 @@ import { defineConfig } from "vite";
 // La build part dans src/jdr/static, que FastAPI sert tel quel.
 export default defineConfig({
   plugins: [svelte()],
-  build: { outDir: "../src/jdr/static", emptyOutDir: true },
+  // Three.js (plateau 3D, chargé à la demande) pèse à lui seul environ 800 Ko.
+  build: { outDir: "../src/jdr/static", emptyOutDir: true, chunkSizeWarningLimit: 900 },
   server: {
     host: true,
     proxy: {
