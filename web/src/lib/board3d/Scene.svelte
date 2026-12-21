@@ -1,5 +1,6 @@
 <script lang="ts">
   import { T, useTask, useThrelte } from "@threlte/core";
+  import { untrack } from "svelte";
   import type * as THREE from "three";
   import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
   import type { EncounterView } from "../types";
@@ -16,9 +17,17 @@
   let board = $state<THREE.Group | null>(null);
   $effect(() => {
     void mapKey;
-    const g = buildMap(encounter);
-    board = g;
-    return () => dispose(g);
+    let gone = false;
+    let built: THREE.Group | null = null;
+    untrack(() => buildMap(encounter)).then((g) => {
+      if (gone) return dispose(g);
+      built = board = g;
+      invalidate();
+    });
+    return () => {
+      gone = true;
+      if (built) dispose(built);
+    };
   });
 
   $effect(() => {
@@ -54,10 +63,10 @@
   }}
 />
 
-<T.HemisphereLight args={[grim ? "#6b5a5a" : "#cfd8ff", grim ? "#1a0d0b" : "#3b2a1e", grim ? 0.5 : 0.8]} />
+<T.HemisphereLight args={[grim ? "#6b5a5a" : "#cfd8ff", grim ? "#1a0d0b" : "#3b2a1e", grim ? 0.75 : 0.9]} />
 <T.DirectionalLight
   position={[cx - span * 0.4, span, cz + span * 0.3]}
-  intensity={grim ? 0.7 : 1.3}
+  intensity={grim ? 1.0 : 1.4}
   color={grim ? "#ffb59a" : "#fff1dd"}
   castShadow
   shadow.mapSize={[2048, 2048]}
@@ -66,6 +75,7 @@
   shadow.camera.top={span}
   shadow.camera.bottom={-span}
   shadow.bias={-0.0005}
+  shadow.normalBias={0.03}
   oncreate={(light) => {
     light.target.position.set(cx, 0, cz);
     light.target.updateMatrixWorld();
