@@ -47,6 +47,8 @@ def _token(f: Fighter, state: GameState) -> View:
         "team": f.team,
         "x": f.pos[0],
         "y": f.pos[1],
+        "w": f.w,
+        "h": f.h,
         "hp": max(0, f.wounds),
         "hp_max": f.wounds_max,
         "ac": armor,
@@ -431,11 +433,7 @@ def _foes_within(enc: Encounter | None, cid: str, cells: int) -> list[dict[str, 
     if enc is None or cid not in enc.fighters:
         return []
     me = enc.fighters[cid]
-    return [
-        {"value": o.fighter_id, "label": o.name}
-        for o in enc.foes_of(me)
-        if cells_between(me.pos, o.pos) <= cells
-    ]
+    return [{"value": o.fighter_id, "label": o.name} for o in enc.foes_of(me) if me.gap(o) <= cells]
 
 
 def heal_sources(state: GameState, enc: Encounter, me: Fighter) -> list[View]:

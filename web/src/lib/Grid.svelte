@@ -93,7 +93,7 @@
   {/each}
   {#each encounter.tokens.filter((t) => !t.dead) as t (t.id)}
     <g
-      transform={`translate(${t.x * cell + cell / 2} ${t.y * cell + cell / 2})`}
+      transform={`translate(${(t.x + (t.w ?? 1) / 2) * cell} ${(t.y + (t.h ?? 1) / 2) * cell}) scale(${Math.min(t.w ?? 1, t.h ?? 1)})`}
       class={["token", t.team, {
         down: t.down,
         active: t.id === encounter.active,

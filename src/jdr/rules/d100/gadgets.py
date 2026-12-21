@@ -10,7 +10,6 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.rules.d100.combat import engine
 from jdr.rules.d100.combat.events import AttackResolved, StanceTaken
-from jdr.rules.d100.combat.model import cells_between
 from jdr.rules.d100.combat.reducers import _fighter, encounter
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import Healed, ItemUsed, TestMade
@@ -63,9 +62,9 @@ def _use(draft: Draft, cid: str, item_id: str, target_id: str) -> None:
         if gadget.effect == "flame":
             if target is None or target.team == me.team or target.dead:
                 raise CommandError("Choisis un ennemi.")
-            if cells_between(me.pos, target.pos) > gadget.range:
+            if me.gap(target) > gadget.range:
                 raise CommandError(f"{target.name} est trop loin ({gadget.range} cases au plus).")
-        far = target is not None and cells_between(me.pos, target.pos) > 1
+        far = target is not None and me.gap(target) > 1
         if gadget.effect == "medic" and target is not None and far:
             raise CommandError(f"{target.name} est trop loin : il faut être au contact.")
     elif gadget.effect == "flame":

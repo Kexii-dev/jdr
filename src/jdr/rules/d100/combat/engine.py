@@ -15,7 +15,7 @@ from typing import Literal
 
 from jdr.core.draft import Draft
 from jdr.core.game import CommandError
-from jdr.core.grid import Cell
+from jdr.core.grid import Cell, footprint, rect_gap
 from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.combat.events import (
@@ -80,15 +80,24 @@ def injury(location: Location, sev: Severity) -> Injury:
 
 
 def _passable(enc: Encounter, mover: Fighter, cell: Cell) -> bool:
-    if not enc.inside(cell) or cell in enc.walls:
-        return False
-    o = enc.at(cell)
-    return o is None or o.team == mover.team or not o.can_act
+    """`mover` peut-il passer avec sa case en haut à gauche sur `cell` ?"""
+    for c in footprint(cell, mover.size):
+        if not enc.inside(c) or c in enc.walls:
+            return False
+        o = enc.at(c)
+        foe = o is not None and o.fighter_id != mover.fighter_id and o.team != mover.team
+        if foe and o is not None and o.can_act:
+            return False
+    return True
 
 
 def _free(enc: Encounter, mover: Fighter, cell: Cell) -> bool:
-    o = enc.at(cell)
-    return o is None or o.fighter_id == mover.fighter_id
+    """`mover` peut-il s'arrêter là (aucune de ses cases prise par un autre) ?"""
+    for c in footprint(cell, mover.size):
+        o = enc.at(c)
+        if o is not None and o.fighter_id != mover.fighter_id:
+            return False
+    return True
 
 
 def reachable(enc: Encounter, mover: Fighter) -> list[Cell]:
@@ -154,7 +163,7 @@ def weapon_of(f: Fighter) -> Weapon:
 
 
 def in_reach(attacker: Fighter, target: Fighter) -> bool:
-    return cells_between(attacker.pos, target.pos) <= weapon_of(attacker).reach
+    return attacker.gap(target) <= weapon_of(attacker).reach
 
 
 def targets(enc: Encounter, f: Fighter) -> list[Fighter]:
@@ -204,7 +213,7 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
         value += AIM_BONUS
     if "spread" in w.qualities:
         value += SPREAD_BONUS
-    if w.skill == "ranged" and any(cells_between(a.pos, o.pos) == 1 for o in enc.foes_of(a)):
+    if w.skill == "ranged" and any(a.gap(o) == 1 for o in enc.foes_of(a)):
         value += SHOOT_IN_MELEE
     value = clamp(value)
     out = resolve(_roll(draft, attacker_id, f"attaque ({a.weapon})"), value)
@@ -355,7 +364,7 @@ def creature_turn(draft: Draft, fid: str) -> None:
     """Une créature fonce sur l'ennemi debout le plus proche et frappe."""
     enc = encounter(draft.state)
     me = enc.fighters[fid]
-    foes = sorted(enc.foes_of(me), key=lambda o: cells_between(me.pos, o.pos))
+    foes = sorted(enc.foes_of(me), key=lambda o: me.gap(o))
     if not foes:
         return
     if not me.ready:
@@ -363,7 +372,9 @@ def creature_turn(draft: Draft, fid: str) -> None:
         return
     if not any(in_reach(me, o) for o in foes):
         reach = weapon_of(me).reach
-        path = find_path(enc, me, lambda c: any(cells_between(c, o.pos) <= reach for o in foes))
+        path = find_path(
+            enc, me, lambda c: any(rect_gap(c, me.size, o.pos, o.size) <= reach for o in foes)
+        )
         path = (path or [])[: me.moves_left]
         while path and not _free(enc, me, path[-1]):
             path.pop()  # on ne s'arrête pas sur un allié

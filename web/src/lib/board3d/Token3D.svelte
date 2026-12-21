@@ -33,6 +33,9 @@
   const number = $derived(party ? null : (token.name.match(/\d+$/)?.[0] ?? null));
   const ratio = $derived(Math.max(0, token.hp / token.hp_max));
   const file = $derived(figureFile(token));
+  // Grandes machines et véhicules : centrés sur leurs cases, agrandis d'autant.
+  const half = $derived([(token.w ?? 1) / 2, (token.h ?? 1) / 2] as const);
+  const big = $derived(Math.min(token.w ?? 1, token.h ?? 1));
 
   const root = new THREE.Group();
   const card = new THREE.Group();
@@ -161,7 +164,8 @@
   });
 
   $effect(() => {
-    target.set(token.x + 0.5, 0, token.y + 0.5);
+    target.set(token.x + half[0], 0, token.y + half[1]);
+    root.scale.setScalar(big);
     if (first) {
       root.position.copy(target);
       first = false;
@@ -173,7 +177,7 @@
     // Marche case par case le long du trajet, puis glisse sur la case finale.
     if (waypoints.length) {
       const [wx, wy] = waypoints[0];
-      const step = new THREE.Vector3(wx + 0.5, 0, wy + 0.5).sub(root.position);
+      const step = new THREE.Vector3(wx + half[0], 0, wy + half[1]).sub(root.position);
       const d = step.length();
       if (!walking) {
         walking = true;

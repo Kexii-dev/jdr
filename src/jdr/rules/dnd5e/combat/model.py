@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jdr.core.grid import PASSABLE_DECOR, Cell, Decor, DecorKind
+from jdr.core.grid import PASSABLE_DECOR, Cell, Decor, DecorKind, Size, footprint, rect_gap
 
 __all__ = ["PASSABLE_DECOR", "Cell", "Decor", "DecorKind"]
 
@@ -27,6 +27,8 @@ class Combatant(BaseModel):
     kind: Literal["pc", "monster"]
     ref: str = Field(description="Identifiant du personnage ou du monstre du SRD")
     pos: Cell
+    w: int = 1  # largeur en cases (grandes créatures, véhicules)
+    h: int = 1
     hp: int
     hp_max: int
     ac: int
@@ -44,6 +46,18 @@ class Combatant(BaseModel):
     reaction_used: bool = False
     death_successes: int = 0
     death_failures: int = 0
+
+    @property
+    def size(self) -> Size:
+        return (self.w, self.h)
+
+    @property
+    def cells(self) -> list[Cell]:
+        return footprint(self.pos, self.size)
+
+    def feet_to(self, other: "Combatant") -> int:
+        """Distance en pieds jusqu'à un autre combattant (5 = au contact)."""
+        return rect_gap(self.pos, self.size, other.pos, other.size) * FEET_PER_CELL
 
     @property
     def deflated(self) -> bool:
@@ -92,7 +106,7 @@ class Encounter(BaseModel):
 
     def at(self, cell: Cell) -> Combatant | None:
         for c in self.combatants.values():
-            if c.pos == cell and not c.dead:
+            if not c.dead and cell in c.cells:
                 return c
         return None
 

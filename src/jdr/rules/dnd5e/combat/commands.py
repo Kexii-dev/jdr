@@ -131,6 +131,8 @@ class Combat:
                             kind="monster",
                             ref=m.id,
                             pos=s.pos,
+                            w=(m.footprint or (1, 1))[0],
+                            h=(m.footprint or (1, 1))[1],
                             hp=m.hp or 1,
                             hp_max=m.hp or 1,
                             ac=m.ac or 10,
@@ -139,6 +141,14 @@ class Combat:
                     )
                 else:
                     raise CommandError(f"Monstre ou personnage manquant pour {s.combatant_id}.")
+            taken: set[Cell] = set()
+            for c in combatants:
+                for x, y in c.cells:
+                    if not (0 <= x < battle_map.width and 0 <= y < battle_map.height):
+                        raise CommandError(f"{c.combatant_id} déborde de la carte.")
+                    if (x, y) in taken:
+                        raise CommandError(f"{c.combatant_id} chevauche un autre combattant.")
+                    taken.add((x, y))
             rolled = []
             for c, s in zip(combatants, specs, strict=True):
                 total = s.initiative

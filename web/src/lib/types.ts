@@ -29,6 +29,9 @@ export interface Token {
   team: "party" | "enemies";
   x: number;
   y: number;
+  /** Cases occupées en largeur et en hauteur (grandes machines, véhicules). */
+  w?: number;
+  h?: number;
   hp: number;
   hp_max: number;
   ac: number;

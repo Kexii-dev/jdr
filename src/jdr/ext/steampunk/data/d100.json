@@ -61,6 +61,23 @@
         "brutal",
         "misfire"
       ]
+    },
+    "piston": {
+      "damage": 7,
+      "reach": 1,
+      "skill": "melee",
+      "qualities": [
+        "brutal",
+        "natural"
+      ]
+    },
+    "volley-gun": {
+      "damage": 6,
+      "reach": 10,
+      "skill": "ranged",
+      "qualities": [
+        "natural"
+      ]
     }
   },
   "armor": {
@@ -110,7 +127,81 @@
     "steam-plate": 420,
     "steam-harness": 160
   },
-  "creatures": {},
+  "creatures": {
+    "clockwork-guard": {
+      "melee": 40,
+      "ranged": 0,
+      "dodge": 15,
+      "str_bonus": 3,
+      "toughness": 4,
+      "wounds": 12,
+      "armor": 3,
+      "weapon": "sawblade",
+      "speed": 3,
+      "agi": 30,
+      "xp": 40
+    },
+    "rifle-automaton": {
+      "melee": 25,
+      "ranged": 45,
+      "dodge": 15,
+      "str_bonus": 3,
+      "toughness": 4,
+      "wounds": 11,
+      "armor": 3,
+      "weapon": "musket",
+      "speed": 3,
+      "agi": 35,
+      "xp": 45
+    },
+    "factory-thug": {
+      "melee": 40,
+      "ranged": 35,
+      "dodge": 30,
+      "str_bonus": 3,
+      "toughness": 3,
+      "wounds": 11,
+      "armor": 1,
+      "weapon": "pistol",
+      "speed": 4,
+      "agi": 35,
+      "xp": 25
+    },
+    "steam-walker": {
+      "melee": 45,
+      "ranged": 0,
+      "dodge": 10,
+      "str_bonus": 4,
+      "toughness": 5,
+      "wounds": 28,
+      "armor": 5,
+      "weapon": "piston",
+      "speed": 3,
+      "agi": 25,
+      "xp": 120,
+      "size": [
+        2,
+        2
+      ]
+    },
+    "war-carriage": {
+      "melee": 30,
+      "ranged": 45,
+      "dodge": 5,
+      "str_bonus": 4,
+      "toughness": 6,
+      "wounds": 36,
+      "armor": 6,
+      "weapon": "volley-gun",
+      "speed": 4,
+      "agi": 30,
+      "xp": 160,
+      "size": [
+        3,
+        2
+      ]
+    }
+  },
   "gadgets": {
     "flamethrower": {
       "effect": "flame",

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jdr.core.grid import Cell, Decor
+from jdr.core.grid import Cell, Decor, Size, footprint, rect_gap
 from jdr.rules.d100.data import Location
 
 Team = Literal["party", "enemies"]
@@ -31,6 +31,8 @@ class Fighter(BaseModel):
     kind: Literal["pc", "creature"]
     ref: str  # personnage ou créature
     pos: Cell
+    w: int = 1  # largeur en cases (grandes créatures, véhicules)
+    h: int = 1
     wounds: int
     wounds_max: int
     armor: dict[str, int]  # par zone
@@ -62,6 +64,18 @@ class Fighter(BaseModel):
     @property
     def can_act(self) -> bool:
         return not self.down and not self.dead
+
+    @property
+    def size(self) -> Size:
+        return (self.w, self.h)
+
+    @property
+    def cells(self) -> list[Cell]:
+        return footprint(self.pos, self.size)
+
+    def gap(self, other: "Fighter") -> int:
+        """Distance en cases jusqu'à un autre combattant (1 = au contact)."""
+        return rect_gap(self.pos, self.size, other.pos, other.size)
 
     @property
     def ready(self) -> bool:
@@ -111,7 +125,7 @@ class Encounter(BaseModel):
 
     def at(self, cell: Cell) -> Fighter | None:
         for f in self.fighters.values():
-            if f.pos == cell and not f.dead:
+            if not f.dead and cell in f.cells:
                 return f
         return None
 

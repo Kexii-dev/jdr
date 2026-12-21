@@ -60,6 +60,7 @@ class Creature(_Data):
     speed: int  # cases par déplacement
     agi: int
     xp: int = 0  # expérience rapportée à chaque survivant
+    size: tuple[int, int] = (1, 1)  # cases occupées (grandes machines, véhicules)
 
 
 class Consumable(_Data):

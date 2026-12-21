@@ -13,6 +13,7 @@ from typing import Literal
 
 from jdr.core.draft import Draft
 from jdr.core.game import CommandError
+from jdr.core.grid import footprint, rect_gap
 from jdr.rules.dnd5e.combat.events import (
     AttackMade,
     ConditionChanged,
@@ -25,7 +26,7 @@ from jdr.rules.dnd5e.combat.events import (
     TurnStarted,
     WeaponJammed,
 )
-from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter, distance
+from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import ItemRemoved
@@ -143,7 +144,7 @@ def profiles(draft: Draft, c: Combatant) -> list[AttackProfile]:
 
 
 def in_reach(attacker: Combatant, target: Combatant, p: AttackProfile) -> bool:
-    d = distance(attacker.pos, target.pos)
+    d = attacker.feet_to(target)
     if p.kind == "melee":
         thrown = p.long_range is not None
         return d <= p.reach or (thrown and d <= p.long_range)  # type: ignore[operator]
@@ -235,13 +236,13 @@ def resolve_attack(
 ) -> AttackMade:
     enc = encounter(draft.state)
     a, t = enc.combatants[attacker_id], enc.combatants[target_id]
-    d = distance(a.pos, t.pos)
+    d = a.feet_to(t)
     adv, dis = False, False
     ranged = p.kind == "ranged" or d > p.reach
     if ranged:
         if p.normal_range is not None and d > p.normal_range:
             dis = True
-        if any(distance(a.pos, e.pos) <= FEET_PER_CELL for e in enc.enemies_of(a)):
+        if any(a.feet_to(e) <= FEET_PER_CELL for e in enc.enemies_of(a)):
             dis = True
     if "dodging" in t.conditions:
         dis = True
@@ -304,18 +305,21 @@ def move(draft: Draft, mover_id: str, path: list[Cell]) -> None:
         here = pending[-1] if pending else m.pos
         if max(abs(step[0] - here[0]), abs(step[1] - here[1])) != 1:
             raise CommandError("Le chemin doit avancer d'une case à la fois.")
-        if not enc.inside(step) or step in enc.walls:
-            raise CommandError("Case infranchissable.")
-        occupant = enc.at(step)
-        if occupant is not None and occupant.team != m.team and not occupant.down:
-            raise CommandError("Impossible de traverser la case d'un ennemi.")
+        for cell in footprint(step, m.size):
+            if not enc.inside(cell) or cell in enc.walls:
+                raise CommandError("Case infranchissable.")
+            occupant = enc.at(cell)
+            if occupant is not None and occupant.team != m.team and not occupant.down:
+                raise CommandError("Impossible de traverser la case d'un ennemi.")
         cost = (len(pending) + 1) * FEET_PER_CELL
         if cost > m.movement_left:
             raise CommandError("Pas assez de mouvement.")
         if "disengaged" not in m.conditions:
             for e in enc.enemies_of(m):
                 p = best_melee(draft, e) if not e.reaction_used else None
-                if p and distance(e.pos, here) <= p.reach < distance(e.pos, step):
+                before = rect_gap(e.pos, e.size, here, m.size) * FEET_PER_CELL
+                after = rect_gap(e.pos, e.size, step, m.size) * FEET_PER_CELL
+                if p and before <= p.reach < after:
                     if pending:
                         draft.emit(
                             Moved(
@@ -330,11 +334,31 @@ def move(draft: Draft, mover_id: str, path: list[Cell]) -> None:
                     if encounter(draft.state).combatants[mover_id].down:
                         return
         pending.append(step)
-    final = encounter(draft.state).at(pending[-1]) if pending else None
-    if final is not None and final.combatant_id != mover_id:
+    if pending and not free_at(encounter(draft.state), mover_id, pending[-1]):
         raise CommandError("Impossible de finir son déplacement sur une case occupée.")
     if pending:
         draft.emit(Moved(combatant_id=mover_id, path=pending, cost=len(pending) * FEET_PER_CELL))
+
+
+def free_at(enc: Encounter, mover_id: str, anchor: Cell) -> bool:
+    """Le combattant peut-il s'arrêter là (aucune de ses cases prise par un autre debout) ?"""
+    size = enc.combatants[mover_id].size
+    for cell in footprint(anchor, size):
+        o = enc.at(cell)
+        if o is not None and o.combatant_id != mover_id and not o.down:
+            return False
+    return True
+
+
+def _passable(enc: Encounter, mover: Combatant, anchor: Cell) -> bool:
+    """Le combattant peut-il passer par là (ni mur, ni ennemi debout sous lui) ?"""
+    for cell in footprint(anchor, mover.size):
+        if not enc.inside(cell) or cell in enc.walls:
+            return False
+        o = enc.at(cell)
+        if o is not None and o.team != mover.team and not o.down:
+            return False
+    return True
 
 
 def find_path(enc: Encounter, mover: Combatant, goal_ok: GoalTest) -> list[Cell] | None:
@@ -344,9 +368,7 @@ def find_path(enc: Encounter, mover: Combatant, goal_ok: GoalTest) -> list[Cell]
     queue = deque([start])
     while queue:
         cell = queue.popleft()
-        occupant = enc.at(cell)
-        free = occupant is None or occupant.combatant_id == mover.combatant_id or occupant.down
-        if goal_ok(cell) and free:
+        if goal_ok(cell) and free_at(enc, mover.combatant_id, cell):
             path = []
             while prev[cell] is not None:
                 path.append(cell)
@@ -354,10 +376,7 @@ def find_path(enc: Encounter, mover: Combatant, goal_ok: GoalTest) -> list[Cell]
             return path[::-1]
         for dx, dy in NEIGHBOURS:
             nxt = (cell[0] + dx, cell[1] + dy)
-            if nxt in prev or not enc.inside(nxt) or nxt in enc.walls:
-                continue
-            o = enc.at(nxt)
-            if o is not None and o.team != mover.team and not o.down:
+            if nxt in prev or not _passable(enc, mover, nxt):
                 continue
             prev[nxt] = cell
             queue.append(nxt)
@@ -375,18 +394,11 @@ def reachable(enc: Encounter, mover: Combatant) -> list[Cell]:
             continue
         for dx, dy in NEIGHBOURS:
             nxt = (cell[0] + dx, cell[1] + dy)
-            if nxt in seen or not enc.inside(nxt) or nxt in enc.walls:
-                continue
-            o = enc.at(nxt)
-            if o is not None and o.team != mover.team and not o.down:
+            if nxt in seen or not _passable(enc, mover, nxt):
                 continue
             seen[nxt] = seen[cell] + 1
             queue.append(nxt)
-    return sorted(
-        c
-        for c in seen
-        if c != mover.pos and (enc.at(c) is None or enc.at(c).down)  # type: ignore[union-attr]
-    )
+    return sorted(c for c in seen if c != mover.pos and free_at(enc, mover.combatant_id, c))
 
 
 def death_save(draft: Draft, c: Combatant) -> None:
