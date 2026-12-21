@@ -99,3 +99,22 @@ export function badge(text: string): THREE.CanvasTexture {
   }
   return t;
 }
+
+/** Chiffre flottant (« −5 » en rouge, « +3 » en vert) au-dessus d'un pion. */
+export function floating(text: string, color: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  ctx.font = "bold 48px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#1b1410";
+  ctx.strokeText(text, 64, 34);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 64, 34);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

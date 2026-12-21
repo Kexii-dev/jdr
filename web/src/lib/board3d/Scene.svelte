@@ -4,6 +4,7 @@
   import type * as THREE from "three";
   import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
   import type { EncounterView, Token } from "../types";
+  import { type Cue, diff } from "./cues";
   import { buildMap, dispose } from "./layout";
   import Token3D from "./Token3D.svelte";
 
@@ -56,6 +57,19 @@
     return best;
   }
 
+  // Indices d'animation : comparaison avec la vue précédente.
+  let previous: EncounterView | null = null;
+  let cues = $state(new Map<string, Cue[]>());
+  let serial = $state(0);
+  $effect(() => {
+    const now = encounter;
+    untrack(() => {
+      cues = diff(previous, now);
+      serial += 1;
+      previous = now;
+    });
+  });
+
   let active = $derived(encounter.tokens.find((t) => t.id === encounter.active) ?? null);
 </script>
 
@@ -105,6 +119,12 @@
 
 {#if board}<T is={board} />{/if}
 
-{#each alive as t (t.id)}
-  <Token3D token={t} active={t.id === encounter.active} facing={nearestFoe(t)} />
+{#each encounter.tokens as t (t.id)}
+  <Token3D
+    token={t}
+    active={t.id === encounter.active}
+    facing={nearestFoe(t)}
+    cues={cues.get(t.id) ?? []}
+    {serial}
+  />
 {/each}

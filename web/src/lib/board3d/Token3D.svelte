@@ -4,18 +4,29 @@
   // caméra), médaillon du portrait pour les héros, barre de PV, anneau doré
   // pour le combattant actif.
   import { T, useTask, useThrelte } from "@threlte/core";
+  import { untrack } from "svelte";
   import * as THREE from "three";
   import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
   import { sprite } from "../tiles/catalog";
   import type { Token } from "../types";
+  import { type Cue, SPEED } from "./cues";
   import { figureFile, loadFigure } from "./models";
-  import { badge, face, tile } from "./textures";
+  import { badge, face, floating, tile } from "./textures";
 
   let {
     token,
     active = false,
     facing = null,
-  }: { token: Token; active?: boolean; facing?: [number, number] | null } = $props();
+    cues = [],
+    serial = 0,
+  }: {
+    token: Token;
+    active?: boolean;
+    facing?: [number, number] | null;
+    /** Ce qui vient d'arriver à ce pion (voir cues.ts), renouvelé à chaque vue. */
+    cues?: Cue[];
+    serial?: number;
+  } = $props();
 
   const { camera, invalidate } = useThrelte();
   const party = $derived(token.team === "party");
@@ -30,6 +41,8 @@
   let first = true;
   let ring: THREE.Mesh | undefined = $state();
   let clock = 0;
+  /** Horloge visible du gabarit, avancée seulement quand un chiffre flotte. */
+  let now = $state(0);
 
   // Figurine 3D : une copie par pion (squelette compris), avec son mixeur.
   let model = $state<THREE.Object3D | null>(null);
@@ -59,26 +72,92 @@
     };
   });
 
+  /** Joue une animation ; une animation unique revient ensuite au repos (ou reste couchée). */
   function play(name: string, once = false) {
     if (!mixer) return;
     const clip = clips.find((c) => c.name === name);
     if (!clip) return;
     const next = mixer.clipAction(clip);
-    if (next === current) return;
+    if (next === current && !once) return;
     next.reset();
-    if (once) {
-      next.setLoop(THREE.LoopOnce, 1);
-      next.clampWhenFinished = true;
-    }
+    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    next.clampWhenFinished = once;
     next.play();
-    if (current) next.crossFadeFrom(current, 0.25, false);
+    if (current && current !== next) next.crossFadeFrom(current, 0.2, false);
     current = next;
   }
+  const rest = () => (fallen ? "Death_A_Pose" : walking ? "Walking_A" : "Idle");
+  let walking = false;
+  let fallen = untrack(() => token.down || token.dead);
+  let gone = $state(untrack(() => token.dead));
 
-  // À terre : la figurine reste couchée ; sinon elle respire.
   $effect(() => {
-    void model;
-    play(token.down ? "Death_A_Pose" : "Idle", token.down);
+    if (!model) return;
+    mixer!.addEventListener("finished", () => play(rest()));
+    play(rest());
+  });
+
+  // Trajet en cours (cases) et actions à venir (en secondes).
+  let waypoints: [number, number][] = [];
+  let timeline: { at: number; run: () => void }[] = [];
+  let elapsed = 0;
+  let pops = $state<{ id: number; tex: THREE.Texture; born: number }[]>([]);
+  let popId = 0;
+  const lookAt = (x: number, y: number) => {
+    if (model) model.rotation.y = Math.atan2(x + 0.5 - root.position.x, y + 0.5 - root.position.z);
+  };
+  let aim: [number, number] | null = null;
+  let wobble = 0;
+
+  $effect(() => {
+    void serial;
+    const list = cues;
+    untrack(() => {
+      if (first) return;
+      elapsed = 0;
+      timeline = [];
+      for (const c of list) {
+        if (c.kind === "move") waypoints = c.path.slice(1);
+        else if (c.kind === "strike")
+          timeline.push({
+            at: c.delay,
+            run: () => {
+              aim = c.at;
+              play("1H_Melee_Attack_Chop", true);
+              wobble = 0.25;
+            },
+          });
+        else if (c.kind === "hit")
+          timeline.push({
+            at: c.delay,
+            run: () => {
+              if (!fallen) play("Hit_A", true);
+              wobble = 0.35;
+              pops = [...pops, { id: ++popId, tex: floating(`−${c.amount}`, "#ff6b57"), born: clock }];
+            },
+          });
+        else if (c.kind === "heal")
+          timeline.push({
+            at: c.delay,
+            run: () => (pops = [...pops, { id: ++popId, tex: floating(`+${c.amount}`, "#7bd389"), born: clock }]),
+          });
+        else if (c.kind === "fall")
+          timeline.push({
+            at: c.delay,
+            run: () => {
+              fallen = true;
+              play("Death_A", true);
+            },
+          });
+      }
+      // Debout de nouveau (soigné, relevé) : retour au repos.
+      if (!token.down && !token.dead && fallen && !list.some((c) => c.kind === "fall")) {
+        fallen = false;
+        play(rest());
+      }
+      // Mort : la figurine s'efface après sa chute.
+      if (token.dead) timeline.push({ at: (list.find((c) => c.kind === "fall")?.delay ?? 0) + 2.5, run: () => (gone = true) });
+    });
   });
 
   $effect(() => {
@@ -91,22 +170,57 @@
   });
 
   useTask((delta) => {
-    root.position.lerp(target, 1 - Math.exp(-delta * 8));
+    // Marche case par case le long du trajet, puis glisse sur la case finale.
+    if (waypoints.length) {
+      const [wx, wy] = waypoints[0];
+      const step = new THREE.Vector3(wx + 0.5, 0, wy + 0.5).sub(root.position);
+      const d = step.length();
+      if (!walking) {
+        walking = true;
+        play(rest());
+      }
+      if (model && d > 0.01) model.rotation.y = Math.atan2(step.x, step.z);
+      if (d <= SPEED * delta) {
+        root.position.add(step);
+        waypoints.shift();
+      } else root.position.addScaledVector(step, (SPEED * delta) / d);
+    } else {
+      if (walking) {
+        walking = false;
+        play(rest());
+      }
+      root.position.lerp(target, 1 - Math.exp(-delta * 8));
+    }
+
+    elapsed += delta;
+    for (const step of timeline.filter((s) => s.at <= elapsed)) step.run();
+    timeline = timeline.filter((s) => s.at > elapsed);
+
     const cam = camera.current.position;
     card.rotation.y = Math.atan2(cam.x - root.position.x, cam.z - root.position.z);
+    // Carton : un petit sursaut quand il frappe ou encaisse.
+    wobble = Math.max(0, wobble - delta);
+    card.position.y = Math.sin(wobble * 25) * wobble * 0.3;
     bar.quaternion.copy(camera.current.quaternion);
-    if (model && facing) {
-      // Tourné vers l'adversaire le plus proche, en douceur.
-      const want = Math.atan2(facing[0] + 0.5 - root.position.x, facing[1] + 0.5 - root.position.z);
-      const diff = Math.atan2(Math.sin(want - model.rotation.y), Math.cos(want - model.rotation.y));
-      model.rotation.y += diff * (1 - Math.exp(-delta * 6));
+    if (model && !walking && !fallen) {
+      // Tourné vers sa cible, sinon vers l'adversaire le plus proche, en douceur.
+      const to = aim ?? facing;
+      if (to) {
+        const want = Math.atan2(to[0] + 0.5 - root.position.x, to[1] + 0.5 - root.position.z);
+        const diff = Math.atan2(Math.sin(want - model.rotation.y), Math.cos(want - model.rotation.y));
+        model.rotation.y += diff * (1 - Math.exp(-delta * 8));
+      }
     }
+    if (aim && elapsed > 1.5) aim = null;
     mixer?.update(delta);
     clock += delta;
     ring?.scale.setScalar(1 + 0.05 * Math.sin(clock * 4));
+    if (pops.length) now = clock;
+    if (pops.some((p) => clock - p.born > 1.4)) pops = pops.filter((p) => clock - p.born <= 1.4);
   });
 </script>
 
+{#if !gone}
 <T is={root}>
   <!-- Socle -->
   <T.Mesh position.y={0.04} castShadow receiveShadow>
@@ -168,4 +282,10 @@
       </T.Mesh>
     {/if}
   </T>
+  {#each pops as p (p.id)}
+    <T.Sprite position.y={1.55 + (now - p.born) * 0.5} scale={[0.7, 0.35, 1]}>
+      <T.SpriteMaterial map={p.tex} transparent depthTest={false} />
+    </T.Sprite>
+  {/each}
 </T>
+{/if}
