@@ -1,6 +1,6 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
-  import Grid from "../lib/Grid.svelte";
+  import MapView from "../lib/MapView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
   import type { AdventureInfo, TvView } from "../lib/types";
@@ -245,7 +245,7 @@
           {/if}
         </div>
         {#if lastNarration}<p class="narration">{lastNarration}</p>{/if}
-        <Grid encounter={enc} />
+        <MapView encounter={enc} grim={view?.system === "d100"} />
         <ol class="initiative">
           {#each ordered as t (t.id)}
             <li class={[t.team, { active: t.id === enc.active, down: t.down }]}>
@@ -265,7 +265,7 @@
         <div class="status">
           <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
         </div>
-        <Grid encounter={enc} />
+        <MapView encounter={enc} grim={view?.system === "d100"} />
       {:else if view && !view.journal.adventure}
         <div class="lobby">
           <h2>Bienvenue autour de la table</h2>
