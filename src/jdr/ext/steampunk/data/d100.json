@@ -63,7 +63,28 @@
       ]
     }
   },
-  "armor": {},
+  "armor": {
+    "steam-plate": {
+      "protection": 4,
+      "covers": [
+        "head",
+        "torso",
+        "arms",
+        "legs"
+      ],
+      "pressure": 4,
+      "boost": 2
+    },
+    "steam-harness": {
+      "protection": 2,
+      "covers": [
+        "torso",
+        "arms"
+      ],
+      "pressure": 3,
+      "boost": 1
+    }
+  },
   "gear": [
     "shot",
     "cartridges",
@@ -85,7 +106,9 @@
     "flamethrower": 140,
     "galvanic-shield": 120,
     "steam-injector": 90,
-    "steam-cell": 4
+    "steam-cell": 4,
+    "steam-plate": 420,
+    "steam-harness": 160
   },
   "creatures": {},
   "gadgets": {

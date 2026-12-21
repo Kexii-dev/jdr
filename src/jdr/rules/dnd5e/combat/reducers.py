@@ -9,6 +9,7 @@ from jdr.rules.dnd5e.combat.events import (
     EncounterEnded,
     EncounterStarted,
     Moved,
+    PressureChanged,
     ReactionUsed,
     TurnStarted,
     WeaponJammed,
@@ -63,7 +64,7 @@ def _turn(e: TurnStarted, state: GameState) -> GameState:
     return _update(
         state,
         e.combatant_id,
-        movement_left=c.speed,
+        movement_left=c.pace,
         action_used=False,
         bonus_used=False,
         reaction_used=False,
@@ -83,7 +84,7 @@ def _action(e: ActionTaken, state: GameState) -> GameState:
     c = _combatant(state, e.combatant_id)
     changes: dict[str, object] = {"action_used": True}
     if e.action == "dash":
-        changes["movement_left"] = c.movement_left + c.speed
+        changes["movement_left"] = c.movement_left + c.pace
     elif e.action == "dodge":
         changes["conditions"] = c.conditions | {"dodging"}
     elif e.action == "disengage":
@@ -133,3 +134,8 @@ def _jammed(e: WeaponJammed, state: GameState) -> GameState:
     c = _combatant(state, e.combatant_id)
     jammed = c.jammed | {e.weapon} if e.jammed else c.jammed - {e.weapon}
     return _update(state, e.combatant_id, jammed=jammed)
+
+
+@reducer(PressureChanged)
+def _pressure(e: PressureChanged, state: GameState) -> GameState:
+    return _update(state, e.combatant_id, pressure=max(0, e.pressure))

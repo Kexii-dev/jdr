@@ -8,6 +8,7 @@ from jdr.core.grid import Cell, Decor
 from jdr.rules.d100.data import Location
 
 Team = Literal["party", "enemies"]
+DEFLATED_SLOW = 2
 Severity = Literal["light", "grave", "fatal"]
 
 
@@ -47,6 +48,9 @@ class Fighter(BaseModel):
     action_used: bool = False
     aiming: bool = False
     defending: bool = False
+    pressure: int = Field(default=0, description="Rounds de pression de l'armure à vapeur")
+    pressure_max: int = 0
+    boost: int = 0  # Force en plus sous pression
     shield: int = Field(default=0, description="Armure en plus partout (gadget), jusqu'à son tour")
     defended: bool = Field(default=False, description="A déjà paré ou esquivé ce round")
     unloaded: list[str] = Field(default_factory=list, description="Armes à recharger")
@@ -65,8 +69,23 @@ class Fighter(BaseModel):
         return self.weapon not in self.unloaded and self.weapon not in self.jammed
 
     @property
+    def deflated(self) -> bool:
+        """Armure à vapeur sans pression : lourde et lente."""
+        return self.pressure_max > 0 and self.pressure <= 0
+
+    @property
+    def pace(self) -> int:
+        """Cases par déplacement : une armure à vapeur à plat en coûte deux."""
+        return max(1, self.speed - (DEFLATED_SLOW if self.deflated else 0))
+
+    @property
+    def might(self) -> int:
+        """Bonus de Force, plus la poussée de l'armure sous pression."""
+        return self.str_bonus + (self.boost if self.pressure > 0 else 0)
+
+    @property
     def moves_left(self) -> int:
-        return max(0, self.speed - self.moved)
+        return max(0, self.pace - self.moved)
 
 
 class Encounter(BaseModel):

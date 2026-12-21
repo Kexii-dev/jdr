@@ -23,6 +23,7 @@ from jdr.rules.d100.combat.events import (
     EncounterEnded,
     FighterDown,
     Moved,
+    PressureChanged,
     StanceTaken,
     TurnStarted,
 )
@@ -218,6 +219,9 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
         hit=False,
         jammed=out.fiasco and "misfire" in w.qualities,
     )
+    if out.fiasco and a.pressure > 0:
+        # Un fiasco fait aussi lâcher la soupape d'une armure à vapeur.
+        draft.emit(PressureChanged(fighter_id=attacker_id, pressure=0, reason="overheat"))
     if not out.success:
         draft.emit(missed)
         return
@@ -235,7 +239,7 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
             draft.emit(missed)
             return
     location = hit_location(out.roll)
-    strength = a.str_bonus if w.skill == "melee" else 0
+    strength = a.might if w.skill == "melee" else 0
     armor = d.armor.get(location, 0)
     if "penetrating" in w.qualities:
         armor //= 2
@@ -249,6 +253,13 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
     )
     if after <= 0 and damage > 0:
         collapse(draft, d, location, after)
+
+
+def steam_tick(draft: Draft, fid: str) -> None:
+    """Début de tour : l'armure à vapeur perd un round de pression."""
+    f = encounter(draft.state).fighters[fid]
+    if f.pressure > 0 and f.can_act:
+        draft.emit(PressureChanged(fighter_id=fid, pressure=f.pressure - 1))
 
 
 def ammo_left(state: GameState, f: Fighter) -> int | None:
@@ -330,6 +341,7 @@ def advance(draft: Draft, creature_turn: FighterTurn) -> None:
             turn, round_ = 0, round_ + 1
         fid = enc.order[turn]
         draft.emit(TurnStarted(fighter_id=fid, round=round_, turn=turn))
+        steam_tick(draft, fid)
         f = encounter(draft.state).fighters[fid]
         if not f.can_act:
             continue

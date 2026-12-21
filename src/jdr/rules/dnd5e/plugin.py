@@ -486,7 +486,7 @@ class Dnd5eSystem(RuleSystem):
                 combat.move_to(game_id, character_id, (int(msg["x"]), int(msg["y"])))
             case "attack":
                 combat.attack(game_id, character_id, str(msg["target"]))
-            case "dash" | "dodge" | "disengage" | "clear" as action:
+            case "dash" | "dodge" | "disengage" | "clear" | "pressurize" as action:
                 combat.take_action(game_id, character_id, action)
             case "end_turn":
                 combat.end_turn(game_id, character_id)

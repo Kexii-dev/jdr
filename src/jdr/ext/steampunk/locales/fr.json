@@ -28,5 +28,9 @@
   "gadgets.help.flame": "Gadget : un jet de flammes sur un ennemi à {range} cases ou moins.",
   "gadgets.help.shield": "Gadget : un champ galvanique qui protège jusqu'à ton prochain tour.",
   "gadgets.help.medic": "Gadget : une injection de vapeur médicinale, sur toi ou un allié au contact.",
-  "gadgets.help.common": "Brûle une cellule de vapeur ; {fault} % de risque de panne à chaque usage."
+  "gadgets.help.common": "Brûle une cellule de vapeur ; {fault} % de risque de panne à chaque usage.",
+  "d100.items.steam-plate": "Armure à vapeur",
+  "d100.items.steam-harness": "Harnais à vapeur",
+  "dnd5e.items.steam-plate": "Armure à vapeur",
+  "dnd5e.items.steam-harness": "Harnais à vapeur"
 }

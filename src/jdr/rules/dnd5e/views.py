@@ -12,7 +12,13 @@ from jdr.core.zones import zone
 from jdr.i18n import t
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.engine import attack_profiles, in_reach, reachable
-from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Combatant, Encounter, distance
+from jdr.rules.dnd5e.combat.model import (
+    DEFLATED_SLOW,
+    FEET_PER_CELL,
+    Combatant,
+    Encounter,
+    distance,
+)
 from jdr.rules.dnd5e.data import label, srd
 from jdr.rules.dnd5e.features import features_of, usable, uses_label
 from jdr.rules.dnd5e.progression import next_threshold
@@ -51,8 +57,18 @@ def _token(c: Combatant, state: GameState | None) -> View:
         "ac": c.ac,
         "down": c.down,
         "dead": c.dead,
-        "conditions": sorted(c.conditions),
+        "conditions": conditions(c),
     }
+
+
+def conditions(c: Combatant) -> list[str]:
+    """États du combattant, puis ceux de son équipement à vapeur."""
+    out = sorted(c.conditions)
+    if c.pressure_max:
+        out.append(f"Pression {c.pressure}/{c.pressure_max}" if c.pressure else "Armure à plat")
+    if c.shield:
+        out.append(f"Champ galvanique (+{c.shield} CA)")
+    return out
 
 
 def encounter_view(enc: Encounter | None, state: GameState | None = None) -> View | None:
@@ -171,7 +187,13 @@ def _item_note(item_id: str) -> str:
     if (gadget := gadgets("dnd5e").get(item_id)) is not None:
         return help_text(gadget)
     if (armor := data.armor.get(item_id)) is not None:
-        return f"CA +{armor.base_ac}" if armor.category == "shield" else f"CA {armor.base_ac}"
+        note = f"CA +{armor.base_ac}" if armor.category == "shield" else f"CA {armor.base_ac}"
+        if armor.pressure:
+            note += (
+                f", à vapeur : +{armor.boost} dégâts au contact pendant {armor.pressure} rounds"
+                f" par cellule, -{DEFLATED_SLOW} pi à plat"
+            )
+        return note
     return ""
 
 
@@ -267,6 +289,8 @@ def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[Vie
             actions.append(
                 {"id": "attack", "label": "Attaquer", "param": "target", "options": targets}
             )
+        if me.pressure_max and me.pressure < me.pressure_max:
+            actions.append({"id": "pressurize", "label": "Remettre la pression (1 cellule)"})
         if me.jammed:
             names = ", ".join(label("items", w, w) for w in sorted(me.jammed))
             actions.append({"id": "clear", "label": f"Désenrayer : {names}"})
@@ -393,7 +417,7 @@ def player_view(state: GameState, player_id: str) -> View:
         status = None
         if enc is not None and not enc.over and c.character_id in enc.combatants:
             me = enc.combatants[c.character_id]
-            status = {"hp": me.hp, "hp_max": me.hp_max, "conditions": sorted(me.conditions)}
+            status = {"hp": me.hp, "hp_max": me.hp_max, "conditions": conditions(me)}
             if enc.active.combatant_id == me.combatant_id and me.can_act:
                 actions = _combat_actions(state, enc, me)
                 radius = attack_radius(enc, me, state)

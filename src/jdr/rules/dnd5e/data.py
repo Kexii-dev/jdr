@@ -69,6 +69,8 @@ class ArmorData(_Data):
     stealth_disadvantage: bool
     weight: float
     cost_gp: float
+    pressure: int = 0  # armure à vapeur : rounds de pression d'une cellule
+    boost: int = 0  # dégâts en plus au corps à corps tant qu'elle est sous pression
 
 
 class GearData(_Data):

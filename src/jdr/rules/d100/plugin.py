@@ -372,7 +372,7 @@ class D100System(RuleSystem):
                 combat.move_to(game_id, character_id, (int(msg["x"]), int(msg["y"])))
             case "attack":
                 combat.attack(game_id, character_id, str(msg["target"]))
-            case "aim" | "defend" | "run" | "reload" as stance:
+            case "aim" | "defend" | "run" | "reload" | "pressurize" as stance:
                 combat.stance(game_id, character_id, stance)
             case "draw":
                 combat.draw(game_id, character_id, str(msg.get("weapon", "")))

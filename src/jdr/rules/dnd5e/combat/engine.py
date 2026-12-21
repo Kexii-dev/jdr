@@ -20,6 +20,7 @@ from jdr.rules.dnd5e.combat.events import (
     DeathSaveMade,
     EncounterEnded,
     Moved,
+    PressureChanged,
     ReactionUsed,
     TurnStarted,
     WeaponJammed,
@@ -272,6 +273,8 @@ def resolve_attack(
         opportunity=opportunity,
     )
     draft.emit(made)
+    if natural == 1 and a.pressure > 0:
+        draft.emit(PressureChanged(combatant_id=attacker_id, pressure=0, reason="overheat"))
     if natural == 1 and p.misfire:
         draft.emit(WeaponJammed(combatant_id=attacker_id, weapon=p.weapon))
     if hit:
@@ -280,7 +283,10 @@ def resolve_attack(
             count, sides = dice.split("d")
             dice = f"{2 * int(count or 1)}d{sides}"
         rolled = 0 if dice == "0" else draft.roll(attacker_id, dice, reason="dégâts").total
-        apply_damage(draft, target_id, max(0, rolled + p.damage_bonus), p.damage_type, critical)
+        # Une armure à vapeur sous pression appuie les coups au corps à corps.
+        steam = a.boost if a.pressure > 0 and p.kind == "melee" else 0
+        damage = max(0, rolled + p.damage_bonus + steam)
+        apply_damage(draft, target_id, damage, p.damage_type, critical)
         check_end(draft)
     return made
 
@@ -411,6 +417,10 @@ def death_save(draft: Draft, c: Combatant) -> None:
 
 
 def start_turn(draft: Draft, combatant_id: str, round_: int) -> None:
+    c = encounter(draft.state).combatants[combatant_id]
+    if c.pressure > 0 and c.can_act:
+        # L'armure à vapeur perd un round de pression (avant de compter le mouvement).
+        draft.emit(PressureChanged(combatant_id=combatant_id, pressure=c.pressure - 1))
     draft.emit(TurnStarted(combatant_id=combatant_id, round=round_))
     c = encounter(draft.state).combatants[combatant_id]
     if c.kind == "pc" and not c.dead and c.hp <= 0 and "stable" not in c.conditions:

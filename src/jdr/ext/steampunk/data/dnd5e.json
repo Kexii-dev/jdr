@@ -88,7 +88,36 @@
       "misfire": true
     }
   },
-  "armor": [],
+  "armor": [
+    {
+      "id": "steam-plate",
+      "name": "Steam Plate",
+      "category": "heavy",
+      "base_ac": 17,
+      "add_dex": false,
+      "max_dex": null,
+      "strength": 15,
+      "stealth_disadvantage": true,
+      "weight": 80,
+      "cost_gp": 1200,
+      "pressure": 4,
+      "boost": 2
+    },
+    {
+      "id": "steam-harness",
+      "name": "Steam Harness",
+      "category": "medium",
+      "base_ac": 14,
+      "add_dex": true,
+      "max_dex": 2,
+      "strength": null,
+      "stealth_disadvantage": true,
+      "weight": 25,
+      "cost_gp": 400,
+      "pressure": 3,
+      "boost": 1
+    }
+  ],
   "gear": [
     {
       "id": "flamethrower",

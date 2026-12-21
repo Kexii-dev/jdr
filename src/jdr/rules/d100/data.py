@@ -42,6 +42,8 @@ class Weapon(_Data):
 class Armor(_Data):
     protection: int
     covers: list[Location]
+    pressure: int = 0  # armure à vapeur : rounds de pression d'une cellule
+    boost: int = 0  # bonus de Force tant qu'elle est sous pression
 
 
 class Creature(_Data):

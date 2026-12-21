@@ -37,7 +37,7 @@ class StanceTaken(Event):
     """Action sans attaque : viser, se défendre, courir."""
 
     fighter_id: str
-    stance: Literal["aim", "defend", "run", "reload"]
+    stance: Literal["aim", "defend", "run", "reload", "pressurize"]
 
 
 @register_event("d100.attack_resolved")
@@ -78,3 +78,12 @@ class WeaponDrawn(Event):
 
     fighter_id: str
     weapon: str
+
+
+@register_event("d100.pressure_changed")
+class PressureChanged(Event):
+    """Pression d'une armure à vapeur : baisse à chaque tour, surchauffe, recharge."""
+
+    fighter_id: str
+    pressure: int
+    reason: Literal["tick", "overheat", "refill"] = "tick"

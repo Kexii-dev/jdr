@@ -9,6 +9,7 @@ from jdr.rules.d100.combat.events import (
     EncounterStarted,
     FighterDown,
     Moved,
+    PressureChanged,
     StanceTaken,
     TurnStarted,
     WeaponDrawn,
@@ -81,11 +82,13 @@ def _(e: StanceTaken, state: GameState) -> GameState:
         changes["aiming"] = True
     elif e.stance == "defend":
         changes["defending"] = True
+    elif e.stance == "pressurize":
+        pass  # la pression revient avec PressureChanged
     elif e.stance == "reload":
         changes["unloaded"] = [w for w in f.unloaded if w != f.weapon]
         changes["jammed"] = [w for w in f.jammed if w != f.weapon]
     else:
-        changes["moved"] = f.moved - f.speed  # une seconde fois sa vitesse
+        changes["moved"] = f.moved - f.pace  # une seconde fois sa vitesse
     return _fighter(state, e.fighter_id, **changes)
 
 
@@ -136,3 +139,8 @@ def _(e: EncounterEnded, state: GameState) -> GameState:
 @reducer(WeaponDrawn)
 def _(e: WeaponDrawn, state: GameState) -> GameState:
     return _fighter(state, e.fighter_id, weapon=e.weapon)
+
+
+@reducer(PressureChanged)
+def _(e: PressureChanged, state: GameState) -> GameState:
+    return _fighter(state, e.fighter_id, pressure=max(0, e.pressure))

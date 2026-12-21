@@ -11,7 +11,7 @@ from jdr.i18n import t
 from jdr.rules.d100.abilities import remaining, talents_of, uses_label
 from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.engine import ammo_left, reachable, targets, weapon_of
-from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
+from jdr.rules.d100.combat.model import DEFLATED_SLOW, Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
 from jdr.rules.d100.progression import CHARACTERISTIC_STEP, characteristic_cost, skill_cost
@@ -53,8 +53,18 @@ def _token(f: Fighter, state: GameState) -> View:
         "summary": f"{max(0, f.wounds)}/{f.wounds_max} blessures · armure {armor}",
         "down": f.down,
         "dead": f.dead,
-        "conditions": [i.name for i in f.injuries],
+        "conditions": _conditions(f),
     }
+
+
+def _conditions(f: Fighter) -> list[str]:
+    """Séquelles, puis l'état de l'équipement à vapeur."""
+    out = [i.name for i in f.injuries]
+    if f.pressure_max:
+        out.append(f"Pression {f.pressure}/{f.pressure_max}" if f.pressure else "Armure à plat")
+    if f.shield:
+        out.append(f"Champ galvanique (+{f.shield})")
+    return out
 
 
 def encounter_view(enc: Encounter | None, state: GameState) -> View | None:
@@ -90,6 +100,8 @@ def _actions(enc: Encounter, me: Fighter, state: GameState) -> list[View]:
             actions.append(
                 {"id": "attack", "label": f"Attaquer{shots}", "param": "target", "options": foes}
             )
+        if me.pressure_max and me.pressure < me.pressure_max:
+            actions.append({"id": "pressurize", "label": "Remettre la pression (1 cellule)"})
         actions += [
             {"id": "aim", "label": "Viser (+10)"},
             {"id": "defend", "label": "En garde (+20)"},
@@ -189,7 +201,13 @@ def _item_help(item_id: str) -> str | None:
             {"head": "tête", "torso": "torse", "arms": "bras", "legs": "jambes"}[z]
             for z in a.covers
         )
-        return f"Armure : protège de {a.protection} ({zones})."
+        steam = ""
+        if a.pressure:
+            steam = (
+                f" À vapeur : +{a.boost} en Force pendant {a.pressure} rounds par cellule,"
+                f" -{DEFLATED_SLOW} cases de déplacement à plat."
+            )
+        return f"Armure : protège de {a.protection} ({zones}).{steam}"
     if (g := gadgets("d100").get(item_id)) is not None:
         return help_text(g)
     return None
@@ -519,7 +537,7 @@ def player_view(state: GameState, player_id: str) -> View:
             status = {
                 "hp": max(0, me.wounds),
                 "hp_max": me.wounds_max,
-                "conditions": [i.name for i in me.injuries],
+                "conditions": _conditions(me),
                 "unit": "blessures",
             }
             if enc.active.fighter_id == me.fighter_id and me.can_act:
