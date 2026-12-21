@@ -1,0 +1,9 @@
+{
+  "universe_id": "hautevoile",
+  "title": "Les Cieux de Hautevoile",
+  "rules_system": "dnd5e",
+  "extensions": [
+    "steampunk"
+  ],
+  "lore": "lore"
+}

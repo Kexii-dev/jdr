@@ -32,5 +32,12 @@
   "d100.items.steam-plate": "Armure à vapeur",
   "d100.items.steam-harness": "Harnais à vapeur",
   "dnd5e.items.steam-plate": "Armure à vapeur",
-  "dnd5e.items.steam-harness": "Harnais à vapeur"
+  "dnd5e.items.steam-harness": "Harnais à vapeur",
+  "d100.creatures.clockwork-guard": "Automate de garde",
+  "d100.creatures.rifle-automaton": "Automate fusilier",
+  "d100.creatures.factory-thug": "Nervi d'usine",
+  "d100.creatures.steam-walker": "Marcheur à vapeur",
+  "d100.creatures.war-carriage": "Fourgon blindé",
+  "d100.items.piston": "Bras-piston",
+  "d100.items.volley-gun": "Canon à répétition"
 }

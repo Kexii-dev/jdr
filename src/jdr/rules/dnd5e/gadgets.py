@@ -12,7 +12,7 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.combat.engine import apply_damage
 from jdr.rules.dnd5e.combat.events import ActionTaken
-from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, distance
+from jdr.rules.dnd5e.combat.model import FEET_PER_CELL
 from jdr.rules.dnd5e.combat.reducers import _update
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import CheckMade, Healed, ItemRemoved
@@ -71,9 +71,9 @@ def _use(draft: Draft, cid: str, item_id: str, target_id: str) -> None:
         if gadget.effect == "flame":
             if target is None or target.team == me.team or target.dead:
                 raise CommandError("Choisis un ennemi.")
-            if distance(me.pos, target.pos) > gadget.range * FEET_PER_CELL:
+            if me.feet_to(target) > gadget.range * FEET_PER_CELL:
                 raise CommandError(f"{target.name} est trop loin ({gadget.range} cases au plus).")
-        far = target is not None and distance(me.pos, target.pos) > FEET_PER_CELL
+        far = target is not None and me.feet_to(target) > FEET_PER_CELL
         if gadget.effect == "medic" and far:
             raise CommandError("Il faut être au contact pour soigner.")
     else:

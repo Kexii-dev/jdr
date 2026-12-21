@@ -149,7 +149,235 @@
     }
   ],
   "consumables": [],
-  "monsters": [],
+  "monsters": [
+    {
+      "id": "clockwork-soldier",
+      "name": "Soldat mécanique",
+      "size": "medium",
+      "creature_type": "construct",
+      "ac": 15,
+      "hp": 22,
+      "hit_dice": "4d8 + 4",
+      "speed": 25,
+      "abilities": {
+        "str": 14,
+        "dex": 10,
+        "con": 13,
+        "int": 3,
+        "wis": 10,
+        "cha": 1
+      },
+      "initiative": 0,
+      "cr": 0.5,
+      "xp": 100,
+      "actions": [
+        {
+          "id": "slam",
+          "name": "Slam",
+          "kind": "action",
+          "attack": "melee",
+          "to_hit": 4,
+          "reach": 5,
+          "normal_range": null,
+          "long_range": null,
+          "damage": "1d8 + 2",
+          "damage_type": "bludgeoning",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "id": "rifle-automaton",
+      "name": "Automate fusilier",
+      "size": "medium",
+      "creature_type": "construct",
+      "ac": 14,
+      "hp": 18,
+      "hit_dice": "4d8",
+      "speed": 25,
+      "abilities": {
+        "str": 12,
+        "dex": 14,
+        "con": 11,
+        "int": 3,
+        "wis": 12,
+        "cha": 1
+      },
+      "initiative": 2,
+      "cr": 0.5,
+      "xp": 100,
+      "actions": [
+        {
+          "id": "bayonet",
+          "name": "Bayonet",
+          "kind": "action",
+          "attack": "melee",
+          "to_hit": 3,
+          "reach": 5,
+          "normal_range": null,
+          "long_range": null,
+          "damage": "1d6 + 1",
+          "damage_type": "piercing",
+          "description": ""
+        },
+        {
+          "id": "rifle",
+          "name": "Rifle",
+          "kind": "action",
+          "attack": "ranged",
+          "to_hit": 4,
+          "reach": null,
+          "normal_range": 80,
+          "long_range": 240,
+          "damage": "1d10 + 2",
+          "damage_type": "piercing",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "id": "sky-pirate",
+      "name": "Pirate du ciel",
+      "size": "medium",
+      "creature_type": "humanoid",
+      "ac": 13,
+      "hp": 16,
+      "hit_dice": "3d8 + 3",
+      "speed": 30,
+      "abilities": {
+        "str": 11,
+        "dex": 15,
+        "con": 12,
+        "int": 10,
+        "wis": 10,
+        "cha": 12
+      },
+      "initiative": 2,
+      "cr": 0.5,
+      "xp": 100,
+      "actions": [
+        {
+          "id": "cutlass",
+          "name": "Cutlass",
+          "kind": "action",
+          "attack": "melee",
+          "to_hit": 4,
+          "reach": 5,
+          "normal_range": null,
+          "long_range": null,
+          "damage": "1d6 + 2",
+          "damage_type": "slashing",
+          "description": ""
+        },
+        {
+          "id": "pistol",
+          "name": "Pistol",
+          "kind": "action",
+          "attack": "ranged",
+          "to_hit": 4,
+          "reach": null,
+          "normal_range": 30,
+          "long_range": 90,
+          "damage": "1d10 + 2",
+          "damage_type": "piercing",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "id": "brass-walker",
+      "name": "Marcheur de laiton",
+      "size": "large",
+      "creature_type": "construct",
+      "ac": 16,
+      "hp": 45,
+      "hit_dice": "6d10 + 12",
+      "speed": 30,
+      "abilities": {
+        "str": 18,
+        "dex": 8,
+        "con": 15,
+        "int": 3,
+        "wis": 10,
+        "cha": 1
+      },
+      "initiative": -1,
+      "cr": 2,
+      "xp": 450,
+      "actions": [
+        {
+          "id": "piston",
+          "name": "Piston Arm",
+          "kind": "action",
+          "attack": "melee",
+          "to_hit": 6,
+          "reach": 5,
+          "normal_range": null,
+          "long_range": null,
+          "damage": "2d8 + 4",
+          "damage_type": "bludgeoning",
+          "description": ""
+        }
+      ],
+      "footprint": [
+        2,
+        2
+      ]
+    },
+    {
+      "id": "armored-carriage",
+      "name": "Fourgon blindé",
+      "size": "huge",
+      "creature_type": "construct",
+      "ac": 17,
+      "hp": 60,
+      "hit_dice": "8d12 + 8",
+      "speed": 30,
+      "abilities": {
+        "str": 18,
+        "dex": 8,
+        "con": 13,
+        "int": 1,
+        "wis": 10,
+        "cha": 1
+      },
+      "initiative": -1,
+      "cr": 3,
+      "xp": 700,
+      "actions": [
+        {
+          "id": "ram",
+          "name": "Ram",
+          "kind": "action",
+          "attack": "melee",
+          "to_hit": 6,
+          "reach": 5,
+          "normal_range": null,
+          "long_range": null,
+          "damage": "2d10 + 4",
+          "damage_type": "bludgeoning",
+          "description": ""
+        },
+        {
+          "id": "volley-gun",
+          "name": "Volley Gun",
+          "kind": "action",
+          "attack": "ranged",
+          "to_hit": 5,
+          "reach": null,
+          "normal_range": 60,
+          "long_range": 180,
+          "damage": "2d8 + 2",
+          "damage_type": "piercing",
+          "description": ""
+        }
+      ],
+      "footprint": [
+        3,
+        2
+      ]
+    }
+  ],
   "gadgets": {
     "flamethrower": {
       "effect": "flame",
@@ -167,6 +395,55 @@
       "effect": "medic",
       "power": "1d8+2",
       "fault": 10
+    }
+  },
+  "pregen_kits": {
+    "aria": {
+      "give": [
+        [
+          "steam-harness",
+          1
+        ],
+        [
+          "pistol",
+          1
+        ],
+        [
+          "firearm-bullets",
+          20
+        ],
+        [
+          "steam-cell",
+          3
+        ]
+      ],
+      "equip": [
+        "steam-harness",
+        "pistol"
+      ]
+    },
+    "brann": {
+      "give": [
+        [
+          "steam-revolver",
+          1
+        ],
+        [
+          "firearm-bullets",
+          20
+        ],
+        [
+          "flamethrower",
+          1
+        ],
+        [
+          "steam-cell",
+          2
+        ]
+      ],
+      "equip": [
+        "steam-revolver"
+      ]
     }
   }
 }

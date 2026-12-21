@@ -1,5 +1,6 @@
 """Personnages prêts à jouer pour le système d100."""
 
+from jdr.ext import pregen_kit
 from jdr.rules.d100.commands import D100, build_spec
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.state import system_state
@@ -54,3 +55,8 @@ def create_pregens(rules: D100, game_id: str) -> None:
         for item in voc.equip:
             rules.equip(game_id, cid, item)
         give_money(rules.service, game_id, cid, STARTING_MONEY, "bourse de départ")
+        give, equip = pregen_kit(rules.service.load(game_id), "d100", cid)
+        for item, qty in give:
+            rules.give_item(game_id, cid, item, qty)
+        for item in equip:
+            rules.equip(game_id, cid, item)

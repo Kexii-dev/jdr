@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
-from jdr.core.grid import Decor, MapSpec
+from jdr.core.grid import Decor, MapSpec, place
 from jdr.core.state import GameState
 from jdr.rules.d100.abilities import TALENTS
 from jdr.rules.d100.combat import reducers as _reducers  # noqa: F401
@@ -582,9 +582,8 @@ class D100System(RuleSystem):
                 FighterSpec(fighter_id=c.character_id, character_id=c.character_id, pos=pos)
                 for c, pos in zip(party, battle.party_spawns, strict=False)
             ]
-            spawns = iter(battle.enemy_spawns)
             names: dict[str, str] = {}
-            n = 0
+            foes: list[tuple[str, str]] = []
             for g in args.creatures:
                 if g.creature_id not in catalog().creatures:
                     raise CommandError(
@@ -593,15 +592,18 @@ class D100System(RuleSystem):
                 base = g.name or label("creatures", g.creature_id)
                 names[g.creature_id] = base
                 for i in range(g.count):
-                    n += 1
-                    specs.append(
-                        FighterSpec(
-                            fighter_id=f"m{n}",
-                            creature_id=g.creature_id,
-                            name=f"{base} {i + 1}" if g.count > 1 else base,
-                            pos=next(spawns),
-                        )
-                    )
+                    foes.append((g.creature_id, f"{base} {i + 1}" if g.count > 1 else base))
+            try:
+                spots = place(
+                    battle.enemy_spawns,
+                    [catalog().creatures[cid].size for cid, _ in foes],
+                    battle.spec,
+                    taken=[s.pos for s in specs],
+                )
+            except ValueError as e:
+                raise CommandError(str(e)) from e
+            for n, ((cid, name), pos) in enumerate(zip(foes, spots, strict=True), start=1):
+                specs.append(FighterSpec(fighter_id=f"m{n}", creature_id=cid, name=name, pos=pos))
             enc = Combat(ctx.service).start(ctx.game_id, battle.spec, specs, names)
             order = ", ".join(enc.fighters[f].name for f in enc.order)
             status = "terminé" if enc.over else f"au tour de {enc.active.name}"

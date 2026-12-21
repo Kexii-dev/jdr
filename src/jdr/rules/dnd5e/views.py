@@ -52,6 +52,8 @@ def _token(c: Combatant, state: GameState | None) -> View:
         "team": c.team,
         "x": c.pos[0],
         "y": c.pos[1],
+        "w": c.w,
+        "h": c.h,
         "hp": c.hp,
         "hp_max": c.hp_max,
         "ac": c.ac,
@@ -272,7 +274,7 @@ def _foes_within(enc: Encounter | None, cid: str, cells: int) -> list[dict[str, 
     return [
         {"value": o.combatant_id, "label": o.name}
         for o in enc.enemies_of(me)
-        if distance(me.pos, o.pos) <= cells * FEET_PER_CELL
+        if me.feet_to(o) <= cells * FEET_PER_CELL
     ]
 
 

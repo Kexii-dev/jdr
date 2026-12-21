@@ -1,0 +1,722 @@
+{
+  "adventure_id": "vol-de-l-astrolabe",
+  "universe_id": "hautevoile",
+  "title": "Le vol de l'Astrolabe",
+  "pitch": "À Hautevoile, la cité qui flotte sur les nuages, des pirates du ciel ont volé la boussole qui la maintient en l'air.",
+  "players": "2 à 4 personnages débutants",
+  "first_scene": "quais",
+  "scenes": [
+    {
+      "scene_id": "quais",
+      "title": "Les quais du ciel",
+      "brief": "quais",
+      "next": [
+        "atelier"
+      ],
+      "maps": [
+        {
+          "map_id": "quais",
+          "description": "Le quai d'amarrage n° 7, en plein ciel : 12 cases sur 8. Le vide borde le nord et le sud (infranchissable), le dirigeable *Libellule* est amarré à l'est. Caisses et tonneaux de cargaison au milieu, une passerelle (porte) mène au pont du navire. Le groupe arrive par l'ouest, depuis la ville.",
+          "width": 12,
+          "height": 8,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              11,
+              1
+            ],
+            [
+              11,
+              2
+            ],
+            [
+              11,
+              5
+            ],
+            [
+              11,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              7
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              10,
+              7
+            ],
+            [
+              11,
+              7
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "crate",
+              "at": [
+                4,
+                1
+              ]
+            },
+            {
+              "kind": "crate",
+              "at": [
+                4,
+                2
+              ]
+            },
+            {
+              "kind": "barrel",
+              "at": [
+                5,
+                2
+              ]
+            },
+            {
+              "kind": "door",
+              "at": [
+                10,
+                2
+              ]
+            },
+            {
+              "kind": "sack",
+              "at": [
+                3,
+                4
+              ]
+            },
+            {
+              "kind": "sack",
+              "at": [
+                4,
+                4
+              ]
+            },
+            {
+              "kind": "barrel",
+              "at": [
+                4,
+                5
+              ]
+            },
+            {
+              "kind": "rocks",
+              "at": [
+                7,
+                5
+              ]
+            },
+            {
+              "kind": "banner",
+              "at": [
+                4,
+                6
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              9,
+              1
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              9,
+              3
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              10,
+              5
+            ],
+            [
+              10,
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "atelier",
+      "title": "L'atelier de maître Orféo",
+      "brief": "atelier",
+      "next": [
+        "hangar"
+      ],
+      "maps": [
+        {
+          "map_id": "atelier",
+          "description": "L'atelier de maître Orféo : 10 cases sur 8, murs tout autour sauf la porte au sud-ouest (1,7). Établis, enclumes et étagères pleines de pièces. Les soldats mécaniques sont rangés au fond, au nord-est. La cage de l'Astrolabe (un coffre) est au centre.",
+          "width": 10,
+          "height": 8,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              9,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              9,
+              3
+            ],
+            [
+              0,
+              4
+            ],
+            [
+              9,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              9,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              9,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              7
+            ],
+            [
+              9,
+              7
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "shelf",
+              "at": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "table",
+              "at": [
+                4,
+                1
+              ]
+            },
+            {
+              "kind": "shelf",
+              "at": [
+                1,
+                2
+              ]
+            },
+            {
+              "kind": "anvil",
+              "at": [
+                1,
+                3
+              ]
+            },
+            {
+              "kind": "chest",
+              "at": [
+                4,
+                3
+              ]
+            },
+            {
+              "kind": "table",
+              "at": [
+                6,
+                5
+              ]
+            },
+            {
+              "kind": "anvil",
+              "at": [
+                7,
+                5
+              ]
+            },
+            {
+              "kind": "stool",
+              "at": [
+                5,
+                6
+              ]
+            },
+            {
+              "kind": "door",
+              "at": [
+                1,
+                7
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              6,
+              1
+            ],
+            [
+              7,
+              1
+            ],
+            [
+              7,
+              3
+            ],
+            [
+              6,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "scene_id": "hangar",
+      "title": "Le hangar du Grand Treuil",
+      "brief": "hangar",
+      "next": [],
+      "ending": true,
+      "maps": [
+        {
+          "map_id": "hangar",
+          "description": "Le hangar du Grand Treuil, au sommet de la tour : 12 cases sur 9, murs tout autour, porte à l'ouest (0,4). Le marcheur de laiton (2×2) garde le fond ; le canot volant des pirates est amarré à l'est, contre la grande baie ouverte. Caisses, tonneaux et un treuil (enclume).",
+          "width": 12,
+          "height": 9,
+          "walls": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              11,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              11,
+              2
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              11,
+              3
+            ],
+            [
+              11,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              0,
+              8
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              8
+            ],
+            [
+              3,
+              8
+            ],
+            [
+              4,
+              8
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              7,
+              8
+            ],
+            [
+              8,
+              8
+            ],
+            [
+              9,
+              8
+            ],
+            [
+              10,
+              8
+            ],
+            [
+              11,
+              8
+            ]
+          ],
+          "decor": [
+            {
+              "kind": "crate",
+              "at": [
+                6,
+                1
+              ]
+            },
+            {
+              "kind": "barrel",
+              "at": [
+                4,
+                3
+              ]
+            },
+            {
+              "kind": "door",
+              "at": [
+                0,
+                4
+              ]
+            },
+            {
+              "kind": "anvil",
+              "at": [
+                6,
+                4
+              ]
+            },
+            {
+              "kind": "crate",
+              "at": [
+                5,
+                6
+              ]
+            }
+          ],
+          "party_spawns": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "enemy_spawns": [
+            [
+              9,
+              2
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              7,
+              6
+            ],
+            [
+              9,
+              7
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

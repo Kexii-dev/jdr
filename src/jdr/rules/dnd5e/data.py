@@ -129,6 +129,7 @@ class MonsterData(_Data):
     cr: float | None
     xp: int | None
     actions: list[MonsterAction]
+    footprint: tuple[int, int] | None = None  # cases occupées (machines, véhicules)
 
 
 def _load[D: _Data](name: str, model: type[D], folder: str = "srd52") -> dict[str, D]:

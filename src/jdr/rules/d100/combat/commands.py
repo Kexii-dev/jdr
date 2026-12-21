@@ -99,6 +99,8 @@ def _creature(spec: FighterSpec, name: str) -> Fighter:
         kind="creature",
         ref=spec.creature_id or "",
         pos=spec.pos,
+        w=m.size[0],
+        h=m.size[1],
         wounds=m.wounds,
         wounds_max=m.wounds,
         armor=dict.fromkeys(("head", "torso", "arms", "legs"), m.armor),
@@ -145,16 +147,16 @@ class Combat:
             seen: set[Cell] = set()
             fighters: list[Fighter] = []
             for spec in specs:
-                x, y = spec.pos
-                if not (0 <= x < battle_map.width and 0 <= y < battle_map.height):
-                    raise CommandError("Position hors de la carte.")
-                if spec.pos in blocked or spec.pos in seen:
-                    raise CommandError("Position occupée.")
-                seen.add(spec.pos)
                 if spec.character_id is not None:
                     f = _pc(draft.state, spec)
                 else:
                     f = _creature(spec, names.get(spec.creature_id or "", spec.fighter_id))
+                for x, y in f.cells:
+                    if not (0 <= x < battle_map.width and 0 <= y < battle_map.height):
+                        raise CommandError("Position hors de la carte.")
+                    if (x, y) in blocked or (x, y) in seen:
+                        raise CommandError("Position occupée.")
+                    seen.add((x, y))
                 roll = draft.roll(f.fighter_id, "1d10", reason="initiative").total
                 fighters.append(f.model_copy(update={"initiative": f.initiative + roll}))
             order = [

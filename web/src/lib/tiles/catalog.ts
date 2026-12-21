@@ -9,7 +9,8 @@ export const ROWS = 11;
 
 /** Monstres du SRD vers les sprites de la planche (repli : brigand encapuchonné). */
 export const MONSTERS: [RegExp, number][] = [
-  [/goblin|bandit|thug/, 112],
+  [/clockwork|automaton|walker|carriage/, 97],
+  [/goblin|bandit|thug|pirate/, 112],
   [/orc|hobgoblin|cultist|zealot|bugbear/, 111],
   [/ooze|slime|jelly|pudding/, 108],
   [/ogre|troll|giant|cyclops|lurker/, 109],
