@@ -22,10 +22,12 @@ from jdr.rules.dnd5e.combat.events import (
     Moved,
     ReactionUsed,
     TurnStarted,
+    WeaponJammed,
 )
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encounter, distance
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
+from jdr.rules.dnd5e.events import ItemRemoved
 from jdr.rules.dnd5e.progression import xp_events
 from jdr.rules.dnd5e.rules import modifier
 from jdr.rules.dnd5e.state import system_state
@@ -48,6 +50,8 @@ class AttackProfile:
     reach: int = 5
     normal_range: int | None = None
     long_range: int | None = None
+    ammo: str | None = None  # munition consommée à chaque tir
+    misfire: bool = False  # s'enraye sur un 1 naturel
 
 
 def _split_damage(expression: str) -> tuple[str, int]:
@@ -89,7 +93,9 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
     out = []
     for item in pc.inventory.values():
         w = data.weapons.get(item.item_id)
-        if w is None or not item.equipped or w.damage is None:
+        if w is None or not item.equipped or w.damage is None or w.id in c.jammed:
+            continue
+        if w.ammo is not None and not _has(pc, w.ammo):
             continue
         if w.kind == "ranged":
             ability = "dex"
@@ -113,6 +119,8 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
                 reach=reach,
                 normal_range=w.normal_range,
                 long_range=w.long_range,
+                ammo=w.ammo,
+                misfire=w.misfire,
             )
         )
     mod = pc.mod("str")
@@ -122,6 +130,11 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
         )
     )
     return out
+
+
+def _has(pc: object, item_id: str) -> bool:
+    item = getattr(pc, "inventory", {}).get(item_id)
+    return item is not None and item.quantity > 0
 
 
 def profiles(draft: Draft, c: Combatant) -> list[AttackProfile]:
@@ -234,6 +247,8 @@ def resolve_attack(
     if "unconscious" in t.conditions:
         adv = True
     expr = "1d20" if adv == dis else ("2d20kh1" if adv else "2d20kl1")
+    if p.ammo is not None and a.kind == "pc":
+        draft.emit(ItemRemoved(character_id=a.ref, item_id=p.ammo))
     natural = draft.roll(attacker_id, expr, reason=f"attaque:{p.weapon}").total
     total = natural + p.to_hit
     critical = natural == 20 or (
@@ -253,6 +268,8 @@ def resolve_attack(
         opportunity=opportunity,
     )
     draft.emit(made)
+    if natural == 1 and p.misfire:
+        draft.emit(WeaponJammed(combatant_id=attacker_id, weapon=p.weapon))
     if hit:
         dice = p.dice
         if critical and dice != "0":

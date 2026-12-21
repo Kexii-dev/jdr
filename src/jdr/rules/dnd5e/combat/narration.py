@@ -11,6 +11,7 @@ from jdr.rules.dnd5e.combat.events import (
     EncounterStarted,
     Moved,
     TurnStarted,
+    WeaponJammed,
 )
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.data import label
@@ -18,7 +19,12 @@ from jdr.rules.dnd5e.events import Healed, LevelGained, XpGained
 from jdr.rules.dnd5e.features import FEATURES
 
 CONDITIONS = {"dead": "meurt", "unconscious": "tombe inconscient", "stable": "est stabilisé"}
-ACTIONS = {"dash": "fonce", "dodge": "se met en garde", "disengage": "se désengage"}
+ACTIONS = {
+    "dash": "fonce",
+    "dodge": "se met en garde",
+    "disengage": "se désengage",
+    "clear": "remet son arme en état",
+}
 
 
 def name(enc: Encounter, cid: str) -> str:
@@ -44,6 +50,9 @@ def narrate(enc: Encounter, e: Event) -> str | None:
                 f"  {name(enc, e.attacker_id)} : {quoi} sur {name(enc, e.target_id)} "
                 f"({arme}) {e.natural}{e.bonus:+d} = {e.total} contre CA {e.target_ac}, {issue}"
             )
+        case WeaponJammed() if e.jammed:
+            arme = label("items", e.weapon, e.weapon)
+            return f"    {arme} de {name(enc, e.combatant_id)} s'enraye !"
         case DamageDealt() if e.amount >= 0:
             return f"    {e.amount} dégâts, {name(enc, e.target_id)} à {e.hp_after} PV"
         case DamageDealt():

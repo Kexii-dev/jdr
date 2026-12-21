@@ -34,7 +34,7 @@ class Moved(Event):
 @register_event("dnd5e.action_taken")
 class ActionTaken(Event):
     combatant_id: str
-    action: Literal["attack", "dash", "dodge", "disengage"]
+    action: Literal["attack", "dash", "dodge", "disengage", "clear"]
 
 
 @register_event("dnd5e.attack_made")
@@ -49,6 +49,15 @@ class AttackMade(Event):
     hit: bool
     critical: bool
     opportunity: bool = False
+
+
+@register_event("dnd5e.weapon_jammed")
+class WeaponJammed(Event):
+    """Une arme s'enraye (1 naturel) ; `jammed=False` : elle est remise en état."""
+
+    combatant_id: str
+    weapon: str
+    jammed: bool = True
 
 
 @register_event("dnd5e.damage_dealt")

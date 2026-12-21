@@ -12,5 +12,9 @@
   "d100.help.qualities.reload": "à recharger après chaque tir (une action)",
   "d100.help.qualities.misfire": "s'enraye sur un fiasco (double raté) : une action pour la remettre en état",
   "d100.help.qualities.penetrating": "perce l'armure (protection divisée par deux)",
-  "d100.help.qualities.spread": "gerbe de plombs : +20 pour toucher"
+  "d100.help.qualities.spread": "gerbe de plombs : +20 pour toucher",
+  "dnd5e.items.steam-revolver": "Revolver à vapeur",
+  "dnd5e.items.blunderbuss": "Tromblon",
+  "dnd5e.items.sawblade": "Lame-scie",
+  "dnd5e.items.wrench": "Clé à molette"
 }

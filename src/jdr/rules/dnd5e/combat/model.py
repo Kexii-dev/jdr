@@ -32,6 +32,7 @@ class Combatant(BaseModel):
     speed: int
     initiative: int = 0
     conditions: frozenset[str] = frozenset()
+    jammed: frozenset[str] = Field(default=frozenset(), description="Armes enrayées")
     movement_left: int = 0
     action_used: bool = False
     bonus_used: bool = False

@@ -231,6 +231,9 @@ def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[Vie
             actions.append(
                 {"id": "attack", "label": "Attaquer", "param": "target", "options": targets}
             )
+        if me.jammed:
+            names = ", ".join(label("items", w, w) for w in sorted(me.jammed))
+            actions.append({"id": "clear", "label": f"Désenrayer : {names}"})
         actions += [
             {"id": "dash", "label": "Foncer"},
             {"id": "dodge", "label": "Esquiver"},

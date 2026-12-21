@@ -11,6 +11,7 @@ from jdr.rules.dnd5e.combat.events import (
     Moved,
     ReactionUsed,
     TurnStarted,
+    WeaponJammed,
 )
 from jdr.rules.dnd5e.combat.model import Combatant, Encounter
 from jdr.rules.dnd5e.state import system_state
@@ -124,3 +125,10 @@ def _ended(e: EncounterEnded, state: GameState) -> GameState:
         update={"characters": characters, "encounter": enc.model_copy(update={"winner": e.winner})}
     )
     return state.model_copy(update={"system": sys})
+
+
+@reducer(WeaponJammed)
+def _jammed(e: WeaponJammed, state: GameState) -> GameState:
+    c = _combatant(state, e.combatant_id)
+    jammed = c.jammed | {e.weapon} if e.jammed else c.jammed - {e.weapon}
+    return _update(state, e.combatant_id, jammed=jammed)

@@ -23,7 +23,7 @@ from jdr.rules.dnd5e.combat.engine import (
     resolve_attack,
     start_turn,
 )
-from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted
+from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted, WeaponJammed
 from jdr.rules.dnd5e.combat.model import (
     FEET_PER_CELL,
     Cell,
@@ -207,19 +207,29 @@ class Combat:
             usable = [p for p in options if in_reach(c, target, p)]
             if not usable:
                 raise CommandError("Aucune arme équipée ne peut atteindre cette cible.")
+            # Au contact, l'arme de corps à corps d'abord : tirer y donne un désavantage.
+            usable.sort(key=lambda p: p.kind != "melee")
             draft.emit(ActionTaken(combatant_id=combatant_id, action="attack"))
             resolve_attack(draft, combatant_id, target_id, usable[0])
 
         return self._run(game_id, body)
 
     def take_action(
-        self, game_id: str, combatant_id: str, action: Literal["dash", "dodge", "disengage"]
+        self,
+        game_id: str,
+        combatant_id: str,
+        action: Literal["dash", "dodge", "disengage", "clear"],
     ) -> Encounter:
         def body(draft: Draft) -> None:
             c = self._turn_of(draft, combatant_id)
             if c.action_used:
                 raise CommandError("L'action de ce tour est déjà utilisée.")
+            if action == "clear" and not c.jammed:
+                raise CommandError("Aucune arme enrayée.")
             draft.emit(ActionTaken(combatant_id=combatant_id, action=action))
+            if action == "clear":
+                for weapon in sorted(c.jammed):
+                    draft.emit(WeaponJammed(combatant_id=combatant_id, weapon=weapon, jammed=False))
 
         return self._run(game_id, body)
 
