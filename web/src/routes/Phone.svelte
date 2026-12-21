@@ -175,7 +175,7 @@
   }
 </script>
 
-<main class="phone" data-system={view?.system}>
+<main class="phone" data-system={view?.system} data-ext={view?.extensions?.join(" ")}>
   {#if !token}
     <div class="welcome">
       <h1>Salon {code}</h1>

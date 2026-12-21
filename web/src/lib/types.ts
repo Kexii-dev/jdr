@@ -77,11 +77,15 @@ export interface AdventureInfo {
   title: string;
   pitch: string;
   players: string;
+  /** Extensions qu'exige l'aventure (steampunk…). */
+  extensions?: string[];
 }
 
 export interface TvView {
   /** Système de règles de la partie (dnd5e, d100…). */
   system?: string;
+  /** Extensions cochées à la création (steampunk…). */
+  extensions?: string[];
   game: { id: string; name: string };
   players: { id: string; name: string }[];
   characters: {
@@ -203,6 +207,7 @@ export interface CharacterView {
 
 export interface PlayerView {
   system?: string;
+  extensions?: string[];
   player: { id: string; name: string };
   characters: CharacterView[];
   claimable: { id: string; name: string; class: string }[];

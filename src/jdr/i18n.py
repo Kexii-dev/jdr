@@ -15,10 +15,14 @@ DEFAULT_LOCALE = "fr"
 
 @cache
 def _catalog(locale: str) -> dict[str, str]:
-    path = resources.files("jdr").joinpath("locales", f"{locale}.json")
-    if not path.is_file():
-        return {}
-    data: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    """Textes du jeu, puis ceux de chaque extension (`jdr/ext/<id>/locales/`)."""
+    paths = [resources.files("jdr").joinpath("locales", f"{locale}.json")]
+    for folder in sorted(resources.files("jdr.ext").iterdir(), key=lambda p: p.name):
+        paths.append(folder.joinpath("locales", f"{locale}.json"))
+    data: dict[str, str] = {}
+    for path in paths:
+        if path.is_file():
+            data.update(json.loads(path.read_text(encoding="utf-8")))
     return data
 
 

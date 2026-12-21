@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field, ValidationError
 from jdr.core.appearance import Appearance
 from jdr.core.events import AppearanceSet
 from jdr.core.game import CommandError, GameService
+from jdr.ext import check as check_extensions
+from jdr.ext import for_system
 from jdr.gm.events import PlayerSpoke, SceneStarted
 from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
 from jdr.gm.story import build_story
@@ -37,6 +39,7 @@ Service = Annotated[GameService, Depends(get_service)]
 class NewGame(BaseModel):
     name: str = Field(default="Nouvelle partie", max_length=80)
     rules_system: str = "dnd5e"
+    extensions: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Join(BaseModel):
@@ -52,10 +55,16 @@ def _existing(service: GameService, code: str) -> None:
 def create_game(body: NewGame, service: Service) -> dict[str, str]:
     if body.rules_system not in rule_systems():
         raise HTTPException(400, "Système de règles inconnu.")
+    try:
+        chosen = check_extensions(body.rules_system, body.extensions)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     for _ in range(10):
         code = new_room_code()
         if not service.load(code).created:
-            service.create_game(body.name, game_id=code, rules_system=body.rules_system)
+            service.create_game(
+                body.name, game_id=code, rules_system=body.rules_system, extensions=chosen
+            )
             return {"code": code}
     raise HTTPException(503, "Impossible de créer un salon.")
 
@@ -65,13 +74,26 @@ def get_game(code: str, service: Service) -> dict[str, Any]:
     _existing(service, code)
     state = service.load(code)
     system = rules_for(state)
-    return {**system.tv_view(state, journal(service, state)), "system": system.system_id}
+    return {
+        **system.tv_view(state, journal(service, state)),
+        "system": system.system_id,
+        "extensions": list(state.extensions),
+    }
 
 
 @router.get("/api/systems")
-def list_systems() -> list[dict[str, str]]:
+def list_systems() -> list[dict[str, Any]]:
     return [
-        {"id": s.system_id, "title": s.title, "pitch": s.pitch} for s in rule_systems().values()
+        {
+            "id": s.system_id,
+            "title": s.title,
+            "pitch": s.pitch,
+            "extensions": [
+                {"id": e.extension_id, "title": e.title, "pitch": e.pitch}
+                for e in for_system(s.system_id)
+            ],
+        }
+        for s in rule_systems().values()
     ]
 
 
@@ -129,7 +151,14 @@ class StartAdventure(BaseModel):
 
 
 @router.get("/api/adventures")
-def list_adventures(system: str | None = None) -> list[dict[str, str]]:
+def list_adventures(system: str | None = None, ext: str = "") -> list[dict[str, Any]]:
+    """Aventures jouables avec ces règles et ces extensions (`ext` : séparées par des virgules).
+
+    Celles d'une extension cochée passent en premier.
+    """
+    chosen = tuple(e for e in ext.split(",") if e)
+    found = [a for a in adventures().values() if system is None or a.playable(system, chosen)]
+    found.sort(key=lambda a: not a.extensions)
     return [
         {
             "id": a.adventure_id,
@@ -137,9 +166,9 @@ def list_adventures(system: str | None = None) -> list[dict[str, str]]:
             "pitch": a.pitch,
             "players": a.players,
             "system": a.rules_system,
+            "extensions": a.extensions,
         }
-        for a in adventures().values()
-        if system is None or a.rules_system == system
+        for a in found
     ]
 
 
@@ -156,7 +185,7 @@ async def adventure(
     if not desk.enabled:
         raise HTTPException(409, "Le MJ IA est désactivé sur ce serveur (JDR_GM=off).")
     state = service.load(code)
-    if chosen.rules_system != state.rules_system:
+    if not chosen.playable(state.rules_system, state.extensions):
         raise HTTPException(409, "Cette aventure n'est pas faite pour les règles de ce salon.")
     events = [s.event for s in service.store.load(code)]
     if build_story(state, events).scene_id is None:

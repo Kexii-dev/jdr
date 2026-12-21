@@ -59,6 +59,7 @@ class GameState(BaseModel):
     name: str = ""
     seed: int = 0
     rules_system: str = ""
+    extensions: tuple[str, ...] = ()
     players: dict[str, Player] = Field(default_factory=dict)
     dice_rolls: int = Field(default=0, description="Nombre de tirages déjà faits")
     last_roll: DiceRolled | None = None
@@ -94,6 +95,7 @@ def _(event: GameCreated, state: GameState) -> GameState:
             "name": event.name,
             "seed": event.seed,
             "rules_system": event.rules_system,
+            "extensions": tuple(event.extensions),
             "system": _SYSTEMS[event.rules_system]() if event.rules_system in _SYSTEMS else None,
         }
     )

@@ -173,6 +173,10 @@ input {
 .home .system { display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 2px solid #3a322a; border-radius: 10px; cursor: pointer; text-align: left; }
 .home .system.on { border-color: var(--accent); background: var(--panel); }
 .home .system input { position: absolute; opacity: 0; }
+.home .extensions { border: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.6rem; }
+.home .extension { display: grid; gap: 0.2rem; padding: 0.6rem 1rem; border: 2px dashed #3a322a; border-radius: 10px; cursor: pointer; }
+.home .extension.on { border-style: solid; border-color: var(--accent); background: var(--panel); }
+.home .extension input { position: absolute; opacity: 0; }
 
 /* Univers grimdark (d100) : cendre et sang. */
 [data-system="d100"] {
@@ -201,3 +205,26 @@ input {
 .phone .progress .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }
 .phone .progress .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
 .phone .progress .deal button:not(.primary) { background: var(--panel); color: var(--text); border: 1px solid var(--accent); }
+
+/* Extension « Vapeur » : laiton et cuivre. Lumineux en 5e, suie et braise en d100. */
+[data-ext~="steampunk"] {
+  --bg: #13201f;
+  --panel: #1d2c2a;
+  --text: #f1e6cf;
+  --muted: #a99b7f;
+  --accent: #d8a24a;
+  background: var(--bg);
+  background-image: radial-gradient(circle at 15% 0%, #2a3b36 0, transparent 55%);
+}
+[data-ext~="steampunk"] h1, [data-ext~="steampunk"] h2 { color: #e8c07a; letter-spacing: 0.02em; }
+[data-system="d100"][data-ext~="steampunk"] {
+  --bg: #121010;
+  --panel: #1e1a17;
+  --text: #e2d9cc;
+  --muted: #8e8478;
+  --accent: #c8702f;
+  background-image: radial-gradient(circle at 85% 0%, #2a1e15 0, transparent 60%);
+}
+[data-system="d100"][data-ext~="steampunk"] h1, [data-system="d100"][data-ext~="steampunk"] h2 { color: #d99257; }
+/* L'accueil prend les couleurs du choix, sans dessiner de fond autour du formulaire. */
+main.home[data-system] { background: none; }
