@@ -72,8 +72,9 @@ le rôle du MJ.
   redessine la carte en 3D (Three.js via Threlte, `web/src/lib/board3d/`) :
   sol, murs et décor en modèles KayKit (CC0, `web/public/assets/models/kaykit/`,
   correspondances dans `board3d/models.ts`), le reste du décor et les monstres
-  en figurines de carton, héros avec
-  leur portrait, barre de PV, anneau du combattant actif, ambiance sombre en
+  en figurines de carton, héros en figurines KayKit animées choisies d'après
+  leur classe ou vocation (champ `figure` des pions), avec leur portrait en
+  médaillon, squelettes, brigands et cultistes en figurines aussi, barre de PV, anneau du combattant actif, ambiance sombre en
   d100. Le choix est retenu par le navigateur ; sans WebGL, la grille 2D
   reste seule. Le code 3D n'est chargé qu'à la demande : le téléphone ne le
   télécharge jamais.

@@ -67,3 +67,60 @@ export function instanced(model: THREE.Object3D, placements: THREE.Matrix4[]): T
   });
   return out;
 }
+
+/** Figurines des héros : classe 5e ou vocation d100 vers un aventurier KayKit. */
+const HEROES: Record<string, string> = {
+  fighter: "Knight",
+  paladin: "Knight",
+  barbarian: "Barbarian",
+  rogue: "Rogue",
+  monk: "Rogue",
+  ranger: "Rogue_Hooded",
+  wizard: "Mage",
+  sorcerer: "Mage",
+  warlock: "Mage",
+  cleric: "Mage",
+  druid: "Mage",
+  bard: "Mage",
+  sellsword: "Knight",
+  inquisitor: "Rogue_Hooded",
+  bonesetter: "Mage",
+  cutpurse: "Rogue",
+  gravedigger: "Barbarian",
+};
+
+/** Monstres qui ont une figurine ; les autres restent en carton. */
+const MONSTERS: [RegExp, string][] = [
+  [/lich|necromancer/, "Skeleton_Mage"],
+  [/skeleton/, "Skeleton_Warrior"],
+  [/risen|zombie/, "Skeleton_Minion"],
+  [/bandit|thug|cutthroat|spy|assassin/, "Rogue_Hooded"],
+  [/cultist|zealot|priest|mage/, "Mage"],
+];
+
+/** Fichier de la figurine d'un pion, ou null s'il n'en a pas. */
+export function figureFile(token: { team: string; ref: string; figure?: string | null }): string | null {
+  const name =
+    token.team === "party"
+      ? HEROES[token.figure ?? ""] ?? "Knight"
+      : MONSTERS.find(([re]) => re.test(token.ref))?.[1];
+  return name ? `characters/${name}.glb` : null;
+}
+
+const figures = new Map<string, Promise<{ scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number }>>();
+
+/** Charge une figurine animée une fois ; chaque pion en reçoit une copie. */
+export function loadFigure(file: string) {
+  let p = figures.get(file);
+  if (!p) {
+    p = loader.loadAsync(BASE + file).then((g) => {
+      g.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = true;
+      });
+      const height = new THREE.Box3().setFromObject(g.scene).getSize(new THREE.Vector3()).y;
+      return { scene: g.scene, clips: g.animations, height };
+    });
+    figures.set(file, p);
+  }
+  return p;
+}

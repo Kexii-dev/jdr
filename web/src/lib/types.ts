@@ -23,6 +23,8 @@ export interface Token {
   /** Personnage ou monstre du SRD (choisit le sprite). */
   ref: string;
   appearance: Appearance | null;
+  /** Classe (5e) ou vocation (d100) d'un héros : choisit sa figurine 3D. */
+  figure?: string | null;
   name: string;
   team: "party" | "enemies";
   x: number;

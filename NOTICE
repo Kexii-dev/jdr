@@ -36,6 +36,6 @@ Les tuiles et sprites des cartes viennent du pack « Tiny Dungeon » de Kenney
 web/src/lib/tiles/LICENSE-tiny-dungeon.txt.
 
 Les modèles 3D de `web/public/assets/models/kaykit/` viennent des packs
-« KayKit : Dungeon Remastered » et « KayKit : Halloween Bits » de Kay
+« KayKit : Dungeon Remastered » et « KayKit : Halloween Bits », « Adventurers » et « Skeletons » de Kay
 Lousberg (https://www.kaylousberg.com), placés dans le domaine public
 (CC0 1.0). Le plateau 3D utilise Three.js (licence MIT) et Threlte (licence MIT).
