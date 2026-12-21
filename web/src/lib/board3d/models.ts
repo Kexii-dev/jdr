@@ -16,6 +16,7 @@ export interface Piece {
 
 export const FLOORS = ["floor_tile_small.glb", "floor_tile_small_broken_A.glb", "floor_tile_small_broken_B.glb"];
 export const WALL = "wall_half.glb";
+export const TORCH = "torch_mounted.glb";
 /** Hauteur des murs en cases : assez bas pour voir les figurines derrière. */
 export const WALL_HEIGHT = 1.2;
 
