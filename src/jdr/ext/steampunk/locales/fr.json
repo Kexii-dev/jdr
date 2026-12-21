@@ -1,3 +1,16 @@
 {
-  "steampunk.title": "Vapeur"
+  "steampunk.title": "Vapeur",
+  "d100.items.pistol": "Pistolet à rouet",
+  "d100.items.musket": "Mousquet",
+  "d100.items.blunderbuss": "Tromblon",
+  "d100.items.revolver": "Revolver à barillet",
+  "d100.items.wrench": "Clé à molette",
+  "d100.items.sawblade": "Lame-scie",
+  "d100.items.shot": "Balles et poudre",
+  "d100.items.cartridges": "Cartouches",
+  "d100.help.qualities.firearm": "arme à feu : chaque tir use une munition",
+  "d100.help.qualities.reload": "à recharger après chaque tir (une action)",
+  "d100.help.qualities.misfire": "s'enraye sur un fiasco (double raté) : une action pour la remettre en état",
+  "d100.help.qualities.penetrating": "perce l'armure (protection divisée par deux)",
+  "d100.help.qualities.spread": "gerbe de plombs : +20 pour toucher"
 }

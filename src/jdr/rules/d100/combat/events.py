@@ -37,7 +37,7 @@ class StanceTaken(Event):
     """Action sans attaque : viser, se défendre, courir."""
 
     fighter_id: str
-    stance: Literal["aim", "defend", "run"]
+    stance: Literal["aim", "defend", "run", "reload"]
 
 
 @register_event("d100.attack_resolved")
@@ -57,6 +57,7 @@ class AttackResolved(Event):
     location: str | None = None
     damage: int = 0
     wounds_after: int | None = None
+    jammed: bool = Field(default=False, description="L'arme s'enraye (fiasco)")
 
 
 @register_event("d100.fighter_down")
@@ -69,3 +70,11 @@ class FighterDown(Event):
 @register_event("d100.encounter_ended")
 class EncounterEnded(Event):
     winner: Team
+
+
+@register_event("d100.weapon_drawn")
+class WeaponDrawn(Event):
+    """Le combattant prend une autre de ses armes en main (sans action)."""
+
+    fighter_id: str
+    weapon: str

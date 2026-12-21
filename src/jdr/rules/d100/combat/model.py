@@ -34,6 +34,7 @@ class Fighter(BaseModel):
     wounds_max: int
     armor: dict[str, int]  # par zone
     weapon: str
+    weapons: list[str] = Field(default_factory=list, description="Armes en main, au choix")
     melee: int
     ranged: int
     dodge: int
@@ -47,6 +48,8 @@ class Fighter(BaseModel):
     aiming: bool = False
     defending: bool = False
     defended: bool = Field(default=False, description="A déjà paré ou esquivé ce round")
+    unloaded: list[str] = Field(default_factory=list, description="Armes à recharger")
+    jammed: list[str] = Field(default_factory=list, description="Armes enrayées")
     down: bool = False
     dead: bool = False
     injuries: list[Injury] = Field(default_factory=list)
@@ -54,6 +57,11 @@ class Fighter(BaseModel):
     @property
     def can_act(self) -> bool:
         return not self.down and not self.dead
+
+    @property
+    def ready(self) -> bool:
+        """L'arme en main peut servir (chargée et pas enrayée)."""
+        return self.weapon not in self.unloaded and self.weapon not in self.jammed
 
     @property
     def moves_left(self) -> int:

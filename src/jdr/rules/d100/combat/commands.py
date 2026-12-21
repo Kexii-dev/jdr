@@ -11,13 +11,13 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.grid import Cell, MapSpec
 from jdr.core.state import GameState
 from jdr.rules.d100.combat import engine
-from jdr.rules.d100.combat.events import EncounterStarted, StanceTaken, TurnStarted
+from jdr.rules.d100.combat.events import EncounterStarted, StanceTaken, TurnStarted, WeaponDrawn
 from jdr.rules.d100.combat.model import Encounter, Fighter
 from jdr.rules.d100.combat.reducers import encounter
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.state import system_state
 
-Stance = Literal["aim", "defend", "run"]
+Stance = Literal["aim", "defend", "run", "reload"]
 BASE_SPEED = 4
 
 
@@ -61,6 +61,7 @@ def _pc(state: GameState, spec: FighterSpec) -> Fighter:
         wounds_max=c.wounds_max,
         armor=armor,
         weapon=weapon,
+        weapons=sorted(weapons) or [weapon],
         melee=c.skill_value("melee"),
         ranged=c.skill_value("ranged"),
         dodge=c.skill_value("dodge"),
@@ -198,7 +199,21 @@ class Combat:
             me = self._mine(draft, fighter_id)
             if me.action_used:
                 raise CommandError("Action déjà utilisée ce tour.")
+            if stance == "reload" and me.ready:
+                raise CommandError("Ton arme est déjà prête.")
             draft.emit(StanceTaken(fighter_id=fighter_id, stance=stance))
+
+        return self._run(game_id, body)
+
+    def draw(self, game_id: str, fighter_id: str, weapon: str) -> Encounter:
+        """Prendre en main une autre de ses armes : gratuit, pendant son tour."""
+
+        def body(draft: Draft) -> None:
+            me = self._mine(draft, fighter_id)
+            if weapon not in me.weapons:
+                raise CommandError("Tu n'as pas cette arme sur toi.")
+            if weapon != me.weapon:
+                draft.emit(WeaponDrawn(fighter_id=fighter_id, weapon=weapon))
 
         return self._run(game_id, body)
 

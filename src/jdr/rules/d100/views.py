@@ -10,7 +10,7 @@ from jdr.core.zones import zone
 from jdr.i18n import t
 from jdr.rules.d100.abilities import remaining, talents_of, uses_label
 from jdr.rules.d100.character import Character, InventoryItem
-from jdr.rules.d100.combat.engine import reachable, targets, weapon_of
+from jdr.rules.d100.combat.engine import ammo_left, reachable, targets, weapon_of
 from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
@@ -72,16 +72,22 @@ def encounter_view(enc: Encounter | None, state: GameState) -> View | None:
     }
 
 
-def _actions(enc: Encounter, me: Fighter) -> list[View]:
+def _actions(enc: Encounter, me: Fighter, state: GameState) -> list[View]:
     actions: list[View] = []
     if not me.action_used:
         foes = [
             {"value": o.fighter_id, "label": f"{o.name} ({max(0, o.wounds)}/{o.wounds_max})"}
             for o in targets(enc, me)
         ]
-        if foes:
+        ammo = ammo_left(state, me)
+        if me.weapon in me.jammed:
+            actions.append({"id": "reload", "label": f"Désenrayer : {label('items', me.weapon)}"})
+        elif me.weapon in me.unloaded and ammo != 0:
+            actions.append({"id": "reload", "label": f"Recharger : {label('items', me.weapon)}"})
+        elif foes and ammo != 0:
+            shots = "" if ammo is None else f" ({ammo} coups)"
             actions.append(
-                {"id": "attack", "label": "Attaquer", "param": "target", "options": foes}
+                {"id": "attack", "label": f"Attaquer{shots}", "param": "target", "options": foes}
             )
         actions += [
             {"id": "aim", "label": "Viser (+10)"},
@@ -99,8 +105,28 @@ def _actions(enc: Encounter, me: Fighter) -> list[View]:
                     "cells": cells,
                 }
             )
+    others = [w for w in me.weapons if w != me.weapon]
+    if others:
+        options = [{"value": w, "label": _weapon_state(me, w)} for w in others]
+        actions.append(
+            {
+                "id": "draw",
+                "label": f"Changer d'arme ({label('items', me.weapon)})",
+                "param": "weapon",
+                "options": options,
+            }
+        )
     actions.append({"id": "end_turn", "label": "Finir le tour"})
     return actions
+
+
+def _weapon_state(me: Fighter, weapon: str) -> str:
+    name = label("items", weapon)
+    if weapon in me.jammed:
+        return f"{name} (enrayée)"
+    if weapon in me.unloaded:
+        return f"{name} (vide)"
+    return name
 
 
 def _title(c: Character) -> str:
@@ -149,7 +175,13 @@ def _item_help(item_id: str) -> str | None:
     if item_id in data.weapons:
         w = data.weapons[item_id]
         reach = "corps à corps" if w.reach == 1 else f"portée {w.reach} cases"
-        return f"Arme : dégâts {w.damage} + bonus de Force, {reach}."
+        strength = " + bonus de Force" if w.skill == "melee" else ""
+        notes = [t(f"d100.help.qualities.{q}") for q in w.qualities]
+        notes = [n for n in notes if not n.startswith("d100.help.")]
+        if w.ammo:
+            notes.append(f"munitions : {label('items', w.ammo)}")
+        extra = f" {'; '.join(notes).capitalize()}." if notes else ""
+        return f"Arme : dégâts {w.damage}{strength}, {reach}.{extra}"
     if item_id in data.armor:
         a = data.armor[item_id]
         zones = ", ".join(
@@ -467,7 +499,7 @@ def player_view(state: GameState, player_id: str) -> View:
                 "unit": "blessures",
             }
             if enc.active.fighter_id == me.fighter_id and me.can_act:
-                actions = _actions(enc, me)
+                actions = _actions(enc, me, state)
                 reach = weapon_of(me).reach
                 status["attack_zone"] = zone(me.pos, reach, enc.width, enc.height, enc.walls)
                 if sources := heal_sources(state, enc, me):

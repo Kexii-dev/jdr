@@ -1,0 +1,18 @@
+{
+  "weapons": {
+    "pistol": {"damage": 5, "reach": 8, "skill": "ranged", "qualities": ["firearm", "reload", "misfire"], "ammo": "shot"},
+    "musket": {"damage": 7, "reach": 16, "skill": "ranged", "qualities": ["firearm", "reload", "misfire", "penetrating"], "ammo": "shot"},
+    "blunderbuss": {"damage": 6, "reach": 4, "skill": "ranged", "qualities": ["firearm", "reload", "misfire", "spread"], "ammo": "shot"},
+    "revolver": {"damage": 4, "reach": 8, "skill": "ranged", "qualities": ["firearm", "misfire"], "ammo": "cartridges"},
+    "wrench": {"damage": 3, "reach": 1, "skill": "melee", "qualities": ["improvised"]},
+    "sawblade": {"damage": 5, "reach": 1, "skill": "melee", "qualities": ["brutal", "misfire"]}
+  },
+  "armor": {},
+  "gear": ["shot", "cartridges"],
+  "consumables": {},
+  "prices": {
+    "pistol": 70, "musket": 110, "blunderbuss": 80, "revolver": 160, "wrench": 6, "sawblade": 90,
+    "shot": 1, "cartridges": 2
+  },
+  "creatures": {}
+}
