@@ -1,0 +1,172 @@
+{
+  "weapons": [
+    {
+      "id": "steam-revolver",
+      "name": "Steam Revolver",
+      "category": "martial",
+      "kind": "ranged",
+      "damage": "1d8",
+      "damage_type": "piercing",
+      "versatile_damage": null,
+      "normal_range": 40,
+      "long_range": 120,
+      "properties": [
+        "ammunition",
+        "range"
+      ],
+      "mastery": "vex",
+      "weight": 3,
+      "cost_gp": 300,
+      "ammo": "firearm-bullets",
+      "misfire": true
+    },
+    {
+      "id": "blunderbuss",
+      "name": "Blunderbuss",
+      "category": "martial",
+      "kind": "ranged",
+      "damage": "2d6",
+      "damage_type": "piercing",
+      "versatile_damage": null,
+      "normal_range": 15,
+      "long_range": 45,
+      "properties": [
+        "ammunition",
+        "loading",
+        "two-handed",
+        "range"
+      ],
+      "mastery": "push",
+      "weight": 8,
+      "cost_gp": 150,
+      "ammo": "firearm-bullets",
+      "misfire": true
+    },
+    {
+      "id": "sawblade",
+      "name": "Sawblade",
+      "category": "martial",
+      "kind": "melee",
+      "damage": "1d10",
+      "damage_type": "slashing",
+      "versatile_damage": null,
+      "normal_range": null,
+      "long_range": null,
+      "properties": [
+        "heavy"
+      ],
+      "mastery": "cleave",
+      "weight": 9,
+      "cost_gp": 80,
+      "misfire": true
+    },
+    {
+      "id": "wrench",
+      "name": "Wrench",
+      "category": "simple",
+      "kind": "melee",
+      "damage": "1d6",
+      "damage_type": "bludgeoning",
+      "versatile_damage": null,
+      "normal_range": null,
+      "long_range": null,
+      "properties": [
+        "light"
+      ],
+      "mastery": "sap",
+      "weight": 2,
+      "cost_gp": 2
+    }
+  ],
+  "weapon_rules": {
+    "pistol": {
+      "ammo": "firearm-bullets",
+      "misfire": true
+    },
+    "musket": {
+      "ammo": "firearm-bullets",
+      "misfire": true
+    }
+  },
+  "armor": [
+    {
+      "id": "steam-plate",
+      "name": "Steam Plate",
+      "category": "heavy",
+      "base_ac": 17,
+      "add_dex": false,
+      "max_dex": null,
+      "strength": 15,
+      "stealth_disadvantage": true,
+      "weight": 80,
+      "cost_gp": 1200,
+      "pressure": 4,
+      "boost": 2
+    },
+    {
+      "id": "steam-harness",
+      "name": "Steam Harness",
+      "category": "medium",
+      "base_ac": 14,
+      "add_dex": true,
+      "max_dex": 2,
+      "strength": null,
+      "stealth_disadvantage": true,
+      "weight": 25,
+      "cost_gp": 400,
+      "pressure": 3,
+      "boost": 1
+    }
+  ],
+  "gear": [
+    {
+      "id": "flamethrower",
+      "name": "Flamethrower",
+      "category": "gadget",
+      "weight": 12,
+      "cost_gp": 200
+    },
+    {
+      "id": "galvanic-shield",
+      "name": "Galvanic Shield",
+      "category": "gadget",
+      "weight": 4,
+      "cost_gp": 150
+    },
+    {
+      "id": "steam-injector",
+      "name": "Steam Injector",
+      "category": "gadget",
+      "weight": 2,
+      "cost_gp": 120
+    },
+    {
+      "id": "steam-cell",
+      "name": "Steam Cell",
+      "category": "gadget",
+      "weight": 1,
+      "cost_gp": 5
+    }
+  ],
+  "consumables": [],
+  "monsters": [],
+  "gadgets": {
+    "flamethrower": {
+      "effect": "flame",
+      "power": "2d6",
+      "range": 3,
+      "fault": 12,
+      "dc": 13
+    },
+    "galvanic-shield": {
+      "effect": "shield",
+      "power": "2",
+      "fault": 8
+    },
+    "steam-injector": {
+      "effect": "medic",
+      "power": "1d8+2",
+      "fault": 10
+    }
+  }
+}

@@ -26,9 +26,13 @@ from jdr.rules.dnd5e.events import (
     XpGained,
 )
 from jdr.rules.dnd5e.features import FEATURES
+from jdr.rules.dnd5e.gadgets import repair as repair_gadget
+from jdr.rules.dnd5e.gadgets import spent_in_use, use_gadget
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import player_view, tv_view
+from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
+from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
@@ -428,8 +432,11 @@ class Dnd5eSystem(RuleSystem):
                 qty = f" x{event.quantity}" if event.quantity > 1 else ""
                 item = label("items", event.item_id)
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
-            case ItemRemoved() if in_scene:
+            case ItemRemoved() if in_scene and not spent_in_use(event.item_id):
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case GadgetUsed() | GadgetRepaired():
+                who = name(event.character_id)
+                return "info", gadget_story(event, who, label("items", event.item_id))
             case XpGained():
                 return "info", f"{name(event.character_id)} gagne {event.amount} XP."
             case LevelGained():
@@ -479,7 +486,7 @@ class Dnd5eSystem(RuleSystem):
                 combat.move_to(game_id, character_id, (int(msg["x"]), int(msg["y"])))
             case "attack":
                 combat.attack(game_id, character_id, str(msg["target"]))
-            case "dash" | "dodge" | "disengage":
+            case "dash" | "dodge" | "disengage" | "clear" | "pressurize" as action:
                 combat.take_action(game_id, character_id, action)
             case "end_turn":
                 combat.end_turn(game_id, character_id)
@@ -525,6 +532,10 @@ class Dnd5eSystem(RuleSystem):
                     rules.equip(game_id, character_id, item_id)
                 else:
                     rules.unequip(game_id, character_id, item_id)
+            case "gadget":
+                use_gadget(service, game_id, character_id, item_id, str(target or ""))
+            case "repair":
+                repair_gadget(service, game_id, character_id, item_id)
             case _:
                 raise CommandError("Action d'objet inconnue.")
 

@@ -9,10 +9,13 @@ from jdr.rules.d100.combat.events import (
     EncounterStarted,
     FighterDown,
     Moved,
+    PressureChanged,
     StanceTaken,
     TurnStarted,
+    WeaponDrawn,
 )
 from jdr.rules.d100.combat.model import Encounter, Fighter
+from jdr.rules.d100.data import catalog
 from jdr.rules.d100.state import system_state
 
 
@@ -58,7 +61,7 @@ def _(e: TurnStarted, state: GameState) -> GameState:
         fighters = {k: f.model_copy(update={"defended": False}) for k, f in fighters.items()}
     f = fighters[e.fighter_id]
     fighters[e.fighter_id] = f.model_copy(
-        update={"moved": 0, "action_used": False, "defending": False}
+        update={"moved": 0, "action_used": False, "defending": False, "shield": 0}
     )
     return _set(
         state, enc.model_copy(update={"fighters": fighters, "turn": e.turn, "round": e.round})
@@ -79,8 +82,13 @@ def _(e: StanceTaken, state: GameState) -> GameState:
         changes["aiming"] = True
     elif e.stance == "defend":
         changes["defending"] = True
+    elif e.stance == "pressurize":
+        pass  # la pression revient avec PressureChanged
+    elif e.stance == "reload":
+        changes["unloaded"] = [w for w in f.unloaded if w != f.weapon]
+        changes["jammed"] = [w for w in f.jammed if w != f.weapon]
     else:
-        changes["moved"] = f.moved - f.speed  # une seconde fois sa vitesse
+        changes["moved"] = f.moved - f.pace  # une seconde fois sa vitesse
     return _fighter(state, e.fighter_id, **changes)
 
 
@@ -89,7 +97,13 @@ def _(e: AttackResolved, state: GameState) -> GameState:
     enc = encounter(state)
     fighters = dict(enc.fighters)
     a = fighters[e.attacker_id]
-    fighters[e.attacker_id] = a.model_copy(update={"action_used": True, "aiming": False})
+    after_shot: dict[str, Any] = {"action_used": True, "aiming": False}
+    weapon = catalog().weapons.get(e.weapon)
+    if weapon is not None and "reload" in weapon.qualities:
+        after_shot["unloaded"] = sorted({*a.unloaded, e.weapon})
+    if e.jammed:
+        after_shot["jammed"] = sorted({*a.jammed, e.weapon})
+    fighters[e.attacker_id] = a.model_copy(update=after_shot)
     t = fighters[e.target_id]
     if e.defence != "none":
         t = t.model_copy(update={"defended": True})
@@ -120,3 +134,13 @@ def _(e: FighterDown, state: GameState) -> GameState:
 @reducer(EncounterEnded)
 def _(e: EncounterEnded, state: GameState) -> GameState:
     return _set(state, encounter(state).model_copy(update={"winner": e.winner}))
+
+
+@reducer(WeaponDrawn)
+def _(e: WeaponDrawn, state: GameState) -> GameState:
+    return _fighter(state, e.fighter_id, weapon=e.weapon)
+
+
+@reducer(PressureChanged)
+def _(e: PressureChanged, state: GameState) -> GameState:
+    return _fighter(state, e.fighter_id, pressure=max(0, e.pressure))

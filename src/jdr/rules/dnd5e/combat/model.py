@@ -10,6 +10,7 @@ __all__ = ["PASSABLE_DECOR", "Cell", "Decor", "DecorKind"]
 
 Team = Literal["party", "enemies"]
 FEET_PER_CELL = 5
+DEFLATED_SLOW = 10
 
 
 def distance(a: Cell, b: Cell) -> int:
@@ -32,12 +33,27 @@ class Combatant(BaseModel):
     speed: int
     initiative: int = 0
     conditions: frozenset[str] = frozenset()
+    jammed: frozenset[str] = Field(default=frozenset(), description="Armes enrayées")
+    shield: int = Field(default=0, description="CA en plus (gadget), jusqu'à son tour")
+    pressure: int = Field(default=0, description="Rounds de pression de l'armure à vapeur")
+    pressure_max: int = 0
+    boost: int = 0  # dégâts en plus au corps à corps sous pression
     movement_left: int = 0
     action_used: bool = False
     bonus_used: bool = False
     reaction_used: bool = False
     death_successes: int = 0
     death_failures: int = 0
+
+    @property
+    def deflated(self) -> bool:
+        """Armure à vapeur sans pression : lourde et lente."""
+        return self.pressure_max > 0 and self.pressure <= 0
+
+    @property
+    def pace(self) -> int:
+        """Vitesse en pieds : 10 de moins avec une armure à vapeur à plat."""
+        return max(FEET_PER_CELL, self.speed - (DEFLATED_SLOW if self.deflated else 0))
 
     @property
     def dead(self) -> bool:

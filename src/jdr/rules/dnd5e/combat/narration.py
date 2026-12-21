@@ -10,15 +10,24 @@ from jdr.rules.dnd5e.combat.events import (
     EncounterEnded,
     EncounterStarted,
     Moved,
+    PressureChanged,
     TurnStarted,
+    WeaponJammed,
 )
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.data import label
 from jdr.rules.dnd5e.events import Healed, LevelGained, XpGained
 from jdr.rules.dnd5e.features import FEATURES
+from jdr.rules.gadgets import GadgetUsed
 
 CONDITIONS = {"dead": "meurt", "unconscious": "tombe inconscient", "stable": "est stabilisé"}
-ACTIONS = {"dash": "fonce", "dodge": "se met en garde", "disengage": "se désengage"}
+ACTIONS = {
+    "dash": "fonce",
+    "dodge": "se met en garde",
+    "disengage": "se désengage",
+    "clear": "remet son arme en état",
+    "pressurize": "branche une cellule de vapeur sur son armure",
+}
 
 
 def name(enc: Encounter, cid: str) -> str:
@@ -44,6 +53,18 @@ def narrate(enc: Encounter, e: Event) -> str | None:
                 f"  {name(enc, e.attacker_id)} : {quoi} sur {name(enc, e.target_id)} "
                 f"({arme}) {e.natural}{e.bonus:+d} = {e.total} contre CA {e.target_ac}, {issue}"
             )
+        case PressureChanged() if e.reason == "overheat":
+            return f"    L'armure de {name(enc, e.combatant_id)} surchauffe : la soupape lâche !"
+        case PressureChanged() if e.reason == "tick" and e.pressure == 0:
+            return f"    L'armure de {name(enc, e.combatant_id)} n'a plus de pression."
+        case GadgetUsed():
+            arme = label("items", e.item_id, e.item_id)
+            panne = " — panne !" if e.broke else ""
+            cible = f" sur {name(enc, e.target_id)}" if e.target_id in enc.combatants else ""
+            return f"  {name(enc, e.character_id)} utilise : {arme}{cible}{panne}"
+        case WeaponJammed() if e.jammed:
+            arme = label("items", e.weapon, e.weapon)
+            return f"    {arme} de {name(enc, e.combatant_id)} s'enraye !"
         case DamageDealt() if e.amount >= 0:
             return f"    {e.amount} dégâts, {name(enc, e.target_id)} à {e.hp_after} PV"
         case DamageDealt():

@@ -7,7 +7,7 @@ from jdr.core.game import CommandError, GameService
 from jdr.core.store import InMemoryEventStore
 from jdr.gm.tools import ToolBox
 from jdr.rules.d100 import D100
-from jdr.rules.d100.combat.engine import _collapse
+from jdr.rules.d100.combat.engine import collapse
 from jdr.rules.d100.combat.events import EncounterStarted
 from jdr.rules.d100.events import DreadGained, ReprieveSpent, TestMade
 from jdr.rules.d100.pregens import create_pregens
@@ -80,7 +80,7 @@ def test_le_sursis_arrache_a_la_mort() -> None:
     state = service.load(game)
     draft = Draft(state, Roller(state))
     jasse = encounter(state).fighters["jasse"]
-    _collapse(draft, jasse, "torso", -20)  # 10 x 20 : séquelle fatale à coup sûr
+    collapse(draft, jasse, "torso", -20)  # 10 x 20 : séquelle fatale à coup sûr
     after = encounter(draft.state).fighters["jasse"]
     assert after.down and not after.dead and after.injuries[-1].severity == "grave"
     assert any(isinstance(e, ReprieveSpent) for e in draft._roller.events)

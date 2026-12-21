@@ -47,7 +47,7 @@
     <p class="muted small">{empty}</p>
   {/if}
   {#each items as item (item.id)}
-    <div class={["item", { open: open === item.id, usable: item.actions.some((a) => a.op === "use" || a.op === "heal") }]}>
+    <div class={["item", { open: open === item.id, usable: item.actions.some((a) => a.op === "use" || a.op === "heal" || a.op === "gadget"), broken: item.note === "En panne" }]}>
       <button class="row" onclick={() => toggle(item.id)}>
         <span class="name">
           {item.label}
@@ -64,7 +64,7 @@
             {/each}
           </div>
           {#if choosing && choosing.targets}
-            <p class="muted small">{choosing.op === "give" ? "À qui ?" : "Pour qui ?"}</p>
+            <p class="muted small">{choosing.op === "give" ? "À qui ?" : choosing.op === "gadget" && !choosing.targets.some((t) => t.label === "Moi") ? "Sur qui ?" : "Pour qui ?"}</p>
             <div class="item-actions">
               {#each choosing.targets as t (t.value)}
                 <button onclick={() => choosing && pick(item, choosing, t.value)}>{t.label}</button>

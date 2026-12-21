@@ -7,9 +7,11 @@ anglais ; les noms français viennent des fichiers de traduction (`label`).
 import json
 from functools import cache
 from importlib import resources
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from jdr.ext import merged_data
 from jdr.i18n import t
 
 
@@ -54,6 +56,8 @@ class WeaponData(_Data):
     mastery: str | None
     weight: float
     cost_gp: float
+    ammo: str | None = None  # munition consommée à chaque tir (armes à feu)
+    misfire: bool = False  # s'enraye sur un 1 naturel
 
 
 class ArmorData(_Data):
@@ -65,6 +69,8 @@ class ArmorData(_Data):
     stealth_disadvantage: bool
     weight: float
     cost_gp: float
+    pressure: int = 0  # armure à vapeur : rounds de pression d'une cellule
+    boost: int = 0  # dégâts en plus au corps à corps tant qu'elle est sous pression
 
 
 class GearData(_Data):
@@ -154,19 +160,37 @@ class Srd(BaseModel):
         )
 
 
+_EXTRA: dict[str, type[_Data]] = {
+    "weapons": WeaponData,
+    "armor": ArmorData,
+    "gear": GearData,
+    "consumables": ConsumableData,
+    "monsters": MonsterData,
+}
+
+
 @cache
 def srd() -> Srd:
-    return Srd(
-        classes=_load("classes", ClassData),
-        species=_load("species", SpeciesData),
-        backgrounds=_load("backgrounds", BackgroundData),
-        weapons=_load("weapons", WeaponData),
-        armor=_load("armor", ArmorData),
-        gear=_load("gear", GearData),
-        consumables=_load("consumables", ConsumableData, folder=""),
-        spells=_load("spells", SpellData),
-        monsters=_load("monsters", MonsterData),
-    )
+    """Données du SRD, complétées par celles des extensions (toujours chargées)."""
+    tables: dict[str, dict[str, Any]] = {
+        "classes": _load("classes", ClassData),
+        "species": _load("species", SpeciesData),
+        "backgrounds": _load("backgrounds", BackgroundData),
+        "weapons": _load("weapons", WeaponData),
+        "armor": _load("armor", ArmorData),
+        "gear": _load("gear", GearData),
+        "consumables": _load("consumables", ConsumableData, folder=""),
+        "spells": _load("spells", SpellData),
+        "monsters": _load("monsters", MonsterData),
+    }
+    for extra in merged_data("dnd5e"):
+        for key, model in _EXTRA.items():
+            rows = [model.model_validate(r) for r in extra.get(key, [])]
+            tables[key] = {**tables[key], **{r.id: r for r in rows}}
+        # Règles ajoutées à des armes du SRD (munitions, enrayement des armes à feu).
+        for weapon_id, rules in extra.get("weapon_rules", {}).items():
+            tables["weapons"][weapon_id] = tables["weapons"][weapon_id].model_copy(update=rules)
+    return Srd(**tables)
 
 
 def label(kind: str, item_id: str, fallback: str | None = None, locale: str = "fr") -> str:

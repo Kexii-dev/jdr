@@ -6,16 +6,26 @@ from jdr.rules.d100.combat.events import (
     AttackResolved,
     EncounterEnded,
     FighterDown,
+    PressureChanged,
     StanceTaken,
     TurnStarted,
+    WeaponDrawn,
 )
 from jdr.rules.d100.combat.model import Encounter
+from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import DreadEased, Healed, ItemUsed, TalentUsed
 from jdr.rules.d100.views import label
+from jdr.rules.gadgets import CELL, GadgetUsed
 
 ZONES = {"head": "à la tête", "arms": "au bras", "torso": "au torse", "legs": "à la jambe"}
 DEFENCES = {"dodge": "esquive", "parry": "pare"}
-STANCES = {"aim": "prend le temps de viser", "defend": "se met en garde", "run": "court"}
+STANCES = {
+    "aim": "prend le temps de viser",
+    "defend": "se met en garde",
+    "run": "court",
+    "reload": "recharge son arme",
+    "pressurize": "branche une cellule de vapeur sur son armure",
+}
 
 
 def narrate(enc: Encounter, e: Event) -> str | None:
@@ -24,6 +34,14 @@ def narrate(enc: Encounter, e: Event) -> str | None:
         return f.name if f else fid
 
     match e:
+        case ItemUsed() if e.item_id == CELL:
+            return None
+        case GadgetUsed():
+            item = label("items", e.item_id)
+            broke = " Il tombe en panne !" if e.broke else ""
+            return f"{name(e.character_id)} utilise : {item}.{broke}"
+        case AttackResolved() if e.weapon not in catalog().weapons:
+            return f"  Les flammes lèchent {name(e.target_id)} : {e.damage} blessures."
         case ItemUsed():
             item = label("items", e.item_id)
             if e.target_id == e.character_id:
@@ -42,9 +60,17 @@ def narrate(enc: Encounter, e: Event) -> str | None:
             return f"— Round {e.round}, tour de {name(e.fighter_id)}"
         case StanceTaken():
             return f"{name(e.fighter_id)} {STANCES[e.stance]}."
+        case PressureChanged() if e.reason == "overheat":
+            return f"  L'armure de {name(e.fighter_id)} surchauffe : la soupape lâche !"
+        case PressureChanged() if e.reason == "tick" and e.pressure == 0:
+            return f"  L'armure de {name(e.fighter_id)} n'a plus de pression."
+        case WeaponDrawn():
+            return f"{name(e.fighter_id)} prend en main : {label('items', e.weapon)}."
         case AttackResolved():
             a, d = name(e.attacker_id), name(e.target_id)
             line = f"{a} attaque {d} : {e.roll} pour {e.target_value}"
+            if e.jammed:
+                return f"{line}, et l'arme s'enraye !"
             if not e.success:
                 return f"{line}, raté."
             if e.defence != "none" and not e.hit:

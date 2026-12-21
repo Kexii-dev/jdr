@@ -7,9 +7,11 @@ nombres ; les noms et descriptions sont dans `locales/<langue>.json`.
 import json
 from functools import cache
 from importlib import resources
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
+
+from jdr.ext import merged_data
 
 Location = Literal["head", "torso", "arms", "legs"]
 
@@ -40,6 +42,8 @@ class Weapon(_Data):
 class Armor(_Data):
     protection: int
     covers: list[Location]
+    pressure: int = 0  # armure à vapeur : rounds de pression d'une cellule
+    boost: int = 0  # bonus de Force tant qu'elle est sous pression
 
 
 class Creature(_Data):
@@ -87,13 +91,21 @@ def _load(name: str) -> object:
 
 @cache
 def catalog() -> Catalog:
+    """Données du jeu, complétées par celles des extensions (toujours chargées)."""
     items = _load("items.json")
     assert isinstance(items, dict)
-    return Catalog.model_validate(
-        {
-            "origins": _load("origins.json"),
-            "vocations": _load("vocations.json"),
-            "creatures": _load("creatures.json"),
-            **items,
-        }
-    )
+    raw: dict[str, Any] = {
+        "origins": _load("origins.json"),
+        "vocations": _load("vocations.json"),
+        "creatures": _load("creatures.json"),
+        **items,
+    }
+    for extra in merged_data("d100"):
+        for key, value in extra.items():
+            if key not in raw:
+                continue  # données lues ailleurs (gadgets…)
+            if isinstance(value, list):
+                raw[key] = [*raw[key], *(v for v in value if v not in raw[key])]
+            else:
+                raw[key] = {**raw[key], **value}
+    return Catalog.model_validate(raw)

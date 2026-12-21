@@ -71,6 +71,9 @@ class GameState(BaseModel):
         default_factory=dict, description="Bourse de chaque personnage, unité du système"
     )
     shop: Shop | None = Field(default=None, description="Boutique ouverte par le MJ")
+    broken: dict[str, list[str]] = Field(
+        default_factory=dict, description="Gadgets en panne de chaque personnage"
+    )
 
 
 @singledispatch

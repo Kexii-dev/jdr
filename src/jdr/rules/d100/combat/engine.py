@@ -16,18 +16,21 @@ from typing import Literal
 from jdr.core.draft import Draft
 from jdr.core.game import CommandError
 from jdr.core.grid import Cell
+from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.combat.events import (
     AttackResolved,
     EncounterEnded,
     FighterDown,
     Moved,
+    PressureChanged,
+    StanceTaken,
     TurnStarted,
 )
 from jdr.rules.d100.combat.model import Encounter, Fighter, Injury, Severity, cells_between
 from jdr.rules.d100.combat.reducers import encounter
 from jdr.rules.d100.data import Location, Weapon, catalog
-from jdr.rules.d100.events import ReprieveSpent, XpGained
+from jdr.rules.d100.events import ItemRemoved, ReprieveSpent, XpGained
 from jdr.rules.d100.rules import Outcome, clamp, opposed, resolve
 from jdr.rules.d100.state import system_state
 
@@ -37,6 +40,7 @@ DEFEND_BONUS = 20
 SHOOT_IN_MELEE = -20
 DODGE_MISSILE = -20
 PARRY_BONUS = 10
+SPREAD_BONUS = 20  # tromblon : la gerbe de plombs pardonne
 
 FighterTurn = Callable[[Draft, str], None]
 
@@ -190,9 +194,16 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
     if not in_reach(a, d):
         raise CommandError(f"{d.name} est hors de portée.")
     w = weapon_of(a)
+    if a.weapon in a.jammed:
+        raise CommandError("Ton arme est enrayée : désenraye-la d'abord.")
+    if a.weapon in a.unloaded:
+        raise CommandError("Ton arme est vide : recharge-la d'abord.")
+    _spend_ammo(draft, a, w)
     value = a.ranged if w.skill == "ranged" else a.melee
     if a.aiming:
         value += AIM_BONUS
+    if "spread" in w.qualities:
+        value += SPREAD_BONUS
     if w.skill == "ranged" and any(cells_between(a.pos, o.pos) == 1 for o in enc.foes_of(a)):
         value += SHOOT_IN_MELEE
     value = clamp(value)
@@ -206,7 +217,11 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
         success=out.success,
         margin=out.margin,
         hit=False,
+        jammed=out.fiasco and "misfire" in w.qualities,
     )
+    if out.fiasco and a.pressure > 0:
+        # Un fiasco fait aussi lâcher la soupape d'une armure à vapeur.
+        draft.emit(PressureChanged(fighter_id=attacker_id, pressure=0, reason="overheat"))
     if not out.success:
         draft.emit(missed)
         return
@@ -224,8 +239,11 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
             draft.emit(missed)
             return
     location = hit_location(out.roll)
-    strength = a.str_bonus if w.skill == "melee" else 0
-    soak = d.armor.get(location, 0) + d.toughness
+    strength = a.might if w.skill == "melee" else 0
+    armor = d.armor.get(location, 0)
+    if "penetrating" in w.qualities:
+        armor //= 2
+    soak = armor + d.shield + d.toughness
     damage = max(0, w.damage + strength + out.margin - soak)
     after = d.wounds - damage
     draft.emit(
@@ -234,10 +252,37 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
         )
     )
     if after <= 0 and damage > 0:
-        _collapse(draft, d, location, after)
+        collapse(draft, d, location, after)
 
 
-def _collapse(draft: Draft, f: Fighter, location: Location, after: int) -> None:
+def steam_tick(draft: Draft, fid: str) -> None:
+    """Début de tour : l'armure à vapeur perd un round de pression."""
+    f = encounter(draft.state).fighters[fid]
+    if f.pressure > 0 and f.can_act:
+        draft.emit(PressureChanged(fighter_id=fid, pressure=f.pressure - 1))
+
+
+def ammo_left(state: GameState, f: Fighter) -> int | None:
+    """Munitions d'un personnage pour son arme à feu ; None si l'arme n'en use pas."""
+    w = weapon_of(f)
+    if f.kind != "pc" or "firearm" not in w.qualities or w.ammo is None:
+        return None
+    c = system_state(state).characters.get(f.ref)
+    item = c.inventory.get(w.ammo) if c else None
+    return item.quantity if item else 0
+
+
+def _spend_ammo(draft: Draft, f: Fighter, w: Weapon) -> None:
+    left = ammo_left(draft.state, f)
+    if left is None:
+        return
+    if left <= 0:
+        raise CommandError("Plus de munitions pour cette arme.")
+    assert w.ammo is not None
+    draft.emit(ItemRemoved(character_id=f.ref, item_id=w.ammo))
+
+
+def collapse(draft: Draft, f: Fighter, location: Location, after: int) -> None:
     if f.kind == "creature":
         draft.emit(FighterDown(fighter_id=f.fighter_id, dead=True))
         return
@@ -296,6 +341,7 @@ def advance(draft: Draft, creature_turn: FighterTurn) -> None:
             turn, round_ = 0, round_ + 1
         fid = enc.order[turn]
         draft.emit(TurnStarted(fighter_id=fid, round=round_, turn=turn))
+        steam_tick(draft, fid)
         f = encounter(draft.state).fighters[fid]
         if not f.can_act:
             continue
@@ -311,6 +357,9 @@ def creature_turn(draft: Draft, fid: str) -> None:
     me = enc.fighters[fid]
     foes = sorted(enc.foes_of(me), key=lambda o: cells_between(me.pos, o.pos))
     if not foes:
+        return
+    if not me.ready:
+        draft.emit(StanceTaken(fighter_id=fid, stance="reload"))
         return
     if not any(in_reach(me, o) for o in foes):
         reach = weapon_of(me).reach

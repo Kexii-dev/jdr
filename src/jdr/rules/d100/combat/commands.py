@@ -11,13 +11,21 @@ from jdr.core.game import CommandError, GameService, Roller
 from jdr.core.grid import Cell, MapSpec
 from jdr.core.state import GameState
 from jdr.rules.d100.combat import engine
-from jdr.rules.d100.combat.events import EncounterStarted, StanceTaken, TurnStarted
+from jdr.rules.d100.combat.events import (
+    EncounterStarted,
+    PressureChanged,
+    StanceTaken,
+    TurnStarted,
+    WeaponDrawn,
+)
 from jdr.rules.d100.combat.model import Encounter, Fighter
 from jdr.rules.d100.combat.reducers import encounter
 from jdr.rules.d100.data import catalog
+from jdr.rules.d100.events import ItemRemoved
 from jdr.rules.d100.state import system_state
+from jdr.rules.gadgets import CELL
 
-Stance = Literal["aim", "defend", "run"]
+Stance = Literal["aim", "defend", "run", "reload", "pressurize"]
 BASE_SPEED = 4
 
 
@@ -45,11 +53,14 @@ def _pc(state: GameState, spec: FighterSpec) -> Fighter:
     weapons = [i.item_id for i in c.inventory.values() if i.equipped and i.item_id in data.weapons]
     weapon = max(weapons, key=lambda w: data.weapons[w].damage, default="club")
     armor: dict[str, int] = {}
+    pressure, boost = 0, 0
     for i in c.inventory.values():
         a = data.armor.get(i.item_id)
         if a is not None and i.equipped:
             for zone in a.covers:
                 armor[zone] = max(armor.get(zone, 0), a.protection)
+            if a.pressure > pressure:
+                pressure, boost = a.pressure, a.boost
     return Fighter(
         fighter_id=spec.fighter_id,
         name=spec.name or c.name,
@@ -61,6 +72,10 @@ def _pc(state: GameState, spec: FighterSpec) -> Fighter:
         wounds_max=c.wounds_max,
         armor=armor,
         weapon=weapon,
+        weapons=sorted(weapons) or [weapon],
+        pressure=pressure,
+        pressure_max=pressure,
+        boost=boost,
         melee=c.skill_value("melee"),
         ranged=c.skill_value("ranged"),
         dodge=c.skill_value("dodge"),
@@ -156,6 +171,7 @@ class Combat:
                 )
             )
             draft.emit(TurnStarted(fighter_id=order[0], round=1, turn=0))
+            engine.steam_tick(draft, order[0])
             first = encounter(draft.state).active
             if not first.can_act or first.kind == "creature":
                 if first.can_act:
@@ -198,7 +214,39 @@ class Combat:
             me = self._mine(draft, fighter_id)
             if me.action_used:
                 raise CommandError("Action déjà utilisée ce tour.")
+            if stance == "reload" and me.ready:
+                raise CommandError("Ton arme est déjà prête.")
+            if stance == "pressurize":
+                self._pressurize(draft, me)
+                return
             draft.emit(StanceTaken(fighter_id=fighter_id, stance=stance))
+
+        return self._run(game_id, body)
+
+    def _pressurize(self, draft: Draft, me: Fighter) -> None:
+        """Brancher une cellule de vapeur sur son armure : pleine pression."""
+        if not me.pressure_max:
+            raise CommandError("Tu ne portes pas d'armure à vapeur.")
+        if me.pressure >= me.pressure_max:
+            raise CommandError("Ton armure est déjà sous pleine pression.")
+        c = system_state(draft.state).characters.get(me.ref)
+        if c is None or CELL not in c.inventory:
+            raise CommandError("Plus de cellule de vapeur.")
+        draft.emit(ItemRemoved(character_id=me.ref, item_id=CELL))
+        draft.emit(StanceTaken(fighter_id=me.fighter_id, stance="pressurize"))
+        draft.emit(
+            PressureChanged(fighter_id=me.fighter_id, pressure=me.pressure_max, reason="refill")
+        )
+
+    def draw(self, game_id: str, fighter_id: str, weapon: str) -> Encounter:
+        """Prendre en main une autre de ses armes : gratuit, pendant son tour."""
+
+        def body(draft: Draft) -> None:
+            me = self._mine(draft, fighter_id)
+            if weapon not in me.weapons:
+                raise CommandError("Tu n'as pas cette arme sur toi.")
+            if weapon != me.weapon:
+                draft.emit(WeaponDrawn(fighter_id=fighter_id, weapon=weapon))
 
         return self._run(game_id, body)
 

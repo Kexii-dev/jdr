@@ -23,7 +23,12 @@ from jdr.rules.dnd5e.combat.engine import (
     resolve_attack,
     start_turn,
 )
-from jdr.rules.dnd5e.combat.events import ActionTaken, EncounterStarted
+from jdr.rules.dnd5e.combat.events import (
+    ActionTaken,
+    EncounterStarted,
+    PressureChanged,
+    WeaponJammed,
+)
 from jdr.rules.dnd5e.combat.model import (
     FEET_PER_CELL,
     Cell,
@@ -34,7 +39,9 @@ from jdr.rules.dnd5e.combat.model import (
 )
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
+from jdr.rules.dnd5e.events import ItemRemoved
 from jdr.rules.dnd5e.state import system_state
+from jdr.rules.gadgets import CELL
 
 
 class CombatantSpec(BaseModel):
@@ -92,6 +99,11 @@ class Combat:
                     pc = sys.characters.get(s.character_id)
                     if pc is None:
                         raise CommandError(f"Personnage inconnu : {s.character_id}.")
+                    steam = [
+                        a
+                        for i in pc.inventory.values()
+                        if i.equipped and (a := data.armor.get(i.item_id)) and a.pressure
+                    ]
                     combatants.append(
                         Combatant(
                             combatant_id=s.combatant_id,
@@ -104,6 +116,9 @@ class Combat:
                             hp_max=pc.hp_max,
                             ac=pc.armor_class,
                             speed=pc.speed,
+                            pressure=steam[0].pressure if steam else 0,
+                            pressure_max=steam[0].pressure if steam else 0,
+                            boost=steam[0].boost if steam else 0,
                         )
                     )
                 elif s.monster_id is not None and s.monster_id in data.monsters:
@@ -207,21 +222,49 @@ class Combat:
             usable = [p for p in options if in_reach(c, target, p)]
             if not usable:
                 raise CommandError("Aucune arme équipée ne peut atteindre cette cible.")
+            # Au contact, l'arme de corps à corps d'abord : tirer y donne un désavantage.
+            usable.sort(key=lambda p: p.kind != "melee")
             draft.emit(ActionTaken(combatant_id=combatant_id, action="attack"))
             resolve_attack(draft, combatant_id, target_id, usable[0])
 
         return self._run(game_id, body)
 
     def take_action(
-        self, game_id: str, combatant_id: str, action: Literal["dash", "dodge", "disengage"]
+        self,
+        game_id: str,
+        combatant_id: str,
+        action: Literal["dash", "dodge", "disengage", "clear", "pressurize"],
     ) -> Encounter:
         def body(draft: Draft) -> None:
             c = self._turn_of(draft, combatant_id)
             if c.action_used:
                 raise CommandError("L'action de ce tour est déjà utilisée.")
+            if action == "clear" and not c.jammed:
+                raise CommandError("Aucune arme enrayée.")
+            if action == "pressurize":
+                self._pressurize(draft, c)
+                return
             draft.emit(ActionTaken(combatant_id=combatant_id, action=action))
+            if action == "clear":
+                for weapon in sorted(c.jammed):
+                    draft.emit(WeaponJammed(combatant_id=combatant_id, weapon=weapon, jammed=False))
 
         return self._run(game_id, body)
+
+    def _pressurize(self, draft: Draft, c: Combatant) -> None:
+        """Brancher une cellule de vapeur sur son armure : pleine pression."""
+        if not c.pressure_max:
+            raise CommandError("Tu ne portes pas d'armure à vapeur.")
+        if c.pressure >= c.pressure_max:
+            raise CommandError("Ton armure est déjà sous pleine pression.")
+        pc = system_state(draft.state).characters.get(c.ref)
+        if pc is None or CELL not in pc.inventory:
+            raise CommandError("Plus de cellule de vapeur.")
+        draft.emit(ItemRemoved(character_id=c.ref, item_id=CELL))
+        draft.emit(ActionTaken(combatant_id=c.combatant_id, action="pressurize"))
+        draft.emit(
+            PressureChanged(combatant_id=c.combatant_id, pressure=c.pressure_max, reason="refill")
+        )
 
     def end_turn(self, game_id: str, combatant_id: str) -> Encounter:
         def body(draft: Draft) -> None:

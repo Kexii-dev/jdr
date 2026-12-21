@@ -10,13 +10,14 @@ from jdr.core.zones import zone
 from jdr.i18n import t
 from jdr.rules.d100.abilities import remaining, talents_of, uses_label
 from jdr.rules.d100.character import Character, InventoryItem
-from jdr.rules.d100.combat.engine import reachable, targets, weapon_of
-from jdr.rules.d100.combat.model import Encounter, Fighter, cells_between
+from jdr.rules.d100.combat.engine import ammo_left, reachable, targets, weapon_of
+from jdr.rules.d100.combat.model import DEFLATED_SLOW, Encounter, Fighter, cells_between
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import TestMade
 from jdr.rules.d100.progression import CHARACTERISTIC_STEP, characteristic_cost, skill_cost
 from jdr.rules.d100.rules import CHARACTERISTICS, RANK_BONUS, SKILLS, UNTRAINED
 from jdr.rules.d100.state import system_state
+from jdr.rules.gadgets import broken, gadget_actions, gadgets, help_text
 
 View = dict[str, Any]
 
@@ -52,8 +53,18 @@ def _token(f: Fighter, state: GameState) -> View:
         "summary": f"{max(0, f.wounds)}/{f.wounds_max} blessures · armure {armor}",
         "down": f.down,
         "dead": f.dead,
-        "conditions": [i.name for i in f.injuries],
+        "conditions": _conditions(f),
     }
+
+
+def _conditions(f: Fighter) -> list[str]:
+    """Séquelles, puis l'état de l'équipement à vapeur."""
+    out = [i.name for i in f.injuries]
+    if f.pressure_max:
+        out.append(f"Pression {f.pressure}/{f.pressure_max}" if f.pressure else "Armure à plat")
+    if f.shield:
+        out.append(f"Champ galvanique (+{f.shield})")
+    return out
 
 
 def encounter_view(enc: Encounter | None, state: GameState) -> View | None:
@@ -72,17 +83,25 @@ def encounter_view(enc: Encounter | None, state: GameState) -> View | None:
     }
 
 
-def _actions(enc: Encounter, me: Fighter) -> list[View]:
+def _actions(enc: Encounter, me: Fighter, state: GameState) -> list[View]:
     actions: list[View] = []
     if not me.action_used:
         foes = [
             {"value": o.fighter_id, "label": f"{o.name} ({max(0, o.wounds)}/{o.wounds_max})"}
             for o in targets(enc, me)
         ]
-        if foes:
+        ammo = ammo_left(state, me)
+        if me.weapon in me.jammed:
+            actions.append({"id": "reload", "label": f"Désenrayer : {label('items', me.weapon)}"})
+        elif me.weapon in me.unloaded and ammo != 0:
+            actions.append({"id": "reload", "label": f"Recharger : {label('items', me.weapon)}"})
+        elif foes and ammo != 0:
+            shots = "" if ammo is None else f" ({ammo} coups)"
             actions.append(
-                {"id": "attack", "label": "Attaquer", "param": "target", "options": foes}
+                {"id": "attack", "label": f"Attaquer{shots}", "param": "target", "options": foes}
             )
+        if me.pressure_max and me.pressure < me.pressure_max:
+            actions.append({"id": "pressurize", "label": "Remettre la pression (1 cellule)"})
         actions += [
             {"id": "aim", "label": "Viser (+10)"},
             {"id": "defend", "label": "En garde (+20)"},
@@ -99,8 +118,28 @@ def _actions(enc: Encounter, me: Fighter) -> list[View]:
                     "cells": cells,
                 }
             )
+    others = [w for w in me.weapons if w != me.weapon]
+    if others:
+        options = [{"value": w, "label": _weapon_state(me, w)} for w in others]
+        actions.append(
+            {
+                "id": "draw",
+                "label": f"Changer d'arme ({label('items', me.weapon)})",
+                "param": "weapon",
+                "options": options,
+            }
+        )
     actions.append({"id": "end_turn", "label": "Finir le tour"})
     return actions
+
+
+def _weapon_state(me: Fighter, weapon: str) -> str:
+    name = label("items", weapon)
+    if weapon in me.jammed:
+        return f"{name} (enrayée)"
+    if weapon in me.unloaded:
+        return f"{name} (vide)"
+    return name
 
 
 def _title(c: Character) -> str:
@@ -149,14 +188,28 @@ def _item_help(item_id: str) -> str | None:
     if item_id in data.weapons:
         w = data.weapons[item_id]
         reach = "corps à corps" if w.reach == 1 else f"portée {w.reach} cases"
-        return f"Arme : dégâts {w.damage} + bonus de Force, {reach}."
+        strength = " + bonus de Force" if w.skill == "melee" else ""
+        notes = [t(f"d100.help.qualities.{q}") for q in w.qualities]
+        notes = [n for n in notes if not n.startswith("d100.help.")]
+        if w.ammo:
+            notes.append(f"munitions : {label('items', w.ammo)}")
+        extra = f" {'; '.join(notes).capitalize()}." if notes else ""
+        return f"Arme : dégâts {w.damage}{strength}, {reach}.{extra}"
     if item_id in data.armor:
         a = data.armor[item_id]
         zones = ", ".join(
             {"head": "tête", "torso": "torse", "arms": "bras", "legs": "jambes"}[z]
             for z in a.covers
         )
-        return f"Armure : protège de {a.protection} ({zones})."
+        steam = ""
+        if a.pressure:
+            steam = (
+                f" À vapeur : +{a.boost} en Force pendant {a.pressure} rounds par cellule,"
+                f" -{DEFLATED_SLOW} cases de déplacement à plat."
+            )
+        return f"Armure : protège de {a.protection} ({zones}).{steam}"
+    if (g := gadgets("d100").get(item_id)) is not None:
+        return help_text(g)
     return None
 
 
@@ -339,6 +392,16 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
     items: list[View] = []
     for i in c.inventory.values():
         actions: list[View] = []
+        out_of_order = broken(state, c.character_id, i.item_id)
+        actions += gadget_actions(
+            state,
+            c.character_id,
+            i.item_id,
+            can_use,
+            fighting,
+            [{"value": o.character_id, "label": o.name} for o in near],
+            lambda n: _foes_within(enc, c.character_id, n),
+        )
         if i.item_id in data.consumables and can_use:
             targets = [{"value": c.character_id, "label": "Moi"}]
             targets += [{"value": o.character_id, "label": o.name} for o in near]
@@ -356,12 +419,23 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
                 "label": label("items", i.item_id),
                 "quantity": i.quantity,
                 "equipped": i.equipped,
-                "note": _item_note(i.item_id),
+                "note": "En panne" if out_of_order else _item_note(i.item_id),
                 "actions": actions,
             }
         )
     items.sort(key=lambda v: (not v["equipped"], v["label"]))
     return items
+
+
+def _foes_within(enc: Encounter | None, cid: str, cells: int) -> list[dict[str, str]]:
+    if enc is None or cid not in enc.fighters:
+        return []
+    me = enc.fighters[cid]
+    return [
+        {"value": o.fighter_id, "label": o.name}
+        for o in enc.foes_of(me)
+        if cells_between(me.pos, o.pos) <= cells
+    ]
 
 
 def heal_sources(state: GameState, enc: Encounter, me: Fighter) -> list[View]:
@@ -463,11 +537,11 @@ def player_view(state: GameState, player_id: str) -> View:
             status = {
                 "hp": max(0, me.wounds),
                 "hp_max": me.wounds_max,
-                "conditions": [i.name for i in me.injuries],
+                "conditions": _conditions(me),
                 "unit": "blessures",
             }
             if enc.active.fighter_id == me.fighter_id and me.can_act:
-                actions = _actions(enc, me)
+                actions = _actions(enc, me, state)
                 reach = weapon_of(me).reach
                 status["attack_zone"] = zone(me.pos, reach, enc.width, enc.height, enc.walls)
                 if sources := heal_sources(state, enc, me):
