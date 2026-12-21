@@ -239,7 +239,7 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
     armor = d.armor.get(location, 0)
     if "penetrating" in w.qualities:
         armor //= 2
-    soak = armor + d.toughness
+    soak = armor + d.shield + d.toughness
     damage = max(0, w.damage + strength + out.margin - soak)
     after = d.wounds - damage
     draft.emit(
@@ -248,7 +248,7 @@ def attack(draft: Draft, attacker_id: str, target_id: str) -> None:
         )
     )
     if after <= 0 and damage > 0:
-        _collapse(draft, d, location, after)
+        collapse(draft, d, location, after)
 
 
 def ammo_left(state: GameState, f: Fighter) -> int | None:
@@ -271,7 +271,7 @@ def _spend_ammo(draft: Draft, f: Fighter, w: Weapon) -> None:
     draft.emit(ItemRemoved(character_id=f.ref, item_id=w.ammo))
 
 
-def _collapse(draft: Draft, f: Fighter, location: Location, after: int) -> None:
+def collapse(draft: Draft, f: Fighter, location: Location, after: int) -> None:
     if f.kind == "creature":
         draft.emit(FighterDown(fighter_id=f.fighter_id, dead=True))
         return

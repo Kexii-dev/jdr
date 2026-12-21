@@ -30,10 +30,14 @@ from jdr.rules.d100.events import (
     TestMade,
     XpGained,
 )
+from jdr.rules.d100.gadgets import repair as repair_gadget
+from jdr.rules.d100.gadgets import spent_in_use, use_gadget
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
 from jdr.rules.d100.views import label, player_view, tv_view
+from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
+from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
@@ -315,8 +319,11 @@ class D100System(RuleSystem):
                 return "info", "Victoire du groupe !" if won else "Le groupe est vaincu."
             case FighterDown() if event.injury is not None:
                 return "info", f"{name(event.fighter_id)} : {event.injury.name}."
-            case ItemRemoved() if in_scene:
+            case ItemRemoved() if in_scene and not spent_in_use(event.item_id):
                 return "info", f"{name(event.character_id)} perd : {label('items', event.item_id)}"
+            case GadgetUsed() | GadgetRepaired():
+                who = name(event.character_id)
+                return "info", gadget_story(event, who, label("items", event.item_id))
             case XpGained():
                 return "info", f"{name(event.character_id)} gagne {event.amount} XP."
             case Advanced():
@@ -404,6 +411,10 @@ class D100System(RuleSystem):
                 if self.in_combat(service.load(game_id)):
                     raise CommandError("On ne change pas d'équipement pendant le combat.")
                 rules.equip(game_id, character_id, item_id, equipped=op == "equip")
+            case "gadget":
+                use_gadget(service, game_id, character_id, item_id, str(target or ""))
+            case "repair":
+                repair_gadget(service, game_id, character_id, item_id)
             case _:
                 raise CommandError("Action d'objet inconnue.")
 

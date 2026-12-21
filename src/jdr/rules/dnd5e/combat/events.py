@@ -34,7 +34,7 @@ class Moved(Event):
 @register_event("dnd5e.action_taken")
 class ActionTaken(Event):
     combatant_id: str
-    action: Literal["attack", "dash", "dodge", "disengage", "clear"]
+    action: Literal["attack", "dash", "dodge", "disengage", "clear", "gadget"]
 
 
 @register_event("dnd5e.attack_made")

@@ -1,25 +1,15 @@
 """Extension « Vapeur » sur la 5e : armes à feu, munitions, enrayement."""
 
 import pytest
+from tests_support import ARIA
 
 from jdr.core.game import CommandError, GameService
 from jdr.core.store import InMemoryEventStore
-from jdr.rules.dnd5e import CharacterSpec, Dnd5e
+from jdr.rules.dnd5e import Dnd5e
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
 from jdr.rules.dnd5e.combat.events import AttackMade, WeaponJammed
 from jdr.rules.dnd5e.data import label, srd
 
-ARIA = CharacterSpec(
-    character_id="aria",
-    player_id=None,
-    name="Aria",
-    class_id="fighter",
-    species_id="human",
-    background_id="soldier",
-    base_scores={"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
-    ability_bonus={"str": 2, "con": 1},
-    class_skills=["perception", "survival"],
-)
 CARTE = MapSpec(width=12, height=6)
 
 

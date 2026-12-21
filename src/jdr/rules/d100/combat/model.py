@@ -47,6 +47,7 @@ class Fighter(BaseModel):
     action_used: bool = False
     aiming: bool = False
     defending: bool = False
+    shield: int = Field(default=0, description="Armure en plus partout (gadget), jusqu'à son tour")
     defended: bool = Field(default=False, description="A déjà paré ou esquivé ce round")
     unloaded: list[str] = Field(default_factory=list, description="Armes à recharger")
     jammed: list[str] = Field(default_factory=list, description="Armes enrayées")

@@ -18,6 +18,7 @@ from jdr.rules.dnd5e.features import features_of, usable, uses_label
 from jdr.rules.dnd5e.progression import next_threshold
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
+from jdr.rules.gadgets import broken, gadget_actions, gadgets, help_text
 
 View = dict[str, Any]
 
@@ -161,7 +162,14 @@ def _item_note(item_id: str) -> str:
     if (potion := data.consumables.get(item_id)) is not None:
         return f"Rend {potion.dice} PV"
     if (weapon := data.weapons.get(item_id)) is not None and weapon.damage:
-        return f"Dégâts {weapon.damage}"
+        extra = ""
+        if weapon.ammo:
+            extra += f", munitions : {label('items', weapon.ammo, weapon.ammo)}"
+        if weapon.misfire:
+            extra += ", s'enraye sur un 1"
+        return f"Dégâts {weapon.damage}{extra}"
+    if (gadget := gadgets("dnd5e").get(item_id)) is not None:
+        return help_text(gadget)
     if (armor := data.armor.get(item_id)) is not None:
         return f"CA +{armor.base_ac}" if armor.category == "shield" else f"CA {armor.base_ac}"
     return ""
@@ -190,10 +198,25 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
         drink_targets = [{"value": o.character_id, "label": o.name} for o in near]
     else:
         drink_targets = [{"value": o.character_id, "label": o.name} for o in others]
+    can_act = not fighting or (
+        enc is not None
+        and enc.active.combatant_id == c.character_id
+        and enc.combatants[c.character_id].can_act
+        and not enc.combatants[c.character_id].action_used
+    )
+    allies = drink_targets if fighting else []
     items: list[View] = []
     for i in c.inventory.values():
         info = data.item(i.item_id)
-        actions: list[View] = []
+        actions: list[View] = gadget_actions(
+            state,
+            c.character_id,
+            i.item_id,
+            can_act and c.hp > 0,
+            fighting,
+            allies,
+            lambda n: _foes_within(enc, c.character_id, n),
+        )
         if i.item_id in data.consumables and can_drink:
             targets = [{"value": c.character_id, "label": "Moi"}, *drink_targets]
             actions.append({"op": "use", "label": "Boire", "targets": targets})
@@ -210,12 +233,25 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
                 "label": label("items", i.item_id, info.name if info else i.item_id),
                 "quantity": i.quantity,
                 "equipped": i.equipped,
-                "note": _item_note(i.item_id),
+                "note": "En panne"
+                if broken(state, c.character_id, i.item_id)
+                else _item_note(i.item_id),
                 "actions": actions,
             }
         )
     items.sort(key=lambda v: (not v["equipped"], v["label"]))
     return items
+
+
+def _foes_within(enc: Encounter | None, cid: str, cells: int) -> list[dict[str, str]]:
+    if enc is None or cid not in enc.combatants:
+        return []
+    me = enc.combatants[cid]
+    return [
+        {"value": o.combatant_id, "label": o.name}
+        for o in enc.enemies_of(me)
+        if distance(me.pos, o.pos) <= cells * FEET_PER_CELL
+    ]
 
 
 def _combat_actions(state: GameState, enc: Encounter, me: Combatant) -> list[View]:

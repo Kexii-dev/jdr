@@ -33,6 +33,7 @@ class Combatant(BaseModel):
     initiative: int = 0
     conditions: frozenset[str] = frozenset()
     jammed: frozenset[str] = Field(default=frozenset(), description="Armes enrayées")
+    shield: int = Field(default=0, description="CA en plus (gadget), jusqu'à son tour")
     movement_left: int = 0
     action_used: bool = False
     bonus_used: bool = False

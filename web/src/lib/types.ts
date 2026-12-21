@@ -134,7 +134,7 @@ export interface HealSource {
 }
 
 export interface ItemAction {
-  op: "use" | "equip" | "unequip" | "give" | "heal";
+  op: "use" | "equip" | "unequip" | "give" | "heal" | "gadget" | "repair";
   label: string;
   /** Personnages possibles ; absent quand l'action n'a pas de cible. */
   targets?: { value: string; label: string }[];

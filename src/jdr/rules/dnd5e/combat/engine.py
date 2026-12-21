@@ -252,9 +252,13 @@ def resolve_attack(
     natural = draft.roll(attacker_id, expr, reason=f"attaque:{p.weapon}").total
     total = natural + p.to_hit
     critical = natural == 20 or (
-        natural != 1 and total >= t.ac and "unconscious" in t.conditions and d <= FEET_PER_CELL
+        natural != 1
+        and total >= t.ac + t.shield
+        and "unconscious" in t.conditions
+        and d <= FEET_PER_CELL
     )
-    hit = natural != 1 and (natural == 20 or total >= t.ac)
+    ac = t.ac + t.shield
+    hit = natural != 1 and (natural == 20 or total >= ac)
     made = AttackMade(
         attacker_id=attacker_id,
         target_id=target_id,
@@ -262,7 +266,7 @@ def resolve_attack(
         natural=natural,
         bonus=p.to_hit,
         total=total,
-        target_ac=t.ac,
+        target_ac=ac,
         hit=hit,
         critical=critical,
         opportunity=opportunity,

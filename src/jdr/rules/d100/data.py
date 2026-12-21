@@ -100,6 +100,8 @@ def catalog() -> Catalog:
     }
     for extra in merged_data("d100"):
         for key, value in extra.items():
+            if key not in raw:
+                continue  # données lues ailleurs (gadgets…)
             if isinstance(value, list):
                 raw[key] = [*raw[key], *(v for v in value if v not in raw[key])]
             else:

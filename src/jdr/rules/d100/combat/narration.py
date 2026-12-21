@@ -11,8 +11,10 @@ from jdr.rules.d100.combat.events import (
     WeaponDrawn,
 )
 from jdr.rules.d100.combat.model import Encounter
+from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import DreadEased, Healed, ItemUsed, TalentUsed
 from jdr.rules.d100.views import label
+from jdr.rules.gadgets import CELL, GadgetUsed
 
 ZONES = {"head": "à la tête", "arms": "au bras", "torso": "au torse", "legs": "à la jambe"}
 DEFENCES = {"dodge": "esquive", "parry": "pare"}
@@ -30,6 +32,14 @@ def narrate(enc: Encounter, e: Event) -> str | None:
         return f.name if f else fid
 
     match e:
+        case ItemUsed() if e.item_id == CELL:
+            return None
+        case GadgetUsed():
+            item = label("items", e.item_id)
+            broke = " Il tombe en panne !" if e.broke else ""
+            return f"{name(e.character_id)} utilise : {item}.{broke}"
+        case AttackResolved() if e.weapon not in catalog().weapons:
+            return f"  Les flammes lèchent {name(e.target_id)} : {e.damage} blessures."
         case ItemUsed():
             item = label("items", e.item_id)
             if e.target_id == e.character_id:

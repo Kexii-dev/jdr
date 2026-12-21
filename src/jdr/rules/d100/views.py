@@ -17,6 +17,7 @@ from jdr.rules.d100.events import TestMade
 from jdr.rules.d100.progression import CHARACTERISTIC_STEP, characteristic_cost, skill_cost
 from jdr.rules.d100.rules import CHARACTERISTICS, RANK_BONUS, SKILLS, UNTRAINED
 from jdr.rules.d100.state import system_state
+from jdr.rules.gadgets import broken, gadget_actions, gadgets, help_text
 
 View = dict[str, Any]
 
@@ -189,6 +190,8 @@ def _item_help(item_id: str) -> str | None:
             for z in a.covers
         )
         return f"Armure : protège de {a.protection} ({zones})."
+    if (g := gadgets("d100").get(item_id)) is not None:
+        return help_text(g)
     return None
 
 
@@ -371,6 +374,16 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
     items: list[View] = []
     for i in c.inventory.values():
         actions: list[View] = []
+        out_of_order = broken(state, c.character_id, i.item_id)
+        actions += gadget_actions(
+            state,
+            c.character_id,
+            i.item_id,
+            can_use,
+            fighting,
+            [{"value": o.character_id, "label": o.name} for o in near],
+            lambda n: _foes_within(enc, c.character_id, n),
+        )
         if i.item_id in data.consumables and can_use:
             targets = [{"value": c.character_id, "label": "Moi"}]
             targets += [{"value": o.character_id, "label": o.name} for o in near]
@@ -388,12 +401,23 @@ def inventory_view(state: GameState, c: Character) -> list[View]:
                 "label": label("items", i.item_id),
                 "quantity": i.quantity,
                 "equipped": i.equipped,
-                "note": _item_note(i.item_id),
+                "note": "En panne" if out_of_order else _item_note(i.item_id),
                 "actions": actions,
             }
         )
     items.sort(key=lambda v: (not v["equipped"], v["label"]))
     return items
+
+
+def _foes_within(enc: Encounter | None, cid: str, cells: int) -> list[dict[str, str]]:
+    if enc is None or cid not in enc.fighters:
+        return []
+    me = enc.fighters[cid]
+    return [
+        {"value": o.fighter_id, "label": o.name}
+        for o in enc.foes_of(me)
+        if cells_between(me.pos, o.pos) <= cells
+    ]
 
 
 def heal_sources(state: GameState, enc: Encounter, me: Fighter) -> list[View]:

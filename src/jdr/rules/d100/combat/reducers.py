@@ -60,7 +60,7 @@ def _(e: TurnStarted, state: GameState) -> GameState:
         fighters = {k: f.model_copy(update={"defended": False}) for k, f in fighters.items()}
     f = fighters[e.fighter_id]
     fighters[e.fighter_id] = f.model_copy(
-        update={"moved": 0, "action_used": False, "defending": False}
+        update={"moved": 0, "action_used": False, "defending": False, "shield": 0}
     )
     return _set(
         state, enc.model_copy(update={"fighters": fighters, "turn": e.turn, "round": e.round})
@@ -95,7 +95,8 @@ def _(e: AttackResolved, state: GameState) -> GameState:
     fighters = dict(enc.fighters)
     a = fighters[e.attacker_id]
     after_shot: dict[str, Any] = {"action_used": True, "aiming": False}
-    if "reload" in catalog().weapons[e.weapon].qualities:
+    weapon = catalog().weapons.get(e.weapon)
+    if weapon is not None and "reload" in weapon.qualities:
         after_shot["unloaded"] = sorted({*a.unloaded, e.weapon})
     if e.jammed:
         after_shot["jammed"] = sorted({*a.jammed, e.weapon})

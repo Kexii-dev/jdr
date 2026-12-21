@@ -17,6 +17,7 @@ from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.data import label
 from jdr.rules.dnd5e.events import Healed, LevelGained, XpGained
 from jdr.rules.dnd5e.features import FEATURES
+from jdr.rules.gadgets import GadgetUsed
 
 CONDITIONS = {"dead": "meurt", "unconscious": "tombe inconscient", "stable": "est stabilisé"}
 ACTIONS = {
@@ -50,6 +51,11 @@ def narrate(enc: Encounter, e: Event) -> str | None:
                 f"  {name(enc, e.attacker_id)} : {quoi} sur {name(enc, e.target_id)} "
                 f"({arme}) {e.natural}{e.bonus:+d} = {e.total} contre CA {e.target_ac}, {issue}"
             )
+        case GadgetUsed():
+            arme = label("items", e.item_id, e.item_id)
+            panne = " — panne !" if e.broke else ""
+            cible = f" sur {name(enc, e.target_id)}" if e.target_id in enc.combatants else ""
+            return f"  {name(enc, e.character_id)} utilise : {arme}{cible}{panne}"
         case WeaponJammed() if e.jammed:
             arme = label("items", e.weapon, e.weapon)
             return f"    {arme} de {name(enc, e.combatant_id)} s'enraye !"
