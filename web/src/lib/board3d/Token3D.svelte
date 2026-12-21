@@ -196,11 +196,11 @@
     for (const step of timeline.filter((s) => s.at <= elapsed)) step.run();
     timeline = timeline.filter((s) => s.at > elapsed);
 
-    const cam = camera.current.position;
-    card.rotation.y = Math.atan2(cam.x - root.position.x, cam.z - root.position.z);
+    // Carton face à l'écran, même vu du dessus.
+    card.quaternion.copy(camera.current.quaternion);
     // Carton : un petit sursaut quand il frappe ou encaisse.
     wobble = Math.max(0, wobble - delta);
-    card.position.y = Math.sin(wobble * 25) * wobble * 0.3;
+    card.position.y = 0.55 + Math.sin(wobble * 25) * wobble * 0.3;
     bar.quaternion.copy(camera.current.quaternion);
     if (model && !walking && !fallen) {
       // Tourné vers sa cible, sinon vers l'adversaire le plus proche, en douceur.
@@ -239,8 +239,8 @@
   {:else if !file}
     <!-- Silhouette de carton, couchée quand le combattant est à terre -->
     <T is={card}>
-      <T.Group rotation.x={token.down ? -Math.PI / 2 + 0.05 : 0} position.y={token.down ? 0.1 : 0.08}>
-        <T.Mesh position.y={0.47} castShadow>
+      <T.Group rotation.x={token.down ? -Math.PI / 2 + 0.05 : 0} position.y={token.down ? -0.4 : 0}>
+        <T.Mesh castShadow>
           <T.PlaneGeometry args={[0.92, 0.92]} />
           <T.MeshStandardMaterial
             map={party ? face(token.appearance, token.id) : tile(sprite(token))}

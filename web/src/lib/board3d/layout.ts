@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { DECOR, ON_WALL, wallSet } from "../tiles/catalog";
 import type { EncounterView } from "../types";
-import { DECOR_MODELS, FLOORS, WALL, WALL_HEIGHT, instanced, load } from "./models";
+import { DECOR_MODELS, FLOORS, TORCH, WALL, WALL_HEIGHT, instanced, load } from "./models";
 import { tile } from "./textures";
 
 const noise = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
@@ -53,6 +53,19 @@ export async function buildMap(enc: EncounterView): Promise<THREE.Group> {
     if (!isWall(x - 1, y) && x > 0) wallSides.push(place(x + 0.25, 0, y, -Math.PI / 2, [1, hy, 1]));
   }
 
+  // Torches murales : sur les faces sud (côté caméra), bien espacées, quatre au plus
+  // (chacune porte une lumière, qui coûte cher à dessiner).
+  const torches: [number, number][] = [];
+  const faces = [...walls]
+    .map((k) => k.split(",").map(Number) as [number, number])
+    .filter(([x, y]) => y + 1 < enc.height && !isWall(x, y + 1) && !decorAt.has(`${x},${y}`))
+    .sort((a, b) => noise(...a) - noise(...b));
+  for (const [x, y] of faces) {
+    if (torches.length >= 4) break;
+    if (torches.every(([tx, ty]) => Math.hypot(tx - x, ty - y) >= 4)) torches.push([x, y]);
+  }
+  group.userData.torches = torches.map(([x, y]) => [x + 0.5, 1.0, y + 1.3]);
+
   // Décor en modèles 3D, regroupé par fichier.
   const props = new Map<string, THREE.Matrix4[]>();
   const cards: { kind: string; x: number; y: number }[] = [];
@@ -75,6 +88,7 @@ export async function buildMap(enc: EncounterView): Promise<THREE.Group> {
     props.set(piece.file, [...(props.get(piece.file) ?? []), m]);
   }
 
+  props.set(TORCH, torches.map(([x, y]) => place(x + 0.5, 0.75, y + 1.0, 0, [1, 1, 1])));
   const files = [...floors.keys(), WALL, ...props.keys()];
   const models = new Map(await Promise.all(files.map(async (f) => [f, await load(f)] as const)));
   for (const [f, ms] of floors) group.add(...instanced(models.get(f)!, ms));
