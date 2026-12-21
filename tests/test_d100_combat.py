@@ -127,6 +127,9 @@ def test_demo_et_vues() -> None:
     tv = d100.tv_view(state, d100.battle_log(service, state))
     assert len(tv["encounter"]["tokens"]) == 7 and tv["encounter"]["decor"]
     assert "blessures" in tv["encounter"]["tokens"][0]["summary"]
+    figures = {t["figure"] for t in tv["encounter"]["tokens"] if t["team"] == "party"}
+    vocations = {"sellsword", "inquisitor", "bonesetter", "cutpurse", "gravedigger"}
+    assert figures and figures <= vocations
     assert any(line.startswith("— Round 1") for line in tv["log"])
     view = d100.player_view(state, "p1")
     mine = view["characters"][0]

@@ -27,9 +27,18 @@ def _look(state: GameState, character_id: str) -> View | None:
     return a.model_dump() if a else None
 
 
+def _figure(state: GameState | None, c: Combatant) -> str | None:
+    """Classe du personnage : le plateau 3D choisit sa figurine d'après elle."""
+    if state is None or c.team != "party":
+        return None
+    pc = system_state(state).characters.get(c.ref)
+    return pc.class_id if pc else None
+
+
 def _token(c: Combatant, state: GameState | None) -> View:
     return {
         "appearance": _look(state, c.combatant_id) if state and c.team == "party" else None,
+        "figure": _figure(state, c),
         "id": c.combatant_id,
         "name": c.name,
         "ref": c.ref,

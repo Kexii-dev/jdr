@@ -124,6 +124,8 @@ def test_portrait_choisi_sur_le_telephone() -> None:
     tv = c.get(f"/api/games/{code}").json()
     aria = next(t for t in tv["encounter"]["tokens"] if t["id"] == "aria")
     assert aria["appearance"]["skin"] == "a26d3d"
+    assert aria["figure"]  # classe du prétiré, pour la figurine 3D
     goblin = next(t for t in tv["encounter"]["tokens"] if t["team"] == "enemies")
     assert goblin["ref"] == "goblin-warrior" and goblin["appearance"] is None
+    assert goblin["figure"] is None
     assert next(ch for ch in tv["characters"] if ch["id"] == "aria")["appearance"]["beard"] == 2

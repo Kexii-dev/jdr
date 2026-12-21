@@ -35,8 +35,11 @@ def _look(state: GameState, character_id: str) -> View | None:
 
 def _token(f: Fighter, state: GameState) -> View:
     armor = max(f.armor.values(), default=0)
+    pc = system_state(state).characters.get(f.ref) if f.kind == "pc" else None
     return {
         "appearance": _look(state, f.ref) if f.kind == "pc" else None,
+        # Vocation du personnage : le plateau 3D choisit sa figurine d'après elle.
+        "figure": pc.vocation if pc else None,
         "id": f.fighter_id,
         "name": f.name,
         "ref": f.ref,

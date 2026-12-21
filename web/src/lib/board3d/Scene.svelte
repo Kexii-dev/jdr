@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import type * as THREE from "three";
   import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-  import type { EncounterView } from "../types";
+  import type { EncounterView, Token } from "../types";
   import { buildMap, dispose } from "./layout";
   import Token3D from "./Token3D.svelte";
 
@@ -43,6 +43,18 @@
     if (controls) controls.maxDistance = span * 2.2;
   });
   useTask(() => controls?.update());
+
+  /** Case de l'adversaire vivant le plus proche : la figurine se tourne vers lui. */
+  function nearestFoe(t: Token): [number, number] | null {
+    let best: [number, number] | null = null;
+    let d = Infinity;
+    for (const o of alive) {
+      if (o.team === t.team || o.down) continue;
+      const k = (o.x - t.x) ** 2 + (o.y - t.y) ** 2;
+      if (k < d) [d, best] = [k, [o.x, o.y]];
+    }
+    return best;
+  }
 
   let active = $derived(encounter.tokens.find((t) => t.id === encounter.active) ?? null);
 </script>
@@ -94,5 +106,5 @@
 {#if board}<T is={board} />{/if}
 
 {#each alive as t (t.id)}
-  <Token3D token={t} active={t.id === encounter.active} />
+  <Token3D token={t} active={t.id === encounter.active} facing={nearestFoe(t)} />
 {/each}
