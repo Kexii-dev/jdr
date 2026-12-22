@@ -247,13 +247,13 @@
         <T.Mesh castShadow>
           <T.PlaneGeometry args={[0.92, 0.92]} />
           <T.MeshStandardMaterial
-            map={party ? face(token.appearance, token.id) : tile(sprite(token))}
+            map={party ? face(token.appearance, token.id, token.gender) : tile(sprite(token))}
             transparent
             alphaTest={0.5}
             side={THREE.DoubleSide}
             color={token.down ? "#777" : "#fff"}
             emissive="#ffffff"
-            emissiveMap={party ? face(token.appearance, token.id) : tile(sprite(token))}
+            emissiveMap={party ? face(token.appearance, token.id, token.gender) : tile(sprite(token))}
             emissiveIntensity={token.down ? 0.1 : 0.45}
           />
         </T.Mesh>
@@ -266,7 +266,7 @@
     {#if party}
       <T.Mesh position.y={0.26}>
         <T.PlaneGeometry args={[0.42, 0.42]} />
-        <T.MeshBasicMaterial map={face(token.appearance, token.id)} transparent alphaTest={0.5} />
+        <T.MeshBasicMaterial map={face(token.appearance, token.id, token.gender)} transparent alphaTest={0.5} />
       </T.Mesh>
     {/if}
     {#if !token.down}

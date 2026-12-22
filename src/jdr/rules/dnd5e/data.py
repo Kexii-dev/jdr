@@ -11,8 +11,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from jdr.core.identity import Gender
 from jdr.ext import merged_data
-from jdr.i18n import t
+from jdr.i18n import gendered, t
 
 
 class _Data(BaseModel):
@@ -192,6 +193,11 @@ def srd() -> Srd:
         for weapon_id, rules in extra.get("weapon_rules", {}).items():
             tables["weapons"][weapon_id] = tables["weapons"][weapon_id].model_copy(update=rules)
     return Srd(**tables)
+
+
+def gendered_label(kind: str, item_id: str, gender: Gender | None) -> str:
+    """Nom accordé au genre du personnage (« Guerrière », « Naine »)."""
+    return gendered(f"dnd5e.{kind}.{item_id}", gender)
 
 
 def label(kind: str, item_id: str, fallback: str | None = None, locale: str = "fr") -> str:

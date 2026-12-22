@@ -44,7 +44,7 @@ from jdr.rules.d100.item_facts import item_facts
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
-from jdr.rules.d100.views import label, player_view, tv_view
+from jdr.rules.d100.views import gendered_label, label, player_view, tv_view
 from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
 from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
@@ -56,6 +56,7 @@ from jdr.rules.system import (
     MonsterTurn,
     RuleSystem,
     StoryKind,
+    gender_note,
     obj_schema,
     package_text,
     register_rules,
@@ -297,8 +298,11 @@ class D100System(RuleSystem):
         return lines
 
     def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
-        if system_state(state).encounter is None:
+        enc = system_state(state).encounter
+        if enc is None:
             return Tallies([])
+        # Noms actuels : un joueur a pu renommer son personnage en plein combat.
+        names = {k: f.name for k, f in enc.fighters.items()}
         tallies = Tallies([])
         over = True
         aid: tuple[str, str, str] | None = None  # soin tenté, en attente de son test
@@ -306,7 +310,11 @@ class D100System(RuleSystem):
             match event:
                 case EncounterStarted():
                     tallies = Tallies(
-                        [(f.fighter_id, f.name, f.team) for f in event.fighters], "blessures"
+                        [
+                            (f.fighter_id, names.get(f.fighter_id, f.name), f.team)
+                            for f in event.fighters
+                        ],
+                        "blessures",
                     )
                     over = False
                 case EncounterEnded():
@@ -509,8 +517,9 @@ class D100System(RuleSystem):
                 for i in c.inventory.values()
             )
             parts.append(
-                f"- `{c.character_id}` : {c.name}, {label('origins', c.origin)} "
-                f"{label('vocations', c.vocation)} ; "
+                f"- `{c.character_id}` : {c.name}, {gender_note(c.gender)}"
+                f"{label('origins', c.origin)} "
+                f"{gendered_label('vocations', c.vocation, c.gender)} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
                 f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve}, XP {c.xp}, "
                 f"effroi {c.dread}/{c.dread_threshold}, souillure {c.taint} ; "

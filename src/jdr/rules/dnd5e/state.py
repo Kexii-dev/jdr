@@ -1,7 +1,10 @@
 """État 5e d'une partie et application des événements 5e."""
 
+from typing import Self
+
 from pydantic import Field
 
+from jdr.core.identity import Gender
 from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.dnd5e.character import Character, InventoryItem
 from jdr.rules.dnd5e.combat.model import Encounter
@@ -25,6 +28,19 @@ from jdr.rules.dnd5e.events import (
 class Dnd5eState(SystemState):
     characters: dict[str, Character] = Field(default_factory=dict)
     encounter: Encounter | None = None
+
+    def with_identity(self, character_id: str, name: str, gender: Gender) -> Self:
+        c = self.characters[character_id].model_copy(update={"name": name, "gender": gender})
+        changes: dict[str, object] = {"characters": {**self.characters, character_id: c}}
+        if (enc := self.encounter) is not None:
+            combatants = {
+                k: f.model_copy(update={"name": name})
+                if f.kind == "pc" and f.ref == character_id
+                else f
+                for k, f in enc.combatants.items()
+            }
+            changes["encounter"] = enc.model_copy(update={"combatants": combatants})
+        return self.model_copy(update=changes)
 
 
 register_system("dnd5e", Dnd5eState)
@@ -52,6 +68,7 @@ def _created(event: CharacterCreated, state: GameState) -> GameState:
         character_id=event.character_id,
         player_id=event.player_id,
         name=event.name,
+        gender=event.gender,
         class_id=event.class_id,
         species_id=event.species_id,
         background_id=event.background_id,

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from jdr.core.draft import Draft
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
+from jdr.core.identity import Gender
 from jdr.core.state import GameState
 from jdr.rules.battle import Tallies
 
@@ -169,6 +170,11 @@ class RuleSystem(ABC):
             if c.character_id == character_id:
                 return c
         raise CommandError(f"Personnage inconnu : {character_id}.")
+
+
+def gender_note(gender: Gender | None) -> str:
+    """Précision pour le MJ (« une femme, »), vide si le genre n'est pas connu."""
+    return {"f": "une femme, ", "m": "un homme, "}.get(gender or "", "")
 
 
 _RULES: dict[str, RuleSystem] = {}

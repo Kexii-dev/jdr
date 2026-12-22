@@ -1,12 +1,17 @@
 <script lang="ts">
   import { portrait } from "./avatar";
-  import type { Appearance } from "./types";
+  import type { Appearance, Gender } from "./types";
 
-  let { look, seed, size = 48 }: { look: Appearance | null | undefined; seed: string; size?: number } =
-    $props();
+  interface Props {
+    look: Appearance | null | undefined;
+    seed: string;
+    gender?: Gender | null;
+    size?: number;
+  }
+  let { look, seed, gender, size = 48 }: Props = $props();
 </script>
 
-<img class="avatar" src={portrait(look, seed)} alt="" width={size} height={size} />
+<img class="avatar" src={portrait(look, seed, gender)} alt="" width={size} height={size} />
 
 <style>
   .avatar {

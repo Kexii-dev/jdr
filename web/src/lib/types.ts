@@ -18,10 +18,14 @@ export interface Appearance {
   background: string;
 }
 
+/** Genre du personnage ; null dans les parties créées avant ce choix. */
+export type Gender = "f" | "m";
+
 export interface Token {
   id: string;
   /** Personnage ou monstre du SRD (choisit le sprite). */
   ref: string;
+  gender?: Gender | null;
   appearance: Appearance | null;
   /** Classe (5e) ou vocation (d100) d'un héros : choisit sa figurine 3D. */
   figure?: string | null;
@@ -118,6 +122,7 @@ export interface TvView {
     class: string;
     hp: number;
     hp_max: number;
+    gender?: Gender | null;
     appearance: Appearance | null;
   }[];
   encounter: EncounterView | null;
@@ -206,6 +211,7 @@ export interface ProgressView {
 export interface CharacterView {
   id: string;
   name: string;
+  gender?: Gender | null;
   appearance: Appearance | null;
   sections: Section[];
   inventory?: InventoryItem[];
@@ -237,8 +243,8 @@ export interface PlayerView {
   player: { id: string; name: string };
   characters: CharacterView[];
   battle_stats: BattleStat[];
+  claimable: { id: string; name: string; class: string; gender?: Gender | null }[];
   battle_results: BattleResult[];
-  claimable: { id: string; name: string; class: string }[];
   encounter: EncounterView | null;
   story: StoryEntry[];
   gm: GmStatus;

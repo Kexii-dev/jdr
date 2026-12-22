@@ -24,7 +24,7 @@
       {
         icon: "🛡",
         title: "Ta fiche",
-        text: "L'onglet Fiche montre ce que ton personnage sait faire. Touche n'importe quelle ligne (Force, CA, Discrétion…) pour savoir à quoi elle sert. Tu peux aussi y changer son portrait.",
+        text: "L'onglet Fiche montre ce que ton personnage sait faire. Touche n'importe quelle ligne (Force, CA, Discrétion…) pour savoir à quoi elle sert. Tu peux aussi y changer son nom et son portrait.",
       },
       {
         icon: "⚔",

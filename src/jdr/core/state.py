@@ -6,7 +6,7 @@ la sauvegarde, la reprise après crash et le replay.
 
 from collections.abc import Callable
 from functools import singledispatch
-from typing import Any
+from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
 
@@ -16,6 +16,7 @@ from jdr.core.events import (
     DiceRolled,
     Event,
     GameCreated,
+    IdentitySet,
     MoneyChanged,
     PlayerJoined,
     PlayerLeft,
@@ -23,6 +24,7 @@ from jdr.core.events import (
     ShopClosed,
     ShopOpened,
 )
+from jdr.core.identity import Gender
 
 
 class Player(BaseModel):
@@ -40,6 +42,10 @@ class SystemState(BaseModel):
     """
 
     model_config = ConfigDict(frozen=True)
+
+    def with_identity(self, character_id: str, name: str, gender: Gender) -> Self:
+        """Change le nom et le genre d'un personnage, combat en cours compris."""
+        return self
 
 
 _SYSTEMS: dict[str, Callable[[], SystemState]] = {}
@@ -125,6 +131,14 @@ def _(event: DiceRolled, state: GameState) -> GameState:
 def _(event: AppearanceSet, state: GameState) -> GameState:
     appearances = {**state.appearances, event.character_id: event.appearance}
     return state.model_copy(update={"appearances": appearances})
+
+
+@reducer(IdentitySet)
+def _(event: IdentitySet, state: GameState) -> GameState:
+    if state.system is None:
+        return state
+    system = state.system.with_identity(event.character_id, event.name, event.gender)
+    return state.model_copy(update={"system": system})
 
 
 @reducer(MoneyChanged)

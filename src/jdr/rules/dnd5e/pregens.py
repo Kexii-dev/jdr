@@ -12,6 +12,7 @@ PREGENS = [
         CharacterSpec(
             character_id="aria",
             name="Aria",
+            gender="f",
             class_id="fighter",
             species_id="human",
             background_id="soldier",
@@ -25,6 +26,7 @@ PREGENS = [
         CharacterSpec(
             character_id="brann",
             name="Brann",
+            gender="m",
             class_id="ranger",
             species_id="dwarf",
             background_id="criminal",

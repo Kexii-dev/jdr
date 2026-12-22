@@ -1,8 +1,7 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
-  import AvatarEditor from "../lib/AvatarEditor.svelte";
-  import { randomLook } from "../lib/avatar";
   import BattleStats from "../lib/BattleStats.svelte";
+  import CharacterEditor from "../lib/CharacterEditor.svelte";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
   import Progress from "../lib/Progress.svelte";
@@ -18,6 +17,7 @@
     BattleResult,
     CharacterView,
     Field,
+    Gender,
     HealSource,
     PlayerView,
   } from "../lib/types";
@@ -36,7 +36,10 @@
   let live: Live | null = null;
   let tutorial = $state(false);
   let help = $state<Field | null>(null);
-  let editing = $state(false);
+  /** Personnage en cours de personnalisation ; `fresh` juste après l'avoir pris. */
+  let editing = $state("");
+  let fresh = $state(false);
+  let edited = $derived(view?.characters.find((c) => c.id === editing) ?? null);
 
   // Boutique : une fenêtre à part, ouverte pour un personnage et fermée par le joueur,
   // par le MJ ou par le début d'un combat (la vue n'a alors plus de boutique).
@@ -169,10 +172,31 @@
     speech = "";
   }
 
-  function saveLook(c: CharacterView, look: Appearance) {
-    live?.send({ action: "appearance", character_id: c.id, appearance: look });
-    editing = false;
+  function claim(id: string) {
+    live?.send({ action: "claim", character_id: id });
+    editing = id;
+    fresh = true;
   }
+  function customize(c: CharacterView) {
+    error = "";
+    editing = c.id;
+    fresh = false;
+  }
+  // La fenêtre reste ouverte si le serveur refuse le nom ; sinon la vue suivante la ferme.
+  let saving = $state<{ name: string; gender: Gender } | null>(null);
+  function saveCharacter(c: CharacterView, name: string, gender: Gender, look: Appearance) {
+    error = "";
+    saving = { name: name.replace(/\s+/g, " "), gender };
+    send(c, "appearance", { appearance: look });
+    send(c, "identity", { name, gender });
+  }
+  $effect(() => {
+    if (saving && error) saving = null;
+    else if (saving && edited?.name === saving.name && edited.gender === saving.gender) {
+      saving = null;
+      editing = "";
+    }
+  });
 
   // Dictée : le texte reconnu remplit la zone de saisie, le joueur relit puis envoie.
   let stopListening = $state<(() => void) | null>(null);
@@ -218,7 +242,7 @@
   {:else}
     <header>
       <span class="who">
-        {#each view.characters as c (c.id)}<Avatar look={c.appearance} seed={c.id} size={28} />{/each}
+        {#each view.characters as c (c.id)}<Avatar look={c.appearance} seed={c.id} gender={c.gender} size={28} />{/each}
         {view.player.name}{#if view.characters.length}&nbsp;· {view.characters.map((c) => c.name).join(", ")}{/if}
       </span>
       <span class="right">
@@ -228,13 +252,29 @@
     </header>
 
     <div class="content">
-      {#if tab === "jeu"}
+      {#if edited}
+        <article>
+          {#key edited.id}
+            <CharacterEditor
+              name={edited.name}
+              gender={edited.gender}
+              look={edited.appearance}
+              seed={edited.id}
+              system={view.system}
+              {fresh}
+              {error}
+              onSave={(name, gender, look) => edited && saveCharacter(edited, name, gender, look)}
+              onCancel={() => (editing = "")}
+            />
+          {/key}
+        </article>
+      {:else if tab === "jeu"}
         {#if view.characters.length === 0}
           {#if view.claimable.length}
             <h2>Choisis ton personnage</h2>
             {#each view.claimable as c (c.id)}
-              <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
-                <Avatar look={null} seed={c.id} size={52} />
+              <button class="card" onclick={() => claim(c.id)}>
+                <Avatar look={null} seed={c.id} gender={c.gender} size={52} />
                 <span class="txt"><strong>{c.name}</strong><span>{c.class}</span></span>
               </button>
             {/each}
@@ -325,7 +365,13 @@
               🛒 {view.characters[0].shop.name} : voir la boutique
             </button>
           {/if}
-          <Story entries={view.story} busy={view.gm.busy} />
+          {#if !view.journal.adventure && !view.story.length}
+            <h2>{view.characters.map((c) => c.name).join(" et ")}, l'aventure t'attend !</h2>
+            <p class="muted">Elle se lance depuis l'écran commun, quand tout le monde a son personnage.</p>
+            <button class="link" onclick={() => view && customize(view.characters[0])}>Modifier le nom, le genre ou le portrait</button>
+          {:else}
+            <Story entries={view.story} busy={view.gm.busy} />
+          {/if}
           {#each view.characters as c (c.id)}
             {#each c.offers ?? [] as o (o.id)}
               <button class="offer" onclick={() => send(c, o.id)}>{o.label}</button>
@@ -341,22 +387,12 @@
             {/each}
           </div>
         {/if}
-        {#if editing}
-          <article>
-            <AvatarEditor
-              initial={sheet.appearance ?? randomLook(sheet.id)}
-              seed={sheet.id}
-              onSave={(look) => saveLook(sheet, look)}
-              onCancel={() => (editing = false)}
-            />
-          </article>
-        {:else}
           <article>
             <div class="sheet-head">
-              <Avatar look={sheet.appearance} seed={sheet.id} size={88} />
+              <Avatar look={sheet.appearance} seed={sheet.id} gender={sheet.gender} size={88} />
               <div>
                 <h1>{sheet.name}</h1>
-                <button class="link" onclick={() => (editing = true)}>Changer le portrait</button>
+                <button class="link" onclick={() => customize(sheet)}>Nom, genre et portrait</button>
               </div>
             </div>
             <p class="muted small">Touche une ligne pour savoir à quoi elle sert.</p>
@@ -402,12 +438,11 @@
               {/if}
             {/each}
           </article>
-        {/if}
         {#if view.claimable.length}
           <h3>Jouer aussi un autre personnage</h3>
           {#each view.claimable as c (c.id)}
-            <button class="card" onclick={() => live?.send({ action: "claim", character_id: c.id })}>
-              <Avatar look={null} seed={c.id} size={52} />
+            <button class="card" onclick={() => claim(c.id)}>
+              <Avatar look={null} seed={c.id} gender={c.gender} size={52} />
               <span class="txt"><strong>{c.name}</strong><span>{c.class}</span></span>
             </button>
           {/each}

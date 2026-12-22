@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { portrait } from "../avatar";
 import sheetUrl from "../tiles/tiny-dungeon.png";
 import { COLS, ROWS, TILE } from "../tiles/catalog";
-import type { Appearance } from "../types";
+import type { Appearance, Gender } from "../types";
 
 let sheet: THREE.Texture | null = null;
 const tiles = new Map<number, THREE.Texture>();
@@ -42,8 +42,12 @@ export function tile(index: number): THREE.Texture {
 const faces = new Map<string, THREE.CanvasTexture>();
 
 /** Portrait DiceBear dessiné dans un disque, pour le médaillon des figurines. */
-export function face(look: Appearance | null, seed: string): THREE.CanvasTexture {
-  const url = portrait(look, seed);
+export function face(
+  look: Appearance | null,
+  seed: string,
+  gender?: Gender | null,
+): THREE.CanvasTexture {
+  const url = portrait(look, seed, gender);
   let t = faces.get(url);
   if (t) return t;
   const size = 256;

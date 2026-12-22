@@ -19,7 +19,7 @@ from jdr.rules.dnd5e.combat.model import (
     Encounter,
     distance,
 )
-from jdr.rules.dnd5e.data import label, srd
+from jdr.rules.dnd5e.data import gendered_label, label, srd
 from jdr.rules.dnd5e.features import features_of, usable, uses_label
 from jdr.rules.dnd5e.progression import next_threshold
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
@@ -34,18 +34,14 @@ def _look(state: GameState, character_id: str) -> View | None:
     return a.model_dump() if a else None
 
 
-def _figure(state: GameState | None, c: Combatant) -> str | None:
-    """Classe du personnage : le plateau 3D choisit sa figurine d'après elle."""
-    if state is None or c.team != "party":
-        return None
-    pc = system_state(state).characters.get(c.ref)
-    return pc.class_id if pc else None
-
-
 def _token(c: Combatant, state: GameState | None) -> View:
+    hero = state is not None and c.team == "party"
+    pc = system_state(state).characters.get(c.ref) if state and hero else None
     return {
         "appearance": _look(state, c.combatant_id) if state and c.team == "party" else None,
-        "figure": _figure(state, c),
+        "gender": pc.gender if pc else None,
+        # Classe du personnage : le plateau 3D choisit sa figurine d'après elle.
+        "figure": pc.class_id if pc else None,
         "id": c.combatant_id,
         "name": c.name,
         "ref": c.ref,
@@ -99,9 +95,10 @@ def tv_view(state: GameState, log: list[str]) -> View:
                 "id": c.character_id,
                 "name": c.name,
                 "player_id": c.player_id,
-                "class": label("classes", c.class_id),
+                "class": gendered_label("classes", c.class_id, c.gender),
                 "hp": c.hp,
                 "hp_max": c.hp_max,
+                "gender": c.gender,
                 "appearance": _look(state, c.character_id),
             }
             for c in sys.characters.values()
@@ -124,8 +121,14 @@ def _skill_help(s: str) -> str:
     )
 
 
+def kind_label(c: Character) -> str:
+    """Espèce et classe, accordées au genre du personnage."""
+    species = gendered_label("species", c.species_id, c.gender)
+    return f"{species} {gendered_label('classes', c.class_id, c.gender)}"
+
+
 def _sheet(c: Character, hp: int | None = None) -> list[View]:
-    title = f"{label('species', c.species_id)} {label('classes', c.class_id)} niv. {c.level}"
+    title = f"{kind_label(c)} niv. {c.level}"
     return [
         {
             "title": title,
@@ -433,6 +436,7 @@ def player_view(state: GameState, player_id: str) -> View:
             {
                 "id": c.character_id,
                 "name": c.name,
+                "gender": c.gender,
                 "appearance": _look(state, c.character_id),
                 "sections": _sheet(c),
                 "inventory": inventory_view(state, c),
@@ -447,7 +451,12 @@ def player_view(state: GameState, player_id: str) -> View:
         "player": {"id": player_id, "name": state.players[player_id].name},
         "characters": characters,
         "claimable": [
-            {"id": c.character_id, "name": c.name, "class": label("classes", c.class_id)}
+            {
+                "id": c.character_id,
+                "name": c.name,
+                "gender": c.gender,
+                "class": gendered_label("classes", c.class_id, c.gender),
+            }
             for c in free
         ],
         "encounter": encounter_view(enc, state),

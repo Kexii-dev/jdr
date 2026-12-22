@@ -207,7 +207,7 @@
           <li>
             {p.name}
             {#each view?.characters.filter((c) => c.player_id === p.id) ?? [] as c (c.id)}
-              <span class="pc"><Avatar look={c.appearance} seed={c.id} size={36} /> {c.name}</span>
+              <span class="pc"><Avatar look={c.appearance} seed={c.id} gender={c.gender} size={36} /> {c.name}</span>
             {/each}
           </li>
         {:else}
@@ -252,7 +252,7 @@
         <ol class="initiative">
           {#each ordered as t (t.id)}
             <li class={[t.team, { active: t.id === enc.active, down: t.down }]}>
-              {#if t.team === "party"}<Avatar look={t.appearance} seed={t.id} size={28} />{/if}
+              {#if t.team === "party"}<Avatar look={t.appearance} seed={t.id} gender={t.gender} size={28} />{/if}
               {t.name} <span class="muted">{t.summary ?? `${t.hp}/${t.hp_max} PV · CA ${t.ac}`}</span>
             </li>
           {/each}
@@ -277,8 +277,10 @@
               Chaque joueur scanne le QR code avec son téléphone
               {#if view.players.length}<span class="muted"> · {view.players.length} connecté(s)</span>{/if}
             </li>
-            <li>Choisissez une aventure : le maître du jeu prépare les personnages</li>
-            <li>Sur le téléphone, chacun prend un personnage et décrit ce qu'il fait</li>
+            <li class={{ done: view.players.length > 0 && view.players.every((p) => view?.characters.some((c) => c.player_id === p.id)) }}>
+              Sur le téléphone, chacun prend un personnage, choisit son nom et son visage
+            </li>
+            <li>Quand tout le monde est prêt, choisissez une aventure</li>
           </ol>
           {#if view.gm.enabled}
             <div class="adventures">

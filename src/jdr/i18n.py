@@ -37,3 +37,10 @@ def t(key: str, locale: str = DEFAULT_LOCALE, **params: Any) -> str:
     """Traduit `key` ; repli sur le français, puis sur la clé elle-même."""
     text = _catalog(locale).get(key) or _catalog(DEFAULT_LOCALE).get(key) or key
     return text.format(**params) if params else text
+
+
+def gendered(key: str, gender: str | None) -> str:
+    """Forme accordée d'un nom (`<key>.f` ou `<key>.m`) ; sans elle, la forme de base."""
+    full = f"{key}.{gender}"
+    text = t(full)
+    return t(key) if text == full else text

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.identity import Gender
 from jdr.core.state import GameState
 from jdr.rules.dnd5e.character import Character
 from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, distance
@@ -58,6 +59,7 @@ class CharacterSpec(BaseModel):
 
     character_id: str
     name: str
+    gender: Gender | None = None
     class_id: str
     species_id: str
     background_id: str
@@ -114,6 +116,7 @@ def build_character_event(spec: CharacterSpec, state: GameState) -> CharacterCre
         character_id=spec.character_id,
         player_id=spec.player_id,
         name=spec.name,
+        gender=spec.gender,
         class_id=cls.id,
         species_id=species.id,
         background_id=background.id,

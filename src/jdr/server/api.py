@@ -7,11 +7,13 @@ import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from jdr.core.appearance import Appearance
-from jdr.core.events import AppearanceSet
-from jdr.core.game import CommandError, GameService
+from jdr.core.events import AppearanceSet, Event, IdentitySet
+from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.identity import Gender, clean_name
+from jdr.core.state import GameState
 from jdr.ext import check as check_extensions
 from jdr.ext import for_system
 from jdr.gm.events import PlayerSpoke, SceneStarted
@@ -65,6 +67,8 @@ def create_game(body: NewGame, service: Service) -> dict[str, str]:
             service.create_game(
                 body.name, game_id=code, rules_system=body.rules_system, extensions=chosen
             )
+            # Prêts dès le salon : chacun choisit et personnalise le sien avant l'aventure.
+            rule_systems()[body.rules_system].create_pregens(service, code)
             return {"code": code}
     raise HTTPException(503, "Impossible de créer un salon.")
 
@@ -236,6 +240,41 @@ def say(service: GameService, code: str, player_id: str, cid: str, text: str) ->
     service.execute(code, lambda _s, _r: [event])
 
 
+class Identity(BaseModel):
+    name: str
+    gender: Gender
+
+    @field_validator("name")
+    @classmethod
+    def _clean(cls, name: str) -> str:
+        return clean_name(name)
+
+
+def set_identity(service: GameService, code: str, cid: str, name: str, gender: str) -> None:
+    """Un joueur choisit le nom et le genre de son personnage."""
+    try:
+        chosen = Identity.model_validate({"name": name, "gender": gender})
+    except ValidationError as exc:
+        raise CommandError(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc
+
+    def decide(state: GameState, _: Roller) -> list[Event]:
+        system = rules_for(state)
+        for other in system.characters(state):
+            if other.character_id != cid and other.name.casefold() == chosen.name.casefold():
+                raise CommandError(f"Un autre personnage s'appelle déjà {other.name}.")
+        previous = system.character(state, cid).name
+        return [
+            IdentitySet(
+                character_id=cid,
+                name=chosen.name,
+                gender=chosen.gender,
+                previous_name=previous,
+            )
+        ]
+
+    service.execute(code, decide)
+
+
 def run_player_command(
     service: GameService,
     code: str,
@@ -253,6 +292,9 @@ def run_player_command(
     _owns(service, code, player_id, cid)
     if action == "say":
         say(service, code, player_id, cid, str(msg.get("text", "")))
+        return
+    if action == "identity":
+        set_identity(service, code, cid, str(msg.get("name", "")), str(msg.get("gender", "")))
         return
     if action == "appearance":
         try:

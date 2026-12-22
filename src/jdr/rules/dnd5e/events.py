@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from jdr.core.events import Event, register_event
+from jdr.core.identity import Gender
 
 
 @register_event("dnd5e.character_created")
@@ -12,6 +13,7 @@ class CharacterCreated(Event):
     character_id: str
     player_id: str | None
     name: str
+    gender: Gender | None = None
     class_id: str
     species_id: str
     background_id: str

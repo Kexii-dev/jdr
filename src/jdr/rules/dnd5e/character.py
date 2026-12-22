@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jdr.core.identity import Gender
 from jdr.rules.dnd5e.data import ArmorData, srd
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS, modifier, proficiency_bonus
 
@@ -20,6 +21,7 @@ class Character(BaseModel):
     character_id: str
     player_id: str | None
     name: str
+    gender: Gender | None = None
     class_id: str
     species_id: str
     background_id: str

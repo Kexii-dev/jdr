@@ -39,7 +39,7 @@ from jdr.rules.dnd5e.gadgets import spent_in_use, use_gadget
 from jdr.rules.dnd5e.item_facts import item_facts
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
-from jdr.rules.dnd5e.views import player_view, tv_view
+from jdr.rules.dnd5e.views import kind_label, player_view, tv_view
 from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
 from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
@@ -51,6 +51,7 @@ from jdr.rules.system import (
     MonsterTurn,
     RuleSystem,
     StoryKind,
+    gender_note,
     obj_schema,
     package_text,
     register_rules,
@@ -428,8 +429,11 @@ class Dnd5eSystem(RuleSystem):
         return lines
 
     def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
-        if system_state(state).encounter is None:
+        enc = system_state(state).encounter
+        if enc is None:
             return Tallies([])
+        # Noms actuels : un joueur a pu renommer son personnage en plein combat.
+        names = {k: c.name for k, c in enc.combatants.items()}
         tallies = Tallies([])
         over = True
         # Les dégâts suivent toujours l'attaque ou le gadget qui les cause.
@@ -438,7 +442,12 @@ class Dnd5eSystem(RuleSystem):
         for at, event in enumerate(events):
             match event:
                 case EncounterStarted():
-                    tallies = Tallies([(c.combatant_id, c.name, c.team) for c in event.combatants])
+                    tallies = Tallies(
+                        [
+                            (c.combatant_id, names.get(c.combatant_id, c.name), c.team)
+                            for c in event.combatants
+                        ]
+                    )
                     over, source = False, None
                 case EncounterEnded():
                     over = True
@@ -611,8 +620,8 @@ class Dnd5eSystem(RuleSystem):
             )
             skills = ", ".join(f"{s} {c.skill_bonus(s):+d}" for s in sorted(c.skills))
             parts.append(
-                f"- `{c.character_id}` : {c.name}, {label('species', c.species_id)} "
-                f"{label('classes', c.class_id)} niv. {c.level} ; "
+                f"- `{c.character_id}` : {c.name}, {gender_note(c.gender)}{kind_label(c)} "
+                f"niv. {c.level} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
                 f"PV {c.hp}/{c.hp_max}, CA {c.armor_class}, {c.xp} XP ; compétences : {skills} ; "
                 f"inventaire : {items or 'vide'}"

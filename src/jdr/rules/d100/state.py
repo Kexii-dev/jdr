@@ -1,7 +1,10 @@
 """État d100 d'une partie et application des événements d100."""
 
+from typing import Self
+
 from pydantic import Field
 
+from jdr.core.identity import Gender
 from jdr.core.state import GameState, SystemState, reducer, register_system
 from jdr.rules.d100.abilities import rest_wounds
 from jdr.rules.d100.character import Character, InventoryItem
@@ -32,6 +35,19 @@ class D100State(SystemState):
     encounter: Encounter | None = None
     last_test: TestMade | None = None
 
+    def with_identity(self, character_id: str, name: str, gender: Gender) -> Self:
+        c = self.characters[character_id].model_copy(update={"name": name, "gender": gender})
+        changes: dict[str, object] = {"characters": {**self.characters, character_id: c}}
+        if (enc := self.encounter) is not None:
+            fighters = {
+                k: f.model_copy(update={"name": name})
+                if f.kind == "pc" and f.ref == character_id
+                else f
+                for k, f in enc.fighters.items()
+            }
+            changes["encounter"] = enc.model_copy(update={"fighters": fighters})
+        return self.model_copy(update=changes)
+
 
 register_system("d100", D100State)
 
@@ -56,6 +72,7 @@ def _(event: CharacterCreated, state: GameState) -> GameState:
             character_id=event.character_id,
             player_id=event.player_id,
             name=event.name,
+            gender=event.gender,
             origin=event.origin,
             vocation=event.vocation,
             characteristics=event.characteristics,
