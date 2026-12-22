@@ -199,7 +199,12 @@ input {
 .phone .inventory .item-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding-bottom: 0.6rem; }
 .phone .inventory .item-actions button { padding: 0.5em 0.9em; }
 [data-system="d100"] .inventory .badge { color: #fff; }
-.phone .shop { border: 1px solid var(--accent); border-radius: 10px; padding: 0.4rem 0.8rem 0.8rem; margin: 0.8rem 0; }
+/* Fenêtre plein écran au fond opaque : rien ne doit se lire derrière. */
+.phone .shop { position: fixed; inset: 0; z-index: 15; overflow-y: auto; background: var(--bg); box-sizing: border-box; padding: 0 max(1rem, calc(50% - 264px)) calc(1rem + env(safe-area-inset-bottom)); }
+.phone .shop-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.5rem 0; background: var(--bg); border-bottom: 1px solid var(--accent); }
+.phone .shop-head .close { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--accent); }
+.phone .shop .chips { margin: 0.8rem 0; }
+.phone .shop .leave { margin-top: 1.2rem; background: var(--panel); color: var(--text); border: 1px solid var(--accent); }
 .phone .shop .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }
 .phone .shop .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
 .phone .purse { color: var(--muted); }
