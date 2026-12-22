@@ -38,6 +38,7 @@ from jdr.rules.d100.events import (
 )
 from jdr.rules.d100.gadgets import repair as repair_gadget
 from jdr.rules.d100.gadgets import spent_in_use, use_gadget
+from jdr.rules.d100.item_facts import item_facts
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
@@ -47,6 +48,7 @@ from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
+    Fact,
     GmContext,
     GmHandler,
     MonsterTurn,
@@ -256,6 +258,9 @@ class D100System(RuleSystem):
 
     def item_label(self, item_id: str) -> str:
         return label("items", item_id)
+
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        return item_facts(item_id)
 
     def money_label(self, amount: int) -> str:
         return f"{amount} sou{'s' if abs(amount) > 1 else ''}"

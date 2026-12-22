@@ -216,7 +216,13 @@ input {
 .phone .shop .chips { margin: 0.8rem 0; }
 .phone .shop .leave { margin-top: 1.2rem; background: var(--panel); color: var(--text); border: 1px solid var(--accent); }
 .phone .shop .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }
+.phone .shop .deal { flex-wrap: wrap; }
 .phone .shop .deal button { padding: 0.45em 0.8em; white-space: nowrap; }
+.phone .shop .deal button.what { flex: 1; min-width: 0; padding: 0.45em 0; background: none; color: var(--text); font-weight: normal; text-align: left; white-space: normal; }
+.phone .shop .what .i { color: var(--accent); font-size: 0.85em; }
+.phone .shop .facts { flex-basis: 100%; box-sizing: border-box; margin: 0 0 0.4rem; padding: 0.5rem 0.8rem; background: var(--panel); border-radius: 8px; font-size: 0.9rem; }
+.phone .shop .facts div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2em 0; }
+.phone .shop .facts dt { flex: none; max-width: 45%; color: var(--muted); }
 .phone .purse { color: var(--muted); }
 .phone .shop-banner { display: block; width: 100%; margin: 0.6rem 0; }
 .phone .progress .deal { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid #2c2620; }

@@ -178,6 +178,7 @@ def character_trade_view(state: GameState, character_id: str) -> dict[str, Any]:
             "label": system.item_label(i.item_id),
             "price": system.money_label(i.price),
             "affordable": purse >= i.price,
+            "facts": system.item_facts(state, character_id, i.item_id),
         }
         for i in shop.items
     ]
@@ -186,7 +187,14 @@ def character_trade_view(state: GameState, character_id: str) -> dict[str, Any]:
         price = sell_price(system, item_id)
         if price and not (equipped and quantity == 1):
             label = system.item_label(item_id)
-            selling.append({"id": item_id, "label": label, "price": system.money_label(price)})
+            selling.append(
+                {
+                    "id": item_id,
+                    "label": label,
+                    "price": system.money_label(price),
+                    "facts": system.item_facts(state, character_id, item_id),
+                }
+            )
     view["shop"] = {"name": shop.name, "buy": buying, "sell": selling}
     return view
 

@@ -35,6 +35,7 @@ from jdr.rules.dnd5e.events import (
 from jdr.rules.dnd5e.features import FEATURES
 from jdr.rules.dnd5e.gadgets import repair as repair_gadget
 from jdr.rules.dnd5e.gadgets import spent_in_use, use_gadget
+from jdr.rules.dnd5e.item_facts import item_facts
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import player_view, tv_view
@@ -43,6 +44,7 @@ from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
+    Fact,
     GmContext,
     GmHandler,
     MonsterTurn,
@@ -382,6 +384,9 @@ class Dnd5eSystem(RuleSystem):
     def item_label(self, item_id: str) -> str:
         item = srd().item(item_id)
         return label("items", item_id, item.name if item else item_id)
+
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        return item_facts(item_id, system_state(state).characters.get(character_id))
 
     def money_label(self, amount: int) -> str:
         """Montant en pièces de cuivre, affiché en po, pa et pc."""

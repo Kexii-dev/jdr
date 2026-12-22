@@ -170,6 +170,8 @@ export interface ShopLine {
   label: string;
   price: string;
   affordable?: boolean;
+  /** Caractéristiques ; vide pour un objet sans effet chiffré (corde, torche…). */
+  facts: { label: string; value: string }[];
 }
 
 export interface ShopView {

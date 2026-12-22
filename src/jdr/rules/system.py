@@ -25,6 +25,12 @@ if TYPE_CHECKING:
 # Joue le tour d'un monstre (règles simples, ou Claude en tacticien).
 MonsterTurn = Callable[[Draft, str], None]
 StoryKind = Literal["roll", "info"]
+# Une caractéristique affichée : libellé et valeur.
+Fact = dict[str, str]
+
+
+def fact(label: str, value: str) -> Fact:
+    return {"label": label, "value": value}
 
 
 @dataclass(frozen=True)
@@ -138,6 +144,10 @@ class RuleSystem(ABC):
 
     def item_label(self, item_id: str) -> str:
         return item_id
+
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        """Caractéristiques de l'objet pour ce personnage ; vide s'il n'a pas d'effet chiffré."""
+        return []
 
     def money_label(self, amount: int) -> str:
         """Somme lisible (« 12 po 5 pa », « 30 sous »)."""
