@@ -31,3 +31,22 @@ def test_aller_retour_ligne() -> None:
         row["game_id"], row["seq"], row["type"], row["payload"], row["recorded_at"]
     )
     assert again == stored
+
+
+def test_liste_et_suppression(store: EventStore, game_id: str) -> None:
+    other = f"{game_id}-bis"
+    store.append(game_id, 0, [GameCreated(name="Ancienne", seed=1)])
+    store.append(other, 0, [GameCreated(name="Récente", seed=1)])
+    mine = [g for g in store.games() if g.game_id in (game_id, other)]
+    assert [g.name for g in mine] == ["Récente", "Ancienne"]
+    # Rejouer une partie la remet en tête.
+    store.append(game_id, 1, [PlayerJoined(player_id="p1", name="Aria")])
+    mine = [g for g in store.games() if g.game_id in (game_id, other)]
+    assert [g.name for g in mine] == ["Ancienne", "Récente"]
+    assert mine[0].started_at < mine[0].played_at
+
+    assert store.delete(game_id)
+    assert store.load(game_id) == []
+    assert not store.delete(game_id)
+    assert len(store.load(other)) == 1
+    assert store.delete(other)

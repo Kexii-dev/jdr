@@ -33,6 +33,9 @@
     showRolls(view.rolls);
   }, (s) => {
     online = s;
+  }, () => {
+    missing = true;
+    stopVoice();
   });
   // svelte-ignore state_referenced_locally
   fetch(`/api/games/${code}`).then((r) => (missing = r.status === 404));
@@ -203,7 +206,7 @@
 {/if}
 
 {#if missing}
-  <main class="home"><h1>Salon {code} introuvable</h1><a href="/">Retour</a></main>
+  <main class="home"><h1>Salon {code} introuvable</h1><p>Cette partie n'existe pas ou a été supprimée.</p><a href="/">Retour à l'accueil</a></main>
 {:else}
   <main class="tv" data-system={view?.system} data-ext={view?.extensions?.join(" ")}>
     <aside>

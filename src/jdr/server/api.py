@@ -24,6 +24,7 @@ from jdr.rules.creation import MAX_PARTY, HeroDraft
 from jdr.rules.system import MonsterTurn, rule_systems, rules_for
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
+from jdr.server.saves import SaveView, list_saves
 from jdr.server.tokens import device_token, new_room_code, read_token
 from jdr.tts import MAX_TEXT, Narrator
 
@@ -72,6 +73,26 @@ def create_game(body: NewGame, service: Service) -> dict[str, str]:
             rule_systems()[body.rules_system].create_pregens(service, code)
             return {"code": code}
     raise HTTPException(503, "Impossible de créer un salon.")
+
+
+@router.get("/api/games")
+def saved_games(service: Service) -> list[SaveView]:
+    """Les parties enregistrées sur ce serveur, la dernière jouée d'abord."""
+    return list_saves(service)
+
+
+@router.delete("/api/games/{code}", status_code=204)
+async def delete_game(code: str, request: Request, service: Service) -> None:
+    """Efface une partie pour de bon ; ses écrans encore ouverts sont prévenus."""
+    hub: Hub = request.app.state.hub
+    desk: GmDesk = request.app.state.desk
+    async with hub.lock:
+        try:
+            await run_in_threadpool(service.delete, code)
+        except CommandError as exc:
+            raise HTTPException(404, str(exc)) from exc
+    await desk.stop(code)
+    await hub.close(code)
 
 
 @router.get("/api/games/{code}")
@@ -376,6 +397,8 @@ async def websocket(ws: WebSocket, code: str, token: str | None = None) -> None:
     desk: GmDesk = app.state.desk
     monster_ai: MonsterTurn = app.state.monster_ai
     if not service.load(code).created:
+        # Accepter d'abord : sinon le navigateur ne voit pas le code et réessaie sans fin.
+        await ws.accept()
         await ws.close(code=4404)
         return
     client = Client(ws=ws, role="tv")

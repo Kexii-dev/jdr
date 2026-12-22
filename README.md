@@ -44,6 +44,11 @@ le rôle du MJ.
 - Le téléphone n'a pas d'écran codé en dur : il affiche les sections et les
   actions décrites par le système de règles (`jdr.rules.dnd5e.views`).
 
+- **Parties enregistrées** (`/parties`, lien sur l'accueil) : `GET /api/games`
+  liste les parties, la dernière jouée d'abord ; `DELETE /api/games/<code>` en
+  efface une pour de bon, arrête son MJ et prévient les écrans ouverts. Comme
+  le reste du salon, c'est ouvert à tous ceux qui accèdent au serveur.
+
 ### Confort de jeu
 
 - **Fiche expliquée** : chaque caractéristique, compétence, PV, CA… porte une

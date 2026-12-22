@@ -36,6 +36,8 @@
   let view = $state<PlayerView | null>(null);
   let error = $state("");
   let online = $state(false);
+  /** La partie a été supprimée. */
+  let gone = $state(false);
   let tab = $state<"jeu" | "fiche" | "journal">("jeu");
   let sheetOf = $state("");
   let live: Live | null = null;
@@ -75,6 +77,9 @@
       }
     }, (s) => {
       online = s;
+    }, () => {
+      localStorage.removeItem(key);
+      gone = true;
     });
   }
   // svelte-ignore state_referenced_locally
@@ -276,7 +281,13 @@
 </script>
 
 <main class="phone" data-system={view?.system} data-ext={view?.extensions?.join(" ")}>
-  {#if !token}
+  {#if gone}
+    <div class="welcome">
+      <h1>Salon {code} introuvable</h1>
+      <p class="muted">Cette partie n'existe pas ou a été supprimée.</p>
+      <a href="/">Retour à l'accueil</a>
+    </div>
+  {:else if !token}
     <div class="welcome">
       <h1>Salon {code}</h1>
       <p class="muted">Entre ton prénom pour rejoindre la partie.</p>
