@@ -262,7 +262,7 @@
             <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
           </div>
         {/if}
-        <div class="scene"><Story entries={view.story} busy={view.gm.busy} big /></div>
+        <div class="scene"><Story entries={view.story} busy={view.gm.busy} big newestFirst /></div>
       {:else if enc}
         <div class="status">
           <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
