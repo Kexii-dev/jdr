@@ -16,6 +16,7 @@
   } = $props();
 
   let mode = $state<"buy" | "sell">("buy");
+  let open = $state("");
   let lines = $derived(mode === "buy" ? shop.buy : shop.sell);
 </script>
 
@@ -32,15 +33,33 @@
     <button class={{ on: mode === "sell" }} onclick={() => (mode = "sell")}>Vendre</button>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
+  {#if lines.length}<p class="muted small">Touche un objet pour voir ses caractéristiques.</p>{/if}
   {#if !lines.length}
     <p class="muted small">{mode === "buy" ? "Plus rien en vente." : "Rien que le marchand veuille te prendre."}</p>
   {/if}
   {#each lines as line (line.id)}
     <div class="deal">
-      <span>{line.label}</span>
+      <button
+        class="what"
+        aria-expanded={open === line.id}
+        onclick={() => (open = open === line.id ? "" : line.id)}
+      >
+        {line.label} <span class="i">ⓘ</span>
+      </button>
       <button disabled={mode === "buy" && !line.affordable} onclick={() => onDeal(mode, line.id)}>
         {mode === "buy" ? "Acheter" : "Vendre"} · {line.price}
       </button>
+      {#if open === line.id}
+        {#if line.facts.length}
+          <dl class="facts">
+            {#each line.facts as f, i (i)}
+              <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+            {/each}
+          </dl>
+        {:else}
+          <p class="facts muted">Pas d'effet chiffré : raconte au maître du jeu comment tu t'en sers.</p>
+        {/if}
+      {/if}
     </div>
   {/each}
   <button class="wide leave" onclick={onClose}>Quitter la boutique</button>

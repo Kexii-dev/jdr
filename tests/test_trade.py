@@ -7,6 +7,8 @@ import jdr.rules.dnd5e.plugin  # noqa: F401
 from jdr.core.game import CommandError, GameService
 from jdr.core.store import InMemoryEventStore
 from jdr.rules import trade
+from jdr.rules.d100.data import catalog
+from jdr.rules.dnd5e.data import srd
 from jdr.rules.system import rule_systems
 
 
@@ -130,3 +132,56 @@ def test_outils_du_mj_sans_grammaire_stricte() -> None:
     for system in rule_systems().values():
         tools = all_tool_definitions(system)
         assert tools and not any(t.get("strict") for t in tools)
+
+
+def faits(system: str, item_id: str, who: str) -> dict[str, str]:
+    service, game = partie(system)
+    rules = rule_systems()[system]
+    return {f["label"]: f["value"] for f in rules.item_facts(service.load(game), who, item_id)}
+
+
+def test_caracteristiques_des_objets_5e() -> None:
+    dague = faits("dnd5e", "dagger", "aria")
+    assert dague["Dégâts"] == "1d4 perforants"
+    assert dague["Portée de lancer"] == "20 pi (4 cases)"
+    assert dague["Maîtrisée par Aria"].startswith("oui")
+    assert faits("dnd5e", "half-plate", "aria")["CA"] == "15 + Dextérité (+2 au plus)"
+    assert faits("dnd5e", "shield", "aria")["CA"] == "+2"
+    assert faits("dnd5e", "potion-of-healing", "aria")["Effet"] == "rend 2d4+2 PV"
+    assert faits("dnd5e", "rope", "aria") == {}
+
+
+def test_caracteristiques_des_objets_d100() -> None:
+    epee = faits("d100", "sword", "edda")
+    assert epee["Dégâts"] == "4 + bonus de Force" and epee["Particularité"] == "+10 pour parer"
+    assert faits("d100", "mail", "edda")["Couvre"] == "torse, bras"
+    assert faits("d100", "tonic", "edda")["Effet"] == "soigne 1d6 blessures"
+    assert faits("d100", "arrows", "edda")["Pour"] == "Arc"
+
+
+def test_la_boutique_montre_les_caracteristiques() -> None:
+    service, game = partie("d100")
+    trade.open_shop(service, game, "Forge", ["sword"])
+    shop = trade.character_trade_view(service.load(game), "edda")["shop"]
+    assert {"label": "Portée", "value": "au contact"} in shop["buy"][0]["facts"]
+    assert all("facts" in line for line in shop["sell"])
+
+
+@pytest.mark.parametrize("system", ["dnd5e", "d100"])
+def test_tout_objet_vendable_a_des_caracteristiques_lisibles(system: str) -> None:
+    """Aucun objet du catalogue ne plante ni n'affiche une clé de traduction brute."""
+    service, game = partie(system)
+    rules, state = rule_systems()[system], service.load(game)
+    who = rules.characters(state)[0].character_id
+    data = trade_catalog(system)
+    assert data
+    for item_id in data:
+        for f in rules.item_facts(state, who, item_id):
+            assert f["label"] and f["value"] and f"{system}." not in f["value"], item_id
+
+
+def trade_catalog(system: str) -> list[str]:
+    if system == "d100":
+        return list(catalog().prices)
+    s = srd()
+    return [*s.weapons, *s.armor, *s.gear, *s.consumables]

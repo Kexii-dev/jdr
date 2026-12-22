@@ -15,6 +15,7 @@ from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.events import (
     AttackMade,
+    ConditionChanged,
     DamageDealt,
     EncounterEnded,
     EncounterStarted,
@@ -35,6 +36,7 @@ from jdr.rules.dnd5e.events import (
 from jdr.rules.dnd5e.features import FEATURES
 from jdr.rules.dnd5e.gadgets import repair as repair_gadget
 from jdr.rules.dnd5e.gadgets import spent_in_use, use_gadget
+from jdr.rules.dnd5e.item_facts import item_facts
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
 from jdr.rules.dnd5e.views import kind_label, player_view, tv_view
@@ -43,6 +45,7 @@ from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
+    Fact,
     GmContext,
     GmHandler,
     MonsterTurn,
@@ -56,6 +59,7 @@ from jdr.rules.system import (
 )
 
 PACKAGE = "jdr.rules.dnd5e"
+FALLEN = {"unconscious", "dead"}
 KINDS = {"ability": "caractéristique", "skill": "compétence", "save": "sauvegarde"}
 ADVANTAGE = {"type": "string", "enum": ["advantage", "disadvantage", "none"]}
 Advantage = Literal["advantage", "disadvantage", "none"]
@@ -384,6 +388,9 @@ class Dnd5eSystem(RuleSystem):
         item = srd().item(item_id)
         return label("items", item_id, item.name if item else item_id)
 
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        return item_facts(item_id, system_state(state).characters.get(character_id))
+
     def money_label(self, amount: int) -> str:
         """Montant en pièces de cuivre, affiché en po, pa et pc."""
         gold, rest = divmod(abs(amount), 100)
@@ -421,37 +428,46 @@ class Dnd5eSystem(RuleSystem):
                 lines.append(line.strip())
         return lines
 
-    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+    def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
         enc = system_state(state).encounter
         if enc is None:
-            return []
+            return Tallies([])
+        # Noms actuels : un joueur a pu renommer son personnage en plein combat.
+        names = {k: c.name for k, c in enc.combatants.items()}
         tallies = Tallies([])
         over = True
         # Les dégâts suivent toujours l'attaque ou le gadget qui les cause.
         source: str | None = None
         gadget = False
-        for event in events:
+        for at, event in enumerate(events):
             match event:
                 case EncounterStarted():
-                    tallies = Tallies([(c.combatant_id, c.name, c.team) for c in event.combatants])
+                    tallies = Tallies(
+                        [
+                            (c.combatant_id, names.get(c.combatant_id, c.name), c.team)
+                            for c in event.combatants
+                        ]
+                    )
                     over, source = False, None
                 case EncounterEnded():
                     over = True
                 case _ if over:
                     continue
                 case AttackMade():
-                    tallies.attack(event.attacker_id, event.hit)
+                    tallies.attack(at, event.attacker_id, event.target_id, event.hit)
                     source, gadget = event.attacker_id, False
                 case GadgetUsed():
                     source, gadget = event.character_id, True
                 case DamageDealt() if event.amount >= 0:
                     if gadget and source is not None:
-                        tallies.attack(source, True)
+                        tallies.attack(at, source, event.target_id, True)
                     tallies.damage(source, event.target_id, event.amount)
                     source, gadget = None, False
+                case ConditionChanged() if event.present and event.condition in FALLEN:
+                    tallies.down(event.combatant_id)
                 case Healed():
-                    tallies.heal(event.by_id, event.amount)
-        return tallies.view({cid: c.name for cid, c in enc.combatants.items()})
+                    tallies.heal(at, event.by_id, event.character_id, event.amount)
+        return tallies
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
