@@ -18,6 +18,7 @@ from jdr.rules.dnd5e.combat.events import (
     AttackMade,
     ConditionChanged,
     DamageDealt,
+    DeathSaveMade,
     EncounterEnded,
     EncounterStarted,
 )
@@ -54,6 +55,7 @@ from jdr.rules.system import (
     GmHandler,
     MonsterTurn,
     RuleSystem,
+    ShownRoll,
     StoryKind,
     gender_note,
     obj_schema,
@@ -474,6 +476,23 @@ class Dnd5eSystem(RuleSystem):
                 case Healed():
                     tallies.heal(at, event.by_id, event.character_id, event.amount)
         return tallies
+
+    def shown_roll(self, state: GameState, event: Event) -> ShownRoll | None:
+        if isinstance(event, CheckMade):
+            line = self.story_line(state, event, in_scene=True)
+            return ShownRoll(20, event.natural, line[1], event.success) if line else None
+        enc = system_state(state).encounter
+        if enc is None:
+            return None
+        # Un combattant d'une rencontre passée n'a plus de nom à afficher.
+        match event:
+            case AttackMade() if {event.attacker_id, event.target_id} <= enc.combatants.keys():
+                said = narrate(enc, event) or ""
+                return ShownRoll(20, event.natural, said.strip(), event.hit)
+            case DeathSaveMade() if event.natural and event.combatant_id in enc.combatants:
+                said = narrate(enc, event) or ""
+                return ShownRoll(20, event.natural, said.strip(), event.natural >= 10)
+        return None
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool

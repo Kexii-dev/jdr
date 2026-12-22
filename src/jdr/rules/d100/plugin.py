@@ -59,6 +59,7 @@ from jdr.rules.system import (
     GmHandler,
     MonsterTurn,
     RuleSystem,
+    ShownRoll,
     StoryKind,
     gender_note,
     obj_schema,
@@ -347,6 +348,21 @@ class D100System(RuleSystem):
                 case Healed():
                     tallies.heal(at, event.by_id, event.character_id, event.amount)
         return tallies
+
+    def shown_roll(self, state: GameState, event: Event) -> ShownRoll | None:
+        if isinstance(event, TestMade):
+            line = self.story_line(state, event, in_scene=True)
+            return ShownRoll(100, event.roll, line[1], event.success) if line else None
+        enc = system_state(state).encounter
+        if (
+            isinstance(event, AttackResolved)
+            and enc is not None
+            and event.weapon in catalog().weapons  # un gadget touche sans dé d'attaque
+            and {event.attacker_id, event.target_id} <= enc.fighters.keys()
+        ):
+            text = (narrate(enc, event) or "").strip()
+            return ShownRoll(100, event.roll, text, event.hit)
+        return None
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool

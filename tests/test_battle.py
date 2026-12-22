@@ -12,7 +12,7 @@ from jdr.rules.d100.combat import events as e100
 from jdr.rules.d100.events import DreadEased, ItemUsed, TalentUsed, TestMade
 from jdr.rules.d100.events import Healed as Healed100
 from jdr.rules.dnd5e.combat import events as e5
-from jdr.rules.dnd5e.events import Healed
+from jdr.rules.dnd5e.events import CheckMade, Healed
 from jdr.rules.gadgets import GadgetUsed
 from jdr.rules.system import rule_systems
 
@@ -193,3 +193,52 @@ def test_soin_rate_et_effroi_apaise_d100() -> None:
         ("miss", f"{h} échoue à soigner {a}"),
         ("heal", f"{h} réussit à s'apaiser : -1 d'effroi"),
     ]
+
+
+def test_des_a_animer_5e() -> None:
+    state, log, hero, foe = combat("dnd5e")
+    depart = len(log)
+    log += [
+        attaque(hero, foe, True),
+        degats(foe, 6),
+        e5.DeathSaveMade(combatant_id=hero, natural=0, successes=0, failures=1),  # sans dé
+        e5.DeathSaveMade(combatant_id=hero, natural=4, successes=0, failures=2),
+        CheckMade(
+            character_id=hero,
+            kind="skill",
+            ability="wis",
+            skill="perception",
+            bonus=3,
+            total=15,
+            natural=12,
+        ),
+        attaque("disparu", foe, True),  # combattant d'une rencontre passée
+    ]
+    rolls = rule_systems()["dnd5e"].recent_rolls(state, log)
+    assert [(r["id"], r["sides"], r["value"], r["ok"]) for r in rolls[-3:]] == [
+        (depart, 20, 10, True),
+        (depart + 3, 20, 4, False),
+        (depart + 4, 20, 12, None),
+    ]
+    assert all(r["text"] for r in rolls)
+
+
+def test_des_a_animer_d100() -> None:
+    state, log, hero, foe = combat("d100")
+
+    def coup(weapon: str) -> e100.AttackResolved:
+        return e100.AttackResolved(
+            attacker_id=hero,
+            target_id=foe,
+            weapon=weapon,
+            roll=72,
+            target_value=45,
+            success=False,
+            margin=-3,
+            hit=False,
+        )
+
+    log += [coup("sword"), coup("flamethrower")]  # le gadget n'a pas de dé d'attaque
+    rolls = rule_systems()["d100"].recent_rolls(state, log)
+    assert [(r["sides"], r["value"], r["ok"]) for r in rolls][-1] == (100, 72, False)
+    assert rolls[-1]["id"] == len(log) - 2

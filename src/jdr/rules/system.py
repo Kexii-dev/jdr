@@ -7,7 +7,7 @@ une partie choisit le sien à sa création (`GameCreated.rules_system`).
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import cache
 from importlib import resources
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -34,6 +34,21 @@ Fact = dict[str, str]
 
 def fact(label: str, value: str) -> Fact:
     return {"label": label, "value": value}
+
+
+# Au-delà, un dé est trop ancien pour être encore animé par un écran.
+RECENT_EVENTS = 200
+RECENT_ROLLS = 12
+
+
+@dataclass(frozen=True)
+class ShownRoll:
+    """Un dé décisif (test, attaque) que les écrans font rouler avant d'en donner l'issue."""
+
+    sides: Literal[20, 100]
+    value: int
+    text: str
+    ok: bool | None = None  # None : le MJ juge du résultat
 
 
 @dataclass(frozen=True)
@@ -87,6 +102,20 @@ class RuleSystem(ABC):
     def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
         """Bilan et résultats de la dernière rencontre ; vide sans combat."""
         return Tallies([])
+
+    def shown_roll(self, state: GameState, event: Event) -> ShownRoll | None:
+        """Le dé à animer pour cet événement, s'il en contient un."""
+        return None
+
+    def recent_rolls(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+        """Derniers dés, du plus ancien au plus récent ; `id` : position dans la partie."""
+        start = max(0, len(events) - RECENT_EVENTS)
+        rolls = [
+            {"id": at, **asdict(roll)}
+            for at, event in enumerate(events[start:], start)
+            if (roll := self.shown_roll(state, event)) is not None
+        ]
+        return rolls[-RECENT_ROLLS:]
 
     @abstractmethod
     def story_line(

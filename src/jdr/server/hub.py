@@ -39,6 +39,7 @@ class Hub:
         log = journal(service, state)
         story = build_story(state, events)
         tallies = rules_for(state).battle_tallies(state, events)
+        rolls = rules_for(state).recent_rolls(state, events)
         busy = game_id in self.gm_busy
         for client in list(self.rooms.get(game_id, ())):
             try:
@@ -46,6 +47,7 @@ class Hub:
                 add_story(view, client, state, story, busy, self.gm_enabled)
                 view["view"]["battle_stats"] = tallies.view()
                 view["view"]["battle_results"] = tallies.recent()
+                view["view"]["rolls"] = rolls
                 await client.ws.send_json(view)
             except Exception:  # connexion fermée entre-temps
                 self.remove(game_id, client)

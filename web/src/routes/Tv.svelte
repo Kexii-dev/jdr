@@ -1,10 +1,12 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
   import BattleStats from "../lib/BattleStats.svelte";
+  import Die from "../lib/Die.svelte";
+  import { ROLL_MS } from "../lib/dice";
   import MapView from "../lib/MapView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
-  import type { AdventureInfo, TvView } from "../lib/types";
+  import type { AdventureInfo, Roll, TvView } from "../lib/types";
   import { canSpeak, frenchVoices, hush, say } from "../lib/voice";
 
   let { code }: { code: string } = $props();
@@ -26,7 +28,9 @@
 
   // svelte-ignore state_referenced_locally
   connect(`/ws/${code}`, (m) => {
-    if (m.type === "tv") view = m.view as TvView;
+    if (m.type !== "tv") return;
+    view = m.view as TvView;
+    showRolls(view.rolls);
   }, (s) => {
     online = s;
   });
@@ -60,26 +64,29 @@
     logBox?.scrollTo({ top: logBox.scrollHeight, behavior: "smooth" });
   });
 
-  // Dernier jet : affiché en grand quelques secondes, au centre de l'écran.
-  let roll = $state<string | null>(null);
-  let rollTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastSeen: string | undefined = undefined;
-  let primed = false;
-  $effect(() => {
-    if (!view) return;
-    const story = view?.story ?? [];
-    const lastRoll = [...story].reverse().find((e) => e.kind === "roll")?.text;
-    const lastAttack = [...(view?.log ?? [])].reverse().find((l) => / contre CA | attaque .+ : \d+ pour \d+/.test(l));
-    const latest = view?.encounter && !view.encounter.winner ? lastAttack : lastRoll;
-    // Au chargement de la page, on ne réaffiche pas le dernier jet.
-    if (primed && latest && latest !== lastSeen) {
-      roll = latest.trim();
-      clearTimeout(rollTimer);
-      rollTimer = setTimeout(() => (roll = null), 3500);
-    }
-    lastSeen = latest;
-    primed = true;
-  });
+  // Dés : chacun roule au centre de l'écran, puis montre son résultat. Quand plusieurs
+  // arrivent d'un coup (tour des monstres), ils passent l'un après l'autre.
+  const HOLD = 1800;
+  const HOLD_LAST = 3000;
+  let roll = $state<Roll | null>(null);
+  let landed = $state(false);
+  let waiting: Roll[] = [];
+  let lastRoll: number | null = null;
+  function nextRoll() {
+    landed = false;
+    roll = waiting.shift() ?? null;
+    if (!roll) return;
+    setTimeout(() => (landed = true), ROLL_MS);
+    setTimeout(nextRoll, ROLL_MS + (waiting.length ? HOLD : HOLD_LAST));
+  }
+  function showRolls(rolls: Roll[]) {
+    const seen = lastRoll;
+    lastRoll = rolls.at(-1)?.id ?? seen ?? -1;
+    // Au chargement de la page, on ne relance pas les anciens dés.
+    if (seen === null) return;
+    waiting = [...waiting, ...rolls.filter((r) => r.id > seen)].slice(-3);
+    if (!roll) nextRoll();
+  }
 
   let lastNarration = $derived(
     [...(view?.story ?? [])].reverse().find((e) => e.kind === "gm")?.text ?? null,
@@ -182,13 +189,17 @@
 </script>
 
 {#if roll}
-  <div
-    class={["dice-pop", {
-      ok: /réussite|touche|CRITIQUE/.test(roll),
-      ko: /échec|rate$/.test(roll),
-    }]}
-    role="status"
-  >🎲 {roll}</div>
+  {#key roll.id}
+    <div
+      class={["dice-pop", { ok: landed && roll.ok === true, ko: landed && roll.ok === false }]}
+      data-system={view?.system}
+      data-ext={view?.extensions?.join(" ")}
+      role="status"
+    >
+      <Die sides={roll.sides} value={roll.value} size={120} />
+      <p class={{ hidden: !landed }}>{roll.text}</p>
+    </div>
+  {/key}
 {/if}
 
 {#if missing}

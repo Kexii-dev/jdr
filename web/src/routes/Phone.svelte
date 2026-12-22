@@ -3,6 +3,8 @@
   import BattleStats from "../lib/BattleStats.svelte";
   import CharacterCreator from "../lib/CharacterCreator.svelte";
   import CharacterEditor from "../lib/CharacterEditor.svelte";
+  import Die from "../lib/Die.svelte";
+  import { ROLL_MS } from "../lib/dice";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
   import Progress from "../lib/Progress.svelte";
@@ -22,6 +24,7 @@
     HealSource,
     HeroDraft,
     PlayerView,
+    Roll,
   } from "../lib/types";
 
   let { code }: { code: string } = $props();
@@ -65,7 +68,7 @@
       if (m.type === "player") {
         if (!view) showTutorialOnce();
         view = m.view as PlayerView;
-        announce(view.battle_results);
+        announce(view.battle_results, view.rolls);
         error = "";
       } else if (m.type === "error") {
         error = m.message;
@@ -109,20 +112,36 @@
     wasMyTurn = mine;
   });
 
-  // Coups et soins : chaque résultat nouveau s'affiche quelques secondes, quel que soit l'onglet.
-  let news = $state<BattleResult[]>([]);
+  // Coups, soins et tests : chaque résultat nouveau s'affiche quelques secondes, quel que soit
+  // l'onglet. S'il vient d'un dé, le dé roule d'abord.
+  interface News {
+    id: number;
+    look: string[];
+    text: string;
+    roll?: Roll;
+  }
+  let news = $state<News[]>([]);
   let newsTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastResult: number | null = null;
-  function announce(results: BattleResult[]) {
-    const seen = lastResult;
-    lastResult = results.at(-1)?.id ?? seen ?? -1;
+  let lastNews: number | null = null;
+  function announce(results: BattleResult[], rolls: Roll[]) {
+    const seen = lastNews;
+    lastNews = Math.max(results.at(-1)?.id ?? -1, rolls.at(-1)?.id ?? -1, seen ?? -1);
     // Au chargement de la page, on ne rejoue pas les anciens coups.
     if (seen === null) return;
-    const fresh = results.filter((r) => r.id > seen);
+    const items = new Map<number, News>();
+    for (const r of rolls) {
+      const look = r.ok === null ? [] : [r.ok ? "party" : "miss"];
+      items.set(r.id, { id: r.id, look, text: r.text, roll: r });
+    }
+    // Un coup porte le même numéro que son dé : une seule ligne pour les deux.
+    for (const r of results) {
+      items.set(r.id, { id: r.id, look: [r.kind, r.team], text: r.text, roll: items.get(r.id)?.roll });
+    }
+    const fresh = [...items.values()].filter((n) => n.id > seen).sort((a, b) => a.id - b.id);
     if (!fresh.length) return;
     news = fresh.slice(-6);
     clearTimeout(newsTimer);
-    newsTimer = setTimeout(() => (news = []), 3000 + 1000 * news.length);
+    newsTimer = setTimeout(() => (news = []), ROLL_MS + 3000 + 1000 * news.length);
   }
 
   function send(c: CharacterView, action: string, extra: object = {}) {
@@ -558,7 +577,12 @@
     {/if}
 
     <div class="news" role="status">
-      {#each news as r (r.id)}<p class={[r.kind, r.team]}>{r.text}</p>{/each}
+      {#each news as n (n.id)}
+        <p class={[...n.look, { rolled: n.roll }]} style:--roll={`${ROLL_MS}ms`}>
+          {#if n.roll}<Die sides={n.roll.sides} value={n.roll.value} size={40} />{/if}
+          <span>{n.text}</span>
+        </p>
+      {/each}
     </div>
     {#if shopper?.shop}
       <Shop

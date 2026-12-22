@@ -131,7 +131,7 @@ input {
 .phone .tabs button.on { color: var(--accent); outline: none; border-top: 2px solid var(--accent); }
 .phone .tabs button.alert { color: #fff; background: #6b2f22; animation: pulse 1.2s infinite; }
 .tv .narration { font-size: 1.15rem; line-height: 1.4; margin: 0; padding: 0.6rem 1rem; background: var(--panel); border-left: 4px solid var(--accent); border-radius: 6px; }
-.dice-pop { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10; background: rgba(20, 17, 15, 0.94); border: 2px solid var(--accent); border-radius: 14px; padding: 1.2rem 2rem; font-size: 2rem; max-width: 70vw; text-align: center; box-shadow: 0 10px 40px #000a; animation: pop 0.25s ease-out; }
+.dice-pop { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10; background: var(--bg); border: 2px solid var(--accent); border-radius: 14px; padding: 1.2rem 2rem; font-size: 2rem; max-width: 70vw; text-align: center; box-shadow: 0 10px 40px #000a; animation: pop 0.25s ease-out; }
 @keyframes pop { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
 .story.large p.gm { opacity: 0.6; transition: opacity 0.4s; }
 .story.large p.gm.latest { opacity: 1; }
@@ -142,6 +142,9 @@ input {
 .tv button.adventure { background: #2a231c; color: var(--text); border: 2px solid var(--accent); display: flex; flex-direction: column; gap: 0.4rem; text-align: left; padding: 1.2rem; font-weight: normal; font-size: 1.05rem; }
 .tv button.adventure strong { font-size: 1.4rem; font-family: Georgia, serif; color: var(--accent); }
 .tv button.adventure:hover { background: #3a2f22; }
+.dice-pop { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; min-width: 22rem; }
+.dice-pop p { margin: 0; transition: opacity 0.25s; }
+.dice-pop p.hidden { opacity: 0; }
 .dice-pop.ok { border-color: #7bd389; }
 .dice-pop.ko { border-color: #ff8a73; }
 .phone header .who { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
@@ -190,6 +193,11 @@ input {
    L'annonce laisse passer le doigt : on peut jouer dessous. */
 .phone .news { position: fixed; top: 3.6rem; left: 50%; transform: translateX(-50%); z-index: 12; width: min(92vw, 520px); display: grid; gap: 0.35rem; pointer-events: none; }
 .phone .news p { margin: 0; padding: 0.6rem 0.9rem; background: var(--panel); border-left: 5px solid var(--muted); border-radius: 8px; box-shadow: 0 4px 16px #000a; font-weight: 600; }
+.phone .news p { display: flex; align-items: center; gap: 0.7rem; }
+.phone .news p.rolled span:last-child { animation: reveal 0.25s var(--roll) backwards; }
+.phone .news p.rolled { animation: reveal-edge 0.25s var(--roll) backwards; }
+@keyframes reveal { from { opacity: 0; } }
+@keyframes reveal-edge { from { border-color: var(--muted); } }
 .phone .news p.party { border-color: #7bd389; }
 .phone .news p.enemies { border-color: #ff8a73; }
 .phone .news p.miss { border-color: var(--muted); color: var(--muted); }
