@@ -115,6 +115,10 @@ class GameService:
         events = decide(state, roller)
         return self._commit(state, [*roller.events, *events])
 
+    def delete(self, game_id: str) -> None:
+        if not self.store.delete(game_id):
+            raise CommandError("Partie introuvable.")
+
     def _existing(self, game_id: str) -> GameState:
         state = self.load(game_id)
         if not state.created:

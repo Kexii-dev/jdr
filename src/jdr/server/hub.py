@@ -1,6 +1,7 @@
 """Connexions WebSocket d'un salon et diffusion des vues après chaque changement."""
 
 import asyncio
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -33,8 +34,16 @@ class Hub:
     def remove(self, game_id: str, client: Client) -> None:
         self.rooms.get(game_id, set()).discard(client)
 
+    async def close(self, game_id: str) -> None:
+        """Prévient les écrans que la partie n'existe plus (code 4404) et les déconnecte."""
+        for client in self.rooms.pop(game_id, set()):
+            with suppress(Exception):  # connexion fermée entre-temps
+                await client.ws.close(code=4404)
+
     async def broadcast(self, service: GameService, game_id: str) -> None:
         state = service.load(game_id)
+        if not state.created:  # partie supprimée entre-temps
+            return
         events = [s.event for s in service.store.load(game_id)]
         log = journal(service, state)
         story = build_story(state, events)

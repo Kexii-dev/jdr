@@ -109,6 +109,21 @@ export interface Journal {
   epilogue: string | null;
 }
 
+/** Une partie enregistrée, telle que la liste de l'accueil la montre. */
+export interface SavedGame {
+  code: string;
+  name: string;
+  status: "lobby" | "playing" | "over" | "unreadable";
+  started_at: string;
+  played_at: string;
+  system: string;
+  extensions: string[];
+  adventure: string | null;
+  scene: string | null;
+  players: string[];
+  characters: string[];
+}
+
 export interface AdventureInfo {
   id: string;
   title: string;

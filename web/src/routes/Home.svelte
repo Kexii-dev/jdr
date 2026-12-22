@@ -61,5 +61,6 @@
     <label>Code du salon <input bind:value={code} maxlength="6" autocapitalize="characters" /></label>
     <button disabled={code.length !== 6}>Rejoindre avec ce téléphone</button>
   </form>
+  <a class="menu" href="/parties">Parties enregistrées</a>
   {#if error}<p class="error">{error}</p>{/if}
 </main>

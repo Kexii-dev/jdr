@@ -2,20 +2,33 @@
 
 Le journal est en ajout seul. `append` exige la version attendue de la
 partie : si quelqu'un a écrit entre-temps, l'écriture est refusée
-(`ConcurrencyError`) au lieu d'écraser son événement.
+(`ConcurrencyError`) au lieu d'écraser son événement. Seule exception à l'ajout
+seul : `delete` efface une partie entière, jamais une portion de son journal.
 """
 
 from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from jdr.core.events import Event, StoredEvent
+from jdr.core.events import Event, GameCreated, StoredEvent
 
 
 class ConcurrencyError(Exception):
     """La partie a changé depuis la lecture : il faut relire puis réessayer."""
+
+
+@dataclass(frozen=True)
+class SavedGame:
+    """Une partie du journal, sans relire ses événements."""
+
+    game_id: str
+    name: str
+    started_at: datetime
+    played_at: datetime
 
 
 class EventStore(Protocol):
@@ -24,6 +37,14 @@ class EventStore(Protocol):
     ) -> list[StoredEvent]: ...
 
     def load(self, game_id: str) -> list[StoredEvent]: ...
+
+    def games(self) -> list[SavedGame]:
+        """Toutes les parties, la dernière jouée d'abord."""
+        ...
+
+    def delete(self, game_id: str) -> bool:
+        """Efface une partie pour de bon ; False si elle n'existe pas."""
+        ...
 
 
 class InMemoryEventStore:
@@ -43,6 +64,20 @@ class InMemoryEventStore:
 
     def load(self, game_id: str) -> list[StoredEvent]:
         return list(self._streams.get(game_id, []))
+
+    def games(self) -> list[SavedGame]:
+        found = []
+        for game_id, stream in self._streams.items():
+            if stream:
+                first = stream[0].event
+                name = first.name if isinstance(first, GameCreated) else ""
+                found.append(
+                    SavedGame(game_id, name, stream[0].recorded_at, stream[-1].recorded_at)
+                )
+        return sorted(found, key=lambda g: g.played_at, reverse=True)
+
+    def delete(self, game_id: str) -> bool:
+        return bool(self._streams.pop(game_id, None))
 
 
 SCHEMA = """
@@ -97,3 +132,16 @@ class PostgresEventStore:
                 (game_id,),
             ).fetchall()
         return [StoredEvent.from_row(game_id, seq, t, p, at) for seq, t, p, at in rows]
+
+    def games(self) -> list[SavedGame]:
+        with psycopg.connect(self._url) as conn:
+            rows = conn.execute(
+                "SELECT game_id, COALESCE(MAX(payload->>'name') FILTER (WHERE seq = 1), ''),"
+                " MIN(recorded_at), MAX(recorded_at) AS played_at"
+                " FROM events GROUP BY game_id ORDER BY played_at DESC"
+            ).fetchall()
+        return [SavedGame(*row) for row in rows]
+
+    def delete(self, game_id: str) -> bool:
+        with psycopg.connect(self._url) as conn:
+            return conn.execute("DELETE FROM events WHERE game_id = %s", (game_id,)).rowcount > 0

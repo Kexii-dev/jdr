@@ -174,13 +174,13 @@ input {
 
 .home .systems { border: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.6rem; }
 .home .systems legend { margin-bottom: 0.4rem; }
-.home .system { display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 2px solid #3a322a; border-radius: 10px; cursor: pointer; text-align: left; }
+.home .system { position: relative; display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 2px solid #3a322a; border-radius: 10px; cursor: pointer; text-align: left; }
 .home .system.on { border-color: var(--accent); background: var(--panel); }
-.home .system input { position: absolute; opacity: 0; }
+.home .system input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; }
 .home .extensions { border: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.6rem; }
-.home .extension { display: grid; gap: 0.2rem; padding: 0.6rem 1rem; border: 2px dashed #3a322a; border-radius: 10px; cursor: pointer; }
+.home .extension { position: relative; display: grid; gap: 0.2rem; padding: 0.6rem 1rem; border: 2px dashed #3a322a; border-radius: 10px; cursor: pointer; }
 .home .extension.on { border-style: solid; border-color: var(--accent); background: var(--panel); }
-.home .extension input { position: absolute; opacity: 0; }
+.home .extension input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; }
 
 .battle-stats { margin: 0 0 1rem; }
 .battle-stats h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
@@ -276,3 +276,18 @@ main.home[data-system] { background: none; }
 .phone .card .plus { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; background: #0002; opacity: 1; flex: none; }
 .phone .confirm { background: var(--panel); border-radius: 10px; padding: 0.8rem 1rem; margin: 0.6rem 0; }
 .phone .confirm p { margin: 0; }
+
+/* Parties enregistrées */
+.home a { color: var(--accent); }
+.home a.menu { display: inline-block; box-sizing: border-box; padding: 0.7em 1em; border: 1px solid var(--accent); border-radius: 8px; font-weight: 600; text-align: center; text-decoration: none; }
+.home > a.menu { display: block; }
+.home.saves { max-width: 640px; margin: 5vh auto; }
+.saves ul { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 1rem; }
+.saves li { background: var(--panel); border-radius: 10px; padding: 1rem; }
+.saves h2 { margin: 0; overflow-wrap: anywhere; }
+.saves li > p { margin: 0.3rem 0; }
+.saves .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
+.saves button.plain { background: none; color: var(--text); border: 1px solid #4a4136; }
+.saves button.danger { background: #a83a28; color: #fff; }
+.saves .confirm { margin-top: 0.8rem; padding: 0.8rem 1rem; border: 1px solid #a83a28; border-radius: 8px; }
+.saves .confirm p { margin: 0; }

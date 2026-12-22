@@ -26,6 +26,7 @@ class GmDesk:
         self.service = service
         self.queued: dict[str, list[Trigger]] = {}
         self.tasks: set[asyncio.Task[None]] = set()
+        self.running: dict[str, asyncio.Task[None]] = {}
         hub.gm_enabled = gm is not None
 
     @property
@@ -43,12 +44,21 @@ class GmDesk:
         self.hub.gm_busy.add(code)
         task = asyncio.create_task(self._work(code))
         self.tasks.add(task)
+        self.running[code] = task
         task.add_done_callback(self._done)
 
     def _done(self, task: asyncio.Task[None]) -> None:
         self.tasks.discard(task)
         if not task.cancelled() and task.exception() is not None:
             log.error("Tour du MJ en échec", exc_info=task.exception())
+
+    async def stop(self, code: str) -> None:
+        """Interrompt le MJ dans ce salon (partie supprimée) : plus aucun appel à Claude."""
+        self.queued.pop(code, None)
+        task = self.running.get(code)
+        if task is not None:
+            task.cancel()
+            await asyncio.wait([task])
 
     async def _run(self, fn: Callable[[], Any]) -> Any:
         async with self.hub.lock:
@@ -70,6 +80,7 @@ class GmDesk:
         finally:
             self.hub.gm_busy.discard(code)
             self.queued.pop(code, None)
+            self.running.pop(code, None)
             await self.hub.broadcast(self.service, code)
 
     async def drain(self) -> None:
