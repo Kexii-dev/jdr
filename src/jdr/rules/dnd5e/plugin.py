@@ -15,6 +15,7 @@ from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.events import (
     AttackMade,
+    ConditionChanged,
     DamageDealt,
     EncounterEnded,
     EncounterStarted,
@@ -57,6 +58,7 @@ from jdr.rules.system import (
 )
 
 PACKAGE = "jdr.rules.dnd5e"
+FALLEN = {"unconscious", "dead"}
 KINDS = {"ability": "caractéristique", "skill": "compétence", "save": "sauvegarde"}
 ADVANTAGE = {"type": "string", "enum": ["advantage", "disadvantage", "none"]}
 Advantage = Literal["advantage", "disadvantage", "none"]
@@ -425,15 +427,15 @@ class Dnd5eSystem(RuleSystem):
                 lines.append(line.strip())
         return lines
 
-    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+    def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
         if system_state(state).encounter is None:
-            return []
+            return Tallies([])
         tallies = Tallies([])
         over = True
         # Les dégâts suivent toujours l'attaque ou le gadget qui les cause.
         source: str | None = None
         gadget = False
-        for event in events:
+        for at, event in enumerate(events):
             match event:
                 case EncounterStarted():
                     tallies = Tallies([(c.combatant_id, c.name, c.team) for c in event.combatants])
@@ -443,18 +445,20 @@ class Dnd5eSystem(RuleSystem):
                 case _ if over:
                     continue
                 case AttackMade():
-                    tallies.attack(event.attacker_id, event.hit)
+                    tallies.attack(at, event.attacker_id, event.target_id, event.hit)
                     source, gadget = event.attacker_id, False
                 case GadgetUsed():
                     source, gadget = event.character_id, True
                 case DamageDealt() if event.amount >= 0:
                     if gadget and source is not None:
-                        tallies.attack(source, True)
+                        tallies.attack(at, source, event.target_id, True)
                     tallies.damage(source, event.target_id, event.amount)
                     source, gadget = None, False
+                case ConditionChanged() if event.present and event.condition in FALLEN:
+                    tallies.down(event.combatant_id)
                 case Healed():
-                    tallies.heal(event.by_id, event.amount)
-        return tallies.view()
+                    tallies.heal(at, event.by_id, event.character_id, event.amount)
+        return tallies
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool

@@ -15,6 +15,7 @@
   import type {
     Action,
     Appearance,
+    BattleResult,
     CharacterView,
     Field,
     HealSource,
@@ -59,6 +60,7 @@
       if (m.type === "player") {
         if (!view) showTutorialOnce();
         view = m.view as PlayerView;
+        announce(view.battle_results);
         error = "";
       } else if (m.type === "error") {
         error = m.message;
@@ -101,6 +103,22 @@
     }
     wasMyTurn = mine;
   });
+
+  // Coups et soins : chaque résultat nouveau s'affiche quelques secondes, quel que soit l'onglet.
+  let news = $state<BattleResult[]>([]);
+  let newsTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastResult: number | null = null;
+  function announce(results: BattleResult[]) {
+    const seen = lastResult;
+    lastResult = results.at(-1)?.id ?? seen ?? -1;
+    // Au chargement de la page, on ne rejoue pas les anciens coups.
+    if (seen === null) return;
+    const fresh = results.filter((r) => r.id > seen);
+    if (!fresh.length) return;
+    news = fresh.slice(-6);
+    clearTimeout(newsTimer);
+    newsTimer = setTimeout(() => (news = []), 3000 + 1000 * news.length);
+  }
 
   function send(c: CharacterView, action: string, extra: object = {}) {
     live?.send({ action, character_id: c.id, ...extra });
@@ -291,6 +309,14 @@
                 </p>
               {/if}
             {/each}
+            {#if view.battle_results.length}
+              <div class="exchanges">
+                <h2>Derniers coups et soins</h2>
+                {#each view.battle_results.slice(-5).reverse() as r (r.id)}
+                  <p class={[r.kind, r.team]}>{r.text}</p>
+                {/each}
+              </div>
+            {/if}
             <BattleStats stats={view.battle_stats} title="Statistiques du combat" />
           </div>
         {:else}
@@ -433,6 +459,9 @@
       </form>
     {/if}
 
+    <div class="news" role="status">
+      {#each news as r (r.id)}<p class={[r.kind, r.team]}>{r.text}</p>{/each}
+    </div>
     {#if shopper?.shop}
       <Shop
         shop={shopper.shop}

@@ -186,6 +186,19 @@ input {
 .battle-stats th, .battle-stats td { padding: 0.35em 0 0.35em 0.4em; text-align: right; border-bottom: 1px solid #2c2620; }
 .battle-stats th:first-child { padding-left: 0; text-align: left; color: var(--text); font-size: 0.9rem; overflow-wrap: anywhere; }
 .battle-stats tr.enemies th:first-child { color: var(--muted); font-style: italic; }
+/* Résultats des coups et soins : vert pour le groupe, rouge pour l'ennemi, gris si raté.
+   L'annonce laisse passer le doigt : on peut jouer dessous. */
+.phone .news { position: fixed; top: 3.6rem; left: 50%; transform: translateX(-50%); z-index: 12; width: min(92vw, 520px); display: grid; gap: 0.35rem; pointer-events: none; }
+.phone .news p { margin: 0; padding: 0.6rem 0.9rem; background: var(--panel); border-left: 5px solid var(--muted); border-radius: 8px; box-shadow: 0 4px 16px #000a; font-weight: 600; }
+.phone .news p.party { border-color: #7bd389; }
+.phone .news p.enemies { border-color: #ff8a73; }
+.phone .news p.miss { border-color: var(--muted); color: var(--muted); }
+.phone .exchanges { margin-top: 1rem; }
+.phone .exchanges h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+.phone .exchanges p { margin: 0.25rem 0; font-size: 0.95rem; }
+.phone .exchanges p.party { color: #7bd389; }
+.phone .exchanges p.enemies { color: #ff8a73; }
+.phone .exchanges p.miss { color: var(--muted); }
 .phone .battle-stats { margin: 1rem 0; }
 
 /* Univers grimdark (d100) : cendre et sang. */

@@ -18,6 +18,7 @@ from jdr.core.draft import Draft
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.state import GameState
+from jdr.rules.battle import Tallies
 
 if TYPE_CHECKING:
     from jdr.gm.scenes import Scene
@@ -81,9 +82,9 @@ class RuleSystem(ABC):
     def battle_log(self, service: GameService, state: GameState) -> list[str]:
         """Narration de la dernière rencontre, pour la TV."""
 
-    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
-        """Bilan par combattant de la dernière rencontre (voir `jdr.rules.battle`)."""
-        return []
+    def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
+        """Bilan et résultats de la dernière rencontre ; vide sans combat."""
+        return Tallies([])
 
     @abstractmethod
     def story_line(

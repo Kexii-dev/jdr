@@ -9,6 +9,7 @@ from jdr.core.game import GameService
 from jdr.core.state import GameState
 from jdr.core.store import InMemoryEventStore
 from jdr.rules.d100.combat import events as e100
+from jdr.rules.d100.events import DreadEased, ItemUsed, TalentUsed, TestMade
 from jdr.rules.d100.events import Healed as Healed100
 from jdr.rules.dnd5e.combat import events as e5
 from jdr.rules.dnd5e.events import Healed
@@ -24,7 +25,7 @@ def combat(system: str) -> tuple[GameState, list[Event], str, str]:
     rules.start_demo(service, game, lambda _draft, _cid: None)
     state = service.load(game)
     log = [s.event for s in service.store.load(game)]
-    rows = rules.battle_stats(state, log)
+    rows = rules.battle_tallies(state, log).view()
     hero = next(r["id"] for r in rows if r["team"] == "party")
     foe = next(r["id"] for r in rows if r["team"] == "enemies")
     # On ne garde que l'ouverture du combat, pour compter à partir de zéro.
@@ -34,7 +35,7 @@ def combat(system: str) -> tuple[GameState, list[Event], str, str]:
 
 def bilan(system: str, state: GameState, log: list[Event]) -> dict[str, tuple[int, ...]]:
     keys = ("attacks", "hits", "dealt", "taken", "healed")
-    rows = rule_systems()[system].battle_stats(state, log)
+    rows = rule_systems()[system].battle_tallies(state, log).view()
     return {r["id"]: tuple(r[k] for k in keys) for r in rows}
 
 
@@ -110,4 +111,85 @@ def test_pas_de_bilan_sans_combat(system: str) -> None:
     service = GameService(InMemoryEventStore())
     game = service.create_game("Test", rules_system=system).game_id
     log = [s.event for s in service.store.load(game)]
-    assert rule_systems()[system].battle_stats(service.load(game), log) == []
+    assert rule_systems()[system].battle_tallies(service.load(game), log).view() == []
+
+
+def test_resultat_de_chaque_coup_5e() -> None:
+    state, log, hero, foe = combat("dnd5e")
+    depart = len(log)
+    log += [
+        attaque(hero, foe, True),
+        degats(foe, 6),
+        e5.ConditionChanged(combatant_id=foe, condition="dead", present=True),
+        attaque(foe, hero, False),
+        Healed(character_id=hero, amount=4, hp_after=9, by_id=hero, source="potion-of-healing"),
+        attaque(foe, hero, True),  # héros déjà à terre : pas de dégâts chiffrés
+    ]
+    tallies = rule_systems()["dnd5e"].battle_tallies(state, log)
+    h, f = tallies.rows[hero].name, tallies.rows[foe].name
+    assert [(r["kind"], r["team"], r["text"]) for r in tallies.recent()] == [
+        ("hit", "party", f"{h} touche {f} : 6 dégâts, {f} s'effondre"),
+        ("miss", "enemies", f"{f} rate {h}"),
+        ("heal", "party", f"{h} se soigne : +4 PV"),
+        ("hit", "enemies", f"{f} touche {h}"),
+    ]
+    assert [r["id"] for r in tallies.recent()] == [depart, depart + 3, depart + 4, depart + 5]
+
+
+def test_resultat_de_chaque_coup_d100() -> None:
+    state, log, hero, foe = combat("d100")
+    log += [
+        e100.AttackResolved(
+            attacker_id=foe,
+            target_id=hero,
+            weapon="sword",
+            roll=20,
+            target_value=40,
+            success=True,
+            margin=2,
+            hit=True,
+            damage=0,
+        ),
+        Healed100(character_id=hero, amount=2, wounds_after=9, by_id=hero, source="bandages"),
+    ]
+    tallies = rule_systems()["d100"].battle_tallies(state, log)
+    h, f = tallies.rows[hero].name, tallies.rows[foe].name
+    assert [r["text"] for r in tallies.recent()] == [
+        f"{f} touche {h} sans le blesser",
+        f"{h} se soigne : +2 blessures",
+    ]
+
+
+def test_soin_rate_et_effroi_apaise_d100() -> None:
+    state, log, hero, _foe = combat("d100")
+    ami = next(
+        r["id"]
+        for r in rule_systems()["d100"].battle_tallies(state, log).view()
+        if r["team"] == "party" and r["id"] != hero
+    )
+
+    def test(success: bool) -> TestMade:
+        return TestMade(
+            character_id=hero,
+            characteristic="int",
+            skill="medicine",
+            target=40,
+            roll=60,
+            success=success,
+            margin=-2,
+        )
+
+    log += [
+        ItemUsed(character_id=hero, item_id="bandages", target_id=ami),
+        test(False),
+        TalentUsed(character_id=hero, talent_id="prayer", target_id=hero),
+        test(True),
+        DreadEased(character_id=hero, amount=1, dread_after=0, by_id=hero, source="prayer"),
+        test(False),  # test sans rapport avec un soin
+    ]
+    tallies = rule_systems()["d100"].battle_tallies(state, log)
+    h, a = tallies.rows[hero].name, tallies.rows[ami].name
+    assert [(r["kind"], r["text"]) for r in tallies.recent()] == [
+        ("miss", f"{h} échoue à soigner {a}"),
+        ("heal", f"{h} réussit à s'apaiser : -1 d'effroi"),
+    ]
