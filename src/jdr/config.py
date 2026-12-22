@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     gm_model: str = "claude-opus-5-5"
     gm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     gm_tactics: bool = Field(default=True, description="Les monstres jouent avec Claude")
+    gm_tactics_model: str = Field(
+        default="claude-haiku-5-5", description="Modèle des monstres : le moteur valide ses choix"
+    )
     gm_tactics_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     port: int = Field(default=8000, description="Port http du salon")
     https_port: int | None = Field(

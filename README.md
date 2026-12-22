@@ -161,8 +161,13 @@ Claude, via l'API Anthropic, raconte et arbitre ; il ne détient jamais l'état.
 Identifiants : `ant auth login` (ou la variable `ANTHROPIC_API_KEY`, seule
 possibilité dans Docker). Réglages : `JDR_GM=off` pour désactiver le MJ IA,
 `JDR_GM_MODEL` (par défaut `claude-opus-5-5`), `JDR_GM_EFFORT` (`medium`),
-`JDR_GM_TACTICS=false` pour garder l'IA à règles des monstres. Si Claude
-refuse une réponse, l'API la rejoue sur un autre modèle (`fallbacks`).
+`JDR_GM_TACTICS_MODEL` (`claude-haiku-5-5`) pour les monstres de la 5e,
+`JDR_GM_TACTICS=false` pour garder leur IA à règles. Si Claude refuse une
+réponse du MJ, l'API la rejoue sur un autre modèle (`fallbacks`).
+
+Coût : après chaque tour du MJ ou d'un monstre, le serveur écrit dans ses logs
+les tokens utilisés, le montant estimé et le total depuis le démarrage
+(`gm/usage.py`). La facture de la console Anthropic fait foi.
 
 ## Lancer le projet
 

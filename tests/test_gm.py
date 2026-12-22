@@ -6,6 +6,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from jdr.config import Settings
@@ -17,8 +18,9 @@ from jdr.gm.events import GmTurnEnded, Narrated, PlayerSpoke, SceneStarted
 from jdr.gm.orchestrator import GameMaster, GmConfig
 from jdr.gm.scenes import adventures
 from jdr.gm.story import build_story
-from jdr.gm.tactics import Tactic, describe, llm_monster_ai, play_tactic
+from jdr.gm.tactics import ClaudeTactician, Tactic, describe, llm_monster_ai, play_tactic
 from jdr.gm.tools import SCHEMAS, ToolBox, all_tool_definitions
+from jdr.gm.usage import Usage
 from jdr.main import create_app
 from jdr.rules.dnd5e import Dnd5e
 from jdr.rules.dnd5e.combat import Combat
@@ -216,6 +218,7 @@ def test_tour_du_mj_avec_outils_et_erreur_corrigee() -> None:
     assert first["model"] == "claude-opus-5-5"
     assert first["thinking"] == {"type": "adaptive"}
     assert first["fallbacks"] == "default"
+    assert first["cache_control"] == {"type": "ephemeral"}  # le prompt du tour, d'étape en étape
     assert first["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert "Grisdent" in first["system"][-1]["text"]
     assert len([b for b in first["system"] if "cache_control" in b]) == 2
@@ -312,6 +315,61 @@ def test_ia_des_monstres_avec_repli() -> None:
         combat.end_turn(game, enc.active.combatant_id)
         enc = combat.encounter(game)
     assert calls, "les monstres ont demandé une tactique"
+
+
+def test_tacticien_sur_haiku_sans_repli_api() -> None:
+    requests: list[dict[str, Any]] = []
+
+    def create(**kwargs: Any) -> Any:
+        requests.append(kwargs)
+        return reply(
+            tool_use("choose_tactic", {"target_id": "aria", "move_to": None, "attack": "none"})
+        )
+
+    service, game = ambush()
+    start_ambush(Combat(service), game)
+    enc = encounter(service.load(game))
+    gob = next(c for c in enc.combatants.values() if c.kind == "monster")
+    tactic = ClaudeTactician(create)(enc, gob.combatant_id)
+    assert tactic is not None and tactic.target_id == "aria"
+    assert requests[0]["model"] == Settings().gm_tactics_model == "claude-haiku-5-5"
+    assert "fallbacks" not in requests[0]
+    ClaudeTactician(create, model="claude-opus-5-5")(enc, gob.combatant_id)
+    assert requests[1]["fallbacks"] == "default"
+
+
+# --- Coût -----------------------------------------------------------------------
+
+
+def test_cout_du_tour_dans_les_logs(caplog: pytest.LogCaptureFixture) -> None:
+    def used(answer: SimpleNamespace, fresh: int, write: int, read: int, out: int) -> Any:
+        answer.model = "claude-opus-5-5"
+        answer.usage = SimpleNamespace(
+            input_tokens=fresh,
+            cache_creation_input_tokens=write,
+            cache_read_input_tokens=read,
+            output_tokens=out,
+        )
+        return answer
+
+    service = GameService(InMemoryEventStore())
+    game = setup_game(service)
+    fake = FakeClaude(
+        used(reply(tool_use("narrate", {"text": "Le vent."})), 0, 10_000, 0, 500),
+        used(reply(stop="end_turn"), 100, 0, 10_000, 0),
+    )
+    gm = GameMaster(fake)
+    with caplog.at_level("INFO", logger="jdr"):
+        play(gm, service, game)
+    # 10 000 x 5 $ + 500 x 20 $ + 100 x 4 $ + 10 000 x 0,20 $, par million
+    assert gm.meter.total == pytest.approx(0.0624)
+    assert "Tour du MJ : ≈ 0.0624 $ (2 appel(s)" in caplog.text
+
+
+def test_cout_inconnu_sans_tarif() -> None:
+    usage = Usage()
+    usage.add(SimpleNamespace(usage=SimpleNamespace(input_tokens=5, output_tokens=1)), "autre")
+    assert usage.calls == 1 and usage.fresh == 5 and usage.cost is None
 
 
 # --- Salon ----------------------------------------------------------------------

@@ -1,5 +1,6 @@
 """Point d'entrée de l'application : API, WebSocket et écrans (TV, téléphone)."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,6 +19,7 @@ from jdr.core.game import GameService
 from jdr.core.store import EventStore, InMemoryEventStore, PostgresEventStore
 from jdr.gm.orchestrator import GameMaster, GmConfig
 from jdr.gm.tactics import ClaudeTactician, llm_monster_ai
+from jdr.gm.usage import CostMeter
 from jdr.i18n import t
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import MonsterTurn
@@ -36,6 +38,16 @@ class Health(BaseModel):
     message: str
 
 
+def show_logs() -> None:
+    """Uvicorn ne règle que ses propres logs : sans ceci, ceux du jeu (coût du MJ) sont muets."""
+    logger = logging.getLogger("jdr")
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+
+
 def build_gm(settings: Settings) -> tuple[GameMaster | None, MonsterTurn]:
     """Le MJ IA et l'IA des monstres, selon la configuration.
 
@@ -47,15 +59,17 @@ def build_gm(settings: Settings) -> tuple[GameMaster | None, MonsterTurn]:
     import anthropic
 
     config = GmConfig(model=settings.gm_model, effort=settings.gm_effort)
+    meter = CostMeter()
     ai: MonsterTurn = monster_turn
     if settings.gm_tactics:
         tactician = ClaudeTactician(
             anthropic.Anthropic().beta.messages.create,
-            model=settings.gm_model,
+            model=settings.gm_tactics_model,
             effort=settings.gm_tactics_effort,
+            meter=meter,
         )
         ai = llm_monster_ai(tactician)
-    return GameMaster(anthropic.AsyncAnthropic().beta.messages.create, config, ai), ai
+    return GameMaster(anthropic.AsyncAnthropic().beta.messages.create, config, ai, meter), ai
 
 
 def create_app(
@@ -78,6 +92,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        show_logs()
         if isinstance(store, PostgresEventStore):
             store.migrate()
         yield

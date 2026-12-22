@@ -6,6 +6,8 @@
 3. l'état de la partie et le récit récent, relus dans le journal d'événements ;
 4. ce qui déclenche le tour (début de partie, paroles des joueurs, fin de combat).
 
+Un tour enchaîne plusieurs appels : 3 et 4 sont donc mis en cache aussi, le temps du tour.
+
 Il répond par des appels d'outils que le moteur de règles valide un par un.
 """
 
@@ -23,6 +25,7 @@ from jdr.gm.events import GmTurnEnded, Narrated
 from jdr.gm.scenes import Adventure, Scene, prompt_text
 from jdr.gm.story import Story, build_story
 from jdr.gm.tools import ToolBox, all_tool_definitions
+from jdr.gm.usage import CostMeter, Usage
 from jdr.i18n import t
 from jdr.rules import trade
 from jdr.rules.system import MonsterTurn, RuleSystem, rules_for
@@ -60,10 +63,12 @@ class GameMaster:
         create: CreateMessage,
         config: GmConfig | None = None,
         monster_ai: MonsterTurn | None = None,
+        meter: CostMeter | None = None,
     ) -> None:
         self.create = create
         self.config = config or GmConfig()
         self.monster_ai = monster_ai
+        self.meter = meter or CostMeter()
 
     # --- Prompt --------------------------------------------------------------
 
@@ -153,6 +158,8 @@ class GameMaster:
             thinking={"type": "adaptive"},
             output_config={"effort": self.config.effort},
             tools=all_tool_definitions(rules, self.config.locale),
+            # Cache tout le prompt, étape après étape : l'appel suivant du tour le relit.
+            cache_control={"type": "ephemeral"},
             **extra,
             **params,
         )
@@ -177,9 +184,11 @@ class GameMaster:
             {"role": "user", "content": self.turn_prompt(state, story, trigger)}
         ]
         spoke = False
+        usage = Usage()
         try:
             for _ in range(self.config.max_steps):
                 response = await self._create(rules, system=system, messages=messages)
+                usage.add(response, self.config.model)
                 stop = _block(response, "stop_reason")
                 content = list(_block(response, "content") or [])
                 if stop == "refusal":
@@ -221,6 +230,7 @@ class GameMaster:
             reason = type(exc).__name__
             await self._system_note(run, service, game_id, t("gm.unavailable", reason=reason))
         finally:
+            self.meter.report("Tour du MJ", usage)
             await run(lambda: service.execute(game_id, lambda _s, _r: [GmTurnEnded()]))
             await on_change()
 
