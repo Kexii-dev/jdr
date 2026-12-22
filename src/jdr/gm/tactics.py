@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from jdr.core.draft import Draft
 from jdr.gm.scenes import prompt_text
+from jdr.gm.usage import CostMeter, Usage
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.engine import (
     MonsterTurn,
@@ -164,15 +165,18 @@ class ClaudeTactician:
     def __init__(
         self,
         create: SyncCreate,
-        model: str = "claude-opus-5-5",
+        model: str = "claude-haiku-5-5",
         effort: str = "low",
         fallbacks: bool = True,
         locale: str = "fr",
+        meter: CostMeter | None = None,
     ) -> None:
         self.create = create
         self.model = model
         self.effort = effort
-        self.fallbacks = fallbacks
+        # L'API n'a pas de modèle de repli pour Haiku : un refus y passe à l'IA à règles.
+        self.fallbacks = fallbacks and not model.startswith("claude-haiku")
+        self.meter = meter or CostMeter()
         self.locale = locale
 
     def __call__(self, enc: Encounter, monster_id: str) -> Tactic | None:
@@ -195,6 +199,9 @@ class ClaudeTactician:
             messages=[{"role": "user", "content": describe(enc, monster_id)}],
             **extra,
         )
+        usage = Usage()
+        usage.add(response, self.model)
+        self.meter.report("Tactique d'un monstre", usage)
         if response.stop_reason not in ("tool_use", "end_turn"):
             return None
         for block in response.content:
