@@ -4,6 +4,10 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 from tests_support import client
 
+from jdr.core.events import Event
+from jdr.core.game import GameService
+from jdr.rules.dnd5e.combat.events import ConditionChanged, DamageDealt
+from jdr.rules.system import rules_for
 from jdr.server.tokens import device_token, read_token
 
 
@@ -183,3 +187,29 @@ def test_identite_en_d100() -> None:
         view = phone.receive_json()["view"]
     assert "Inquisitrice" in view["characters"][0]["sections"][0]["title"]
     assert "Mahaut" in {k["name"] for k in view["encounter"]["tokens"]}
+
+
+def test_un_combat_bloque_repart_a_l_ouverture_d_un_ecran() -> None:
+    """Partie enregistrée avant le correctif : le personnage actif est déjà à terre."""
+    c = client()
+    code = c.post("/api/games", json={}).json()["code"]
+    c.post(f"/api/games/{code}/demo")
+    service: GameService = c.app.state.service  # type: ignore[attr-defined]
+    active = c.get(f"/api/games/{code}").json()["encounter"]["active"]
+    fall: list[Event] = [
+        DamageDealt(target_id=active, amount=9, damage_type="piercing", hp_after=0),
+        ConditionChanged(combatant_id=active, condition="unconscious", present=True),
+    ]
+    service.execute(code, lambda _s, _r: fall)
+    assert rules_for(service.load(code)).blocked(service.load(code))
+
+    with c.websocket_connect(f"/ws/{code}") as tv:
+        enc = tv.receive_json()["view"]["encounter"]
+    assert enc["winner"] or enc["active"] != active
+    assert not rules_for(service.load(code)).blocked(service.load(code))
+
+    # Une fois reparti, rouvrir un écran ne change plus rien.
+    version = service.load(code).version
+    with c.websocket_connect(f"/ws/{code}") as tv:
+        tv.receive_json()
+    assert service.load(code).version == version

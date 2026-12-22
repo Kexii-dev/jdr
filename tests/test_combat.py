@@ -441,3 +441,36 @@ def test_portee_et_sources_de_soin_au_telephone() -> None:
     rules.use_feature(gid, "aria", "second_wind")
     me = player_view(service.load(gid), "p1")["characters"][0]
     assert not any(a["id"] == "heal" for a in me["actions"])  # action bonus dépensée
+
+
+def _fuite_mortelle(seed: int) -> tuple[Combat, str]:
+    """Aria et Brann face à trois kobolds ; Aria, presque morte, est au contact des trois."""
+    combat, rules, gid = partie(seed=seed)
+    rules.create_character(gid, ARIA.model_copy(update={"character_id": "brann", "name": "Brann"}))
+    kobolds = [
+        CombatantSpec(combatant_id=f"k{i}", monster_id="kobold-warrior", pos=pos, initiative=1)
+        for i, pos in enumerate([(6, 4), (6, 5), (5, 4)])
+    ]
+    brann = CombatantSpec(combatant_id="brann", character_id="brann", pos=(0, 0), initiative=20)
+    debut(combat, gid, (5, 5), brann, *kobolds)
+    _degats(combat, gid, "aria", combat.encounter(gid).combatants["aria"].hp - 1)
+    return combat, gid
+
+
+def test_tomber_pendant_son_tour_passe_au_suivant() -> None:
+    """Une attaque d'opportunité met le personnage actif à terre : le combat continue."""
+    tombees = 0
+    for seed in range(20):
+        combat, gid = _fuite_mortelle(seed)
+        combat.move(gid, "aria", [(4, 5), (3, 5)])
+        enc = combat.encounter(gid)
+        if not enc.combatants["aria"].down:
+            assert enc.active.combatant_id == "aria"  # indemne, elle garde son tour
+            continue
+        tombees += 1
+        assert enc.active.combatant_id == "brann" and enc.round == 1
+        assert not events_of(combat, gid, DeathSaveMade)  # pas avant son prochain tour
+        combat.end_turn(gid, "brann")
+        enc = combat.encounter(gid)
+        assert enc.over or enc.active.can_act
+    assert tombees

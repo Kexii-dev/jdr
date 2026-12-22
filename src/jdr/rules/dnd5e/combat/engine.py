@@ -460,6 +460,11 @@ def needs_input(c: Combatant) -> bool:
     return c.kind == "pc" and c.can_act
 
 
+def stuck(enc: Encounter) -> bool:
+    """Le personnage dont c'est le tour est tombé : personne ne peut plus finir ce tour."""
+    return not enc.over and enc.active.kind == "pc" and not enc.active.can_act
+
+
 def advance(draft: Draft, monster_turn: MonsterTurn) -> None:
     """Passe au combattant suivant ; joue les tours automatiques jusqu'au prochain joueur.
 

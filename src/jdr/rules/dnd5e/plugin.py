@@ -14,6 +14,7 @@ from jdr.rules.battle import Tallies
 from jdr.rules.creation import CreationForm, HeroDraft, in_play, is_created
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
+from jdr.rules.dnd5e.combat.engine import stuck
 from jdr.rules.dnd5e.combat.events import (
     AttackMade,
     ConditionChanged,
@@ -636,6 +637,14 @@ class Dnd5eSystem(RuleSystem):
                 repair_gadget(service, game_id, character_id, item_id)
             case _:
                 raise CommandError("Action d'objet inconnue.")
+
+    def blocked(self, state: GameState) -> bool:
+        enc = system_state(state).encounter
+        return enc is not None and stuck(enc)
+
+    def unblock(self, service: GameService, game_id: str, monster_ai: MonsterTurn | None) -> None:
+        if self.blocked(service.load(game_id)):
+            Combat(service, monster_ai or monster_turn).unblock(game_id)
 
     def start_demo(
         self, service: GameService, game_id: str, monster_ai: MonsterTurn | None

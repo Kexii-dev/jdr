@@ -389,6 +389,24 @@ def run_player_command(
     system.player_action(service, code, cid, msg, monster_ai)
 
 
+async def unblock(app: Any, code: str) -> None:
+    """À l'ouverture d'un écran, relance un combat resté sur le tour d'un personnage à terre."""
+    service: GameService = app.state.service
+    hub: Hub = app.state.hub
+    desk: GmDesk = app.state.desk
+    state = service.load(code)
+    system = rules_for(state)
+    # Vérifié d'abord sans le verrou : les monstres peuvent le garder plusieurs secondes.
+    if not system.blocked(state):
+        return
+    async with hub.lock:
+        fighting = _fighting(service, code)
+        await run_in_threadpool(system.unblock, service, code, app.state.monster_ai)
+        over = fighting and not _fighting(service, code)
+    if over:
+        desk.request(code, "encounter_over")
+
+
 @router.websocket("/ws/{code}")
 async def websocket(ws: WebSocket, code: str, token: str | None = None) -> None:
     app = ws.app
@@ -411,6 +429,7 @@ async def websocket(ws: WebSocket, code: str, token: str | None = None) -> None:
     await ws.accept()
     hub.add(code, client)
     try:
+        await unblock(app, code)
         await hub.broadcast(service, code)
         while True:
             msg = await ws.receive_json()
