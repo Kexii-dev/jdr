@@ -18,6 +18,7 @@ from jdr.core.draft import Draft
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.state import GameState
+from jdr.rules.battle import Tallies
 
 if TYPE_CHECKING:
     from jdr.gm.scenes import Scene
@@ -25,6 +26,12 @@ if TYPE_CHECKING:
 # Joue le tour d'un monstre (règles simples, ou Claude en tacticien).
 MonsterTurn = Callable[[Draft, str], None]
 StoryKind = Literal["roll", "info"]
+# Une caractéristique affichée : libellé et valeur.
+Fact = dict[str, str]
+
+
+def fact(label: str, value: str) -> Fact:
+    return {"label": label, "value": value}
 
 
 @dataclass(frozen=True)
@@ -75,9 +82,9 @@ class RuleSystem(ABC):
     def battle_log(self, service: GameService, state: GameState) -> list[str]:
         """Narration de la dernière rencontre, pour la TV."""
 
-    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
-        """Bilan par combattant de la dernière rencontre (voir `jdr.rules.battle`)."""
-        return []
+    def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
+        """Bilan et résultats de la dernière rencontre ; vide sans combat."""
+        return Tallies([])
 
     @abstractmethod
     def story_line(
@@ -138,6 +145,10 @@ class RuleSystem(ABC):
 
     def item_label(self, item_id: str) -> str:
         return item_id
+
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        """Caractéristiques de l'objet pour ce personnage ; vide s'il n'a pas d'effet chiffré."""
+        return []
 
     def money_label(self, amount: int) -> str:
         """Somme lisible (« 12 po 5 pa », « 30 sous »)."""

@@ -30,14 +30,17 @@ from jdr.rules.d100.events import (
     Healed,
     ItemGiven,
     ItemRemoved,
+    ItemUsed,
     ReprieveSpent,
     Rested,
     TaintGained,
+    TalentUsed,
     TestMade,
     XpGained,
 )
 from jdr.rules.d100.gadgets import repair as repair_gadget
 from jdr.rules.d100.gadgets import spent_in_use, use_gadget
+from jdr.rules.d100.item_facts import item_facts
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
@@ -47,6 +50,7 @@ from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
     NULLABLE_STR,
     CharacterRef,
+    Fact,
     GmContext,
     GmHandler,
     MonsterTurn,
@@ -257,6 +261,9 @@ class D100System(RuleSystem):
     def item_label(self, item_id: str) -> str:
         return label("items", item_id)
 
+    def item_facts(self, state: GameState, character_id: str, item_id: str) -> list[Fact]:
+        return item_facts(item_id)
+
     def money_label(self, amount: int) -> str:
         return f"{amount} sou{'s' if abs(amount) > 1 else ''}"
 
@@ -289,26 +296,45 @@ class D100System(RuleSystem):
                 lines.append(line)
         return lines
 
-    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+    def battle_tallies(self, state: GameState, events: list[Event]) -> Tallies:
         if system_state(state).encounter is None:
-            return []
+            return Tallies([])
         tallies = Tallies([])
         over = True
-        for event in events:
+        aid: tuple[str, str, str] | None = None  # soin tenté, en attente de son test
+        for at, event in enumerate(events):
             match event:
                 case EncounterStarted():
-                    tallies = Tallies([(f.fighter_id, f.name, f.team) for f in event.fighters])
+                    tallies = Tallies(
+                        [(f.fighter_id, f.name, f.team) for f in event.fighters], "blessures"
+                    )
                     over = False
                 case EncounterEnded():
                     over = True
                 case _ if over:
                     continue
                 case AttackResolved():
-                    tallies.attack(event.attacker_id, event.hit)
-                    tallies.damage(event.attacker_id, event.target_id, event.damage)
+                    tallies.attack(at, event.attacker_id, event.target_id, event.hit)
+                    if event.hit:
+                        tallies.damage(event.attacker_id, event.target_id, event.damage)
+                case FighterDown():
+                    tallies.down(event.fighter_id)
+                case ItemUsed() if event.item_id in catalog().consumables:
+                    aid = (event.character_id, event.target_id, "soigner")
+                case TalentUsed():
+                    calms = TALENTS[event.talent_id].effect == "dread"
+                    aid = (event.character_id, event.target_id, "apaiser" if calms else "soigner")
+                case TestMade() if aid is not None:
+                    if not event.success:
+                        tallies.care(at, *aid, None)
+                    aid = None
+                case DreadEased():
+                    tallies.care(
+                        at, event.by_id, event.character_id, "apaiser", f"-{event.amount} d'effroi"
+                    )
                 case Healed():
-                    tallies.heal(event.by_id, event.amount)
-        return tallies.view()
+                    tallies.heal(at, event.by_id, event.character_id, event.amount)
+        return tallies
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool

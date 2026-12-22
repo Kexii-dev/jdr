@@ -67,6 +67,14 @@ export interface BattleStat {
   healed: number;
 }
 
+/** Issue d'un coup ou d'un soin ; `id` croît au fil de la partie. */
+export interface BattleResult {
+  id: number;
+  kind: "hit" | "miss" | "heal";
+  team: "party" | "enemies";
+  text: string;
+}
+
 export interface StoryEntry {
   kind: "gm" | "whisper" | "player" | "roll" | "info" | "scene";
   text: string;
@@ -170,6 +178,8 @@ export interface ShopLine {
   label: string;
   price: string;
   affordable?: boolean;
+  /** Caractéristiques ; vide pour un objet sans effet chiffré (corde, torche…). */
+  facts: { label: string; value: string }[];
 }
 
 export interface ShopView {
@@ -227,6 +237,7 @@ export interface PlayerView {
   player: { id: string; name: string };
   characters: CharacterView[];
   battle_stats: BattleStat[];
+  battle_results: BattleResult[];
   claimable: { id: string; name: string; class: string }[];
   encounter: EncounterView | null;
   story: StoryEntry[];
