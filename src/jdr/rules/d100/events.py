@@ -22,6 +22,14 @@ class CharacterCreated(Event):
     reprieve: int = Field(description="Points de sursis")
 
 
+@register_event("d100.character_released")
+class CharacterReleased(Event):
+    """Un joueur rend son personnage : un prétiré redevient libre, un personnage créé s'efface."""
+
+    character_id: str
+    removed: bool
+
+
 @register_event("d100.character_claimed")
 class CharacterClaimed(Event):
     character_id: str
@@ -51,6 +59,7 @@ class ItemGiven(Event):
     character_id: str
     item_id: str
     quantity: int = 1
+    starting: bool = Field(default=False, description="Équipement de départ, tu dans le récit")
 
 
 @register_event("d100.item_removed")

@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
-from jdr.core.grid import Decor, MapSpec, place
+from jdr.core.grid import Decor, MapSpec, party_cells, place
 from jdr.core.state import GameState
 from jdr.rules.battle import Tallies
+from jdr.rules.creation import CreationForm, HeroDraft, in_play, is_created
 from jdr.rules.d100.abilities import TALENTS
 from jdr.rules.d100.combat import reducers as _reducers  # noqa: F401
 from jdr.rules.d100.combat.commands import Combat, FighterSpec
@@ -22,9 +23,12 @@ from jdr.rules.d100.combat.events import (
 )
 from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
+from jdr.rules.d100.creation import create_hero, creation_form
 from jdr.rules.d100.data import catalog
 from jdr.rules.d100.events import (
     Advanced,
+    CharacterCreated,
+    CharacterReleased,
     DreadEased,
     DreadGained,
     Healed,
@@ -354,7 +358,9 @@ class D100System(RuleSystem):
         match event:
             case TestMade():
                 return "roll", test_line(name(event.character_id), event)
-            case ItemGiven() if in_scene:
+            case CharacterCreated() if in_scene and event.player_id is not None:
+                return "info", f"{event.name} rejoint l'aventure."
+            case ItemGiven() if in_scene and not event.starting:
                 qty = f" x{event.quantity}" if event.quantity > 1 else ""
                 item = label("items", event.item_id)
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
@@ -415,6 +421,17 @@ class D100System(RuleSystem):
 
     def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
         D100(service).claim(game_id, character_id, player_id)
+
+    def creation_form(self) -> CreationForm:
+        return creation_form()
+
+    def create_hero(
+        self, service: GameService, game_id: str, player_id: str, draft: HeroDraft
+    ) -> None:
+        create_hero(service, game_id, player_id, draft)
+
+    def release_events(self, character_id: str) -> list[Event]:
+        return [CharacterReleased(character_id=character_id, removed=is_created(character_id))]
 
     def player_action(
         self,
@@ -486,8 +503,8 @@ class D100System(RuleSystem):
         self.create_pregens(service, game_id)
         if self.in_combat(service.load(game_id)):
             return
-        pcs = [c for c in self.characters(service.load(game_id)) if c.alive]
-        starts = [(1, 2), (1, 4), (2, 3), (0, 3)]
+        pcs = [c for c in in_play(self.characters(service.load(game_id))) if c.alive]
+        starts = [(1, 2), (1, 4), (2, 3), (0, 3), (0, 2), (0, 4)]
         specs = [
             FighterSpec(fighter_id=c.character_id, character_id=c.character_id, pos=pos)
             for c, pos in zip(pcs, starts, strict=False)
@@ -506,7 +523,7 @@ class D100System(RuleSystem):
     def gm_state(self, state: GameState) -> list[str]:
         sys = system_state(state)
         parts: list[str] = []
-        for c in sys.characters.values():
+        for c in in_play(sys.characters.values()):
             player = state.players.get(c.player_id or "")
             chars = ", ".join(f"{k} {v}" for k, v in c.characteristics.items())
             skills = ", ".join(f"{s} {c.skill_value(s)}" for s in sorted(c.skills))
@@ -633,16 +650,20 @@ class D100System(RuleSystem):
                 maps = ", ".join(m.map_id for m in scene.maps)
                 raise CommandError(f"Carte inconnue. Cartes de la scène : {maps}.")
             state = ctx.service.load(ctx.game_id)
-            party = [c for c in self.characters(state) if c.alive]
+            party = [c for c in in_play(self.characters(state)) if c.alive]
             if not party:
                 raise CommandError("Aucun personnage en état de combattre.")
-            if len(party) > len(battle.party_spawns):
-                raise CommandError("Trop de personnages pour cette carte.")
+            try:
+                starts = party_cells(
+                    battle.party_spawns, len(party), battle.spec, battle.enemy_spawns
+                )
+            except ValueError as e:
+                raise CommandError(str(e)) from e
             if sum(g.count for g in args.creatures) > len(battle.enemy_spawns):
                 raise CommandError(f"Au plus {len(battle.enemy_spawns)} créatures ici.")
             specs = [
                 FighterSpec(fighter_id=c.character_id, character_id=c.character_id, pos=pos)
-                for c, pos in zip(party, battle.party_spawns, strict=False)
+                for c, pos in zip(party, starts, strict=True)
             ]
             names: dict[str, str] = {}
             foes: list[tuple[str, str]] = []

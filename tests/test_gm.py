@@ -149,7 +149,7 @@ def test_outils_appellent_le_moteur() -> None:
 
 def test_lancer_un_combat_sur_une_carte_de_la_scene() -> None:
     service = GameService(InMemoryEventStore())
-    game = setup_game(service)
+    game = setup_game(service, player=False)
     box = ToolBox(service, game, ADV, ADV.scene("col"))
     text, err = box.run(
         "start_encounter",

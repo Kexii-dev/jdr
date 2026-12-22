@@ -1,19 +1,10 @@
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+from tests_support import client
 
-from jdr.config import Settings
-from jdr.core.store import InMemoryEventStore
-from jdr.main import create_app
 from jdr.server.tokens import device_token, read_token
-
-
-def client() -> TestClient:
-    return TestClient(
-        create_app(Settings(store="memory", secret_key="test", gm="off"), InMemoryEventStore())
-    )
 
 
 def test_jetons_signes() -> None:

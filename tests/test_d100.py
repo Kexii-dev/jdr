@@ -142,8 +142,10 @@ def test_pretires_equipes_et_inventaire() -> None:
     service.join(game, "p1", "David")
     view = d100.player_view(service.load(game), "p1")
     assert {c["class"] for c in view["claimable"]} >= {"Lame à louer", "Inquisiteur"}
+    assert d100.gm_state(service.load(game))[0].startswith("- `edda` : Edda Brisefer")
     d100.claim(service, game, "anselme", "p1")
     stuff = d100.player_view(service.load(game), "p1")["characters"][0]["inventory"]
     crossbow = next(f for f in stuff if f["label"] == "Arbalète")
     assert crossbow["equipped"] and "Dégâts 5" in crossbow["note"]
-    assert d100.gm_state(service.load(game))[0].startswith("- `edda` : Edda Brisefer")
+    # Dès qu'un joueur a son personnage, le MJ ignore les prétirés restés libres.
+    assert d100.gm_state(service.load(game))[0].startswith("- `anselme`")

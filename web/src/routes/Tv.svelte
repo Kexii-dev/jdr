@@ -278,7 +278,7 @@
               {#if view.players.length}<span class="muted"> · {view.players.length} connecté(s)</span>{/if}
             </li>
             <li class={{ done: view.players.length > 0 && view.players.every((p) => view?.characters.some((c) => c.player_id === p.id)) }}>
-              Sur le téléphone, chacun prend un personnage, choisit son nom et son visage
+              Sur le téléphone, chacun crée son personnage ou en prend un prêt à jouer
             </li>
             <li>Quand tout le monde est prêt, choisissez une aventure</li>
           </ol>

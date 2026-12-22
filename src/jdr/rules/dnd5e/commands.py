@@ -37,7 +37,7 @@ from jdr.rules.dnd5e.features import (
     remaining,
     usable,
 )
-from jdr.rules.dnd5e.progression import xp_events
+from jdr.rules.dnd5e.progression import toughness, xp_events
 from jdr.rules.dnd5e.rules import (
     ABILITIES,
     POINT_BUY_BUDGET,
@@ -49,6 +49,11 @@ from jdr.rules.dnd5e.rules import (
 from jdr.rules.dnd5e.state import system_state
 
 Advantage = Literal["advantage", "disadvantage"] | None
+# Compétence au choix donnée par l'espèce : Sens aiguisés (elfe), Polyvalent (humain).
+SPECIES_SKILLS: dict[str, tuple[str, ...]] = {
+    "elf": ("perception", "insight", "survival"),
+    "human": tuple(SKILLS),
+}
 CharacterDecision = Callable[[Character, Roller], list[Event]]
 
 
@@ -66,6 +71,7 @@ class CharacterSpec(BaseModel):
     base_scores: dict[str, int]
     ability_bonus: dict[str, int]
     class_skills: list[str]
+    species_skills: list[str] = []
     player_id: str | None = None
 
 
@@ -110,6 +116,11 @@ def build_character_event(spec: CharacterSpec, state: GameState) -> CharacterCre
         raise CommandError("Compétence hors de la liste de la classe.")
     if set(skills) & set(background.skills):
         raise CommandError("Ces compétences sont déjà données par l'historique.")
+    extra = spec.species_skills
+    if len(extra) > 1 or any(s not in SPECIES_SKILLS.get(species.id, ()) for s in extra):
+        raise CommandError("Cette espèce ne donne pas cette compétence.")
+    if set(extra) & {*skills, *background.skills}:
+        raise CommandError("La compétence d'espèce est déjà connue : choisis-en une autre.")
 
     con = spec.base_scores["con"] + spec.ability_bonus.get("con", 0)
     return CharacterCreated(
@@ -122,8 +133,8 @@ def build_character_event(spec: CharacterSpec, state: GameState) -> CharacterCre
         background_id=background.id,
         base_scores=spec.base_scores,
         ability_bonus=spec.ability_bonus,
-        skills=sorted([*background.skills, *skills]),
-        hp_max=max(1, cls.hit_die + modifier(con)),
+        skills=sorted([*background.skills, *skills, *extra]),
+        hp_max=max(1, cls.hit_die + modifier(con)) + toughness(species.id),
     )
 
 

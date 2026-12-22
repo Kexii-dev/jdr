@@ -104,3 +104,28 @@ def place(
         else:
             raise ValueError("Pas assez de place sur cette carte pour ce combattant.")
     return [chosen[i] for i in range(len(sizes))]
+
+
+def party_cells(spawns: list[Cell], count: int, spec: MapSpec, avoid: list[Cell]) -> list[Cell]:
+    """Cases de départ du groupe : celles prévues, puis les cases libres les plus proches.
+
+    `avoid` garde libres les cases de départ des adversaires. Lève ValueError sans place.
+    """
+    chosen = spawns[:count]
+    blocked = {*spec.blocked, *avoid, *spawns}
+    queue = list(spawns)
+    while len(chosen) < count and queue:
+        x, y = queue.pop(0)
+        for cell in [(x - 1, y), (x, y - 1), (x, y + 1), (x + 1, y)]:
+            if (
+                0 <= cell[0] < spec.width
+                and 0 <= cell[1] < spec.height
+                and cell not in blocked
+                and len(chosen) < count
+            ):
+                blocked.add(cell)
+                queue.append(cell)
+                chosen.append(cell)
+    if len(chosen) < count:
+        raise ValueError("Trop de personnages pour cette carte.")
+    return chosen

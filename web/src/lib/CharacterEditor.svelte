@@ -13,6 +13,9 @@
     /** Vrai juste après avoir pris le personnage. */
     fresh?: boolean;
     error?: string;
+    title?: string;
+    cancelLabel?: string;
+    saveLabel?: string;
     onSave: (name: string, gender: Gender, look: Appearance) => void;
     onCancel: () => void;
   }
@@ -75,7 +78,7 @@
 </script>
 
 <form class="editor" onsubmit={submit}>
-  <h2>{fresh ? "Crée ton personnage" : "Personnalise ton personnage"}</h2>
+  <h2>{props.title ?? "Personnalise ton personnage"}</h2>
   <div class="genders" role="group" aria-label="Genre">
     {#each genders as g (g.value)}
       <button
@@ -123,8 +126,8 @@
     </div>
   {/each}
   <div class="buttons">
-    <button type="button" class="ghost" onclick={onCancel}>{fresh ? "Garder tel quel" : "Annuler"}</button>
-    <button disabled={!gender || !name.trim()}>{fresh ? "C'est parti !" : "Enregistrer"}</button>
+    <button type="button" class="ghost" onclick={onCancel}>{props.cancelLabel ?? (fresh ? "Garder tel quel" : "Annuler")}</button>
+    <button disabled={!gender || !name.trim()}>{props.saveLabel ?? (fresh ? "C'est parti !" : "Enregistrer")}</button>
   </div>
   <p class="credit">Portraits : « Lorelei » de Lisa Wischofsky (CC0), via DiceBear.</p>
 </form>

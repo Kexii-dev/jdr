@@ -30,6 +30,7 @@ from jdr.rules.dnd5e.combat.model import FEET_PER_CELL, Cell, Combatant, Encount
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.data import srd
 from jdr.rules.dnd5e.events import ItemRemoved
+from jdr.rules.dnd5e.features import CANTRIPS
 from jdr.rules.dnd5e.progression import xp_events
 from jdr.rules.dnd5e.rules import modifier
 from jdr.rules.dnd5e.state import system_state
@@ -93,6 +94,21 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
     pc = characters[c.ref]
     cls = data.classes[pc.class_id]
     out = []
+    if (cantrip := CANTRIPS.get(pc.class_id)) is not None and cls.spellcasting_ability:
+        feet = cantrip.reach_feet
+        out.append(
+            AttackProfile(
+                weapon=cantrip.spell_id,
+                name=data.spells[cantrip.spell_id].name,
+                kind="ranged",
+                to_hit=pc.mod(cls.spellcasting_ability) + pc.proficiency,
+                dice=cantrip.dice(pc.level),
+                damage_bonus=0,
+                damage_type=cantrip.damage_type,
+                normal_range=feet,
+                long_range=feet,
+            )
+        )
     for item in pc.inventory.values():
         w = data.weapons.get(item.item_id)
         if w is None or not item.equipped or w.damage is None or w.id in c.jammed:
@@ -101,7 +117,7 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
             continue
         if w.kind == "ranged":
             ability = "dex"
-        elif "finesse" in w.properties:
+        elif "finesse" in w.properties or (pc.class_id == "monk" and w.category == "simple"):
             ability = "dex" if pc.mod("dex") > pc.mod("str") else "str"
         else:
             ability = "str"
@@ -125,7 +141,7 @@ def attack_profiles(state_enc: Encounter, c: Combatant, char_state: object) -> l
                 misfire=w.misfire,
             )
         )
-    mod = pc.mod("str")
+    mod = max(pc.mod("str"), pc.mod("dex")) if pc.class_id == "monk" else pc.mod("str")
     out.append(
         AttackProfile(
             "unarmed", "Unarmed Strike", "melee", mod + pc.proficiency, "0", 1 + mod, "bludgeoning"

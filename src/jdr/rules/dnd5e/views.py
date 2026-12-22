@@ -20,7 +20,7 @@ from jdr.rules.dnd5e.combat.model import (
     distance,
 )
 from jdr.rules.dnd5e.data import gendered_label, label, srd
-from jdr.rules.dnd5e.features import features_of, usable, uses_label
+from jdr.rules.dnd5e.features import CANTRIPS, features_of, usable, uses_label
 from jdr.rules.dnd5e.progression import next_threshold
 from jdr.rules.dnd5e.rules import ABILITIES, SKILLS
 from jdr.rules.dnd5e.state import system_state
@@ -127,6 +127,25 @@ def kind_label(c: Character) -> str:
     return f"{species} {gendered_label('classes', c.class_id, c.gender)}"
 
 
+def _cantrip(c: Character) -> list[View]:
+    """Le sort d'attaque du lanceur de sorts, s'il en a un."""
+    cantrip = CANTRIPS.get(c.class_id)
+    ability = srd().classes[c.class_id].spellcasting_ability
+    if cantrip is None or ability is None:
+        return []
+    return [
+        {
+            "label": label("items", cantrip.spell_id),
+            "value": f"{c.mod(ability) + c.proficiency:+d}, {cantrip.dice(c.level)}",
+            "help": t(
+                "dnd5e.help.cantrip",
+                ability=label("abilities", ability),
+                cells=cantrip.reach_feet // FEET_PER_CELL,
+            ),
+        }
+    ]
+
+
 def _sheet(c: Character, hp: int | None = None) -> list[View]:
     title = f"{kind_label(c)} niv. {c.level}"
     return [
@@ -145,6 +164,7 @@ def _sheet(c: Character, hp: int | None = None) -> list[View]:
                     "value": f"+{c.proficiency}",
                     "help": t("dnd5e.help.proficiency"),
                 },
+                *_cantrip(c),
                 {"label": "Expérience", "value": _xp_value(c), "help": t("dnd5e.help.xp")},
             ],
         },

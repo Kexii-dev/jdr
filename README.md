@@ -55,6 +55,13 @@ le rôle du MJ.
   prenant le sien, chaque joueur choisit femme ou homme, un nom (ou un nom
   proposé) et un visage, modifiables ensuite depuis la fiche (événement
   `identity_set`). Classe, espèce et récit du MJ s'accordent au genre.
+- **Création libre** : chaque joueur peut créer son personnage étape par étape
+  (5e : classe, espèce, historique, valeurs, compétences ; d100 : vocation,
+  origine, caractéristiques), avec des réglages conseillés à chaque choix. Le
+  système décrit ses choix dans un format commun (`jdr.rules.creation`,
+  `GET /api/systems/<id>/creation`) et valide le résultat (action `create`).
+  Avant l'aventure, on peut rendre son personnage. Les prétirés que personne
+  n'a pris ne participent ni au récit ni aux combats. Six personnages au plus.
 - **Portraits** : chaque joueur compose le portrait de son personnage
   (DiceBear, style Lorelei, CC0). Le serveur ne garde que les choix
   (événement `appearance_set`, validé par `jdr.core.appearance`).
@@ -110,11 +117,12 @@ Pour que le certificat porte l'adresse du PC, mettez son IP Wi-Fi dans `.env` :
   PV sont reportés sur la fiche à la fin de la rencontre.
 - Les monstres jouent seuls avec une IA à base de règles (`combat/ai.py`).
 
-Pas encore gérés : les sorts en combat, les actions bonus, les créatures
+Magicien, ensorceleur, occultiste et druide ont un sort mineur d'attaque. Pas
+encore gérés : les autres sorts offensifs, la rage, l'attaque sournoise, les créatures
 de grande taille sur plusieurs cases, les terrains difficiles.
 
-Pas encore gérés hors combat : les compétences données par l'espèce (elfe, humain), les
-dons, l'équipement de départ et les sorts connus.
+Pas encore gérés hors combat : les dons et les sorts connus. La plupart
+des traits d'espèce (vision dans le noir, résistances) passent par le MJ.
 
 ## Démos
 
