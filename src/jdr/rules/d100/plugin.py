@@ -41,7 +41,7 @@ from jdr.rules.d100.gadgets import spent_in_use, use_gadget
 from jdr.rules.d100.pregens import create_pregens
 from jdr.rules.d100.rules import DIFFICULTIES, Difficulty
 from jdr.rules.d100.state import system_state
-from jdr.rules.d100.views import label, player_view, tv_view
+from jdr.rules.d100.views import gendered_label, label, player_view, tv_view
 from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
 from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
@@ -52,6 +52,7 @@ from jdr.rules.system import (
     MonsterTurn,
     RuleSystem,
     StoryKind,
+    gender_note,
     obj_schema,
     package_text,
     register_rules,
@@ -290,7 +291,8 @@ class D100System(RuleSystem):
         return lines
 
     def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
-        if system_state(state).encounter is None:
+        enc = system_state(state).encounter
+        if enc is None:
             return []
         tallies = Tallies([])
         over = True
@@ -308,7 +310,7 @@ class D100System(RuleSystem):
                     tallies.damage(event.attacker_id, event.target_id, event.damage)
                 case Healed():
                     tallies.heal(event.by_id, event.amount)
-        return tallies.view()
+        return tallies.view({fid: f.name for fid, f in enc.fighters.items()})
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
@@ -483,8 +485,9 @@ class D100System(RuleSystem):
                 for i in c.inventory.values()
             )
             parts.append(
-                f"- `{c.character_id}` : {c.name}, {label('origins', c.origin)} "
-                f"{label('vocations', c.vocation)} ; "
+                f"- `{c.character_id}` : {c.name}, {gender_note(c.gender)}"
+                f"{label('origins', c.origin)} "
+                f"{gendered_label('vocations', c.vocation, c.gender)} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
                 f"blessures {c.wounds}/{c.wounds_max}, sursis {c.reprieve}, XP {c.xp}, "
                 f"effroi {c.dread}/{c.dread_threshold}, souillure {c.taint} ; "

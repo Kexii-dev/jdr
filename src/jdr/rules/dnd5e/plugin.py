@@ -37,7 +37,7 @@ from jdr.rules.dnd5e.gadgets import repair as repair_gadget
 from jdr.rules.dnd5e.gadgets import spent_in_use, use_gadget
 from jdr.rules.dnd5e.pregens import create_pregens, start_ambush
 from jdr.rules.dnd5e.state import system_state
-from jdr.rules.dnd5e.views import player_view, tv_view
+from jdr.rules.dnd5e.views import kind_label, player_view, tv_view
 from jdr.rules.gadgets import GadgetRepaired, GadgetUsed
 from jdr.rules.gadgets import story as gadget_story
 from jdr.rules.system import (
@@ -48,6 +48,7 @@ from jdr.rules.system import (
     MonsterTurn,
     RuleSystem,
     StoryKind,
+    gender_note,
     obj_schema,
     package_text,
     register_rules,
@@ -421,7 +422,8 @@ class Dnd5eSystem(RuleSystem):
         return lines
 
     def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
-        if system_state(state).encounter is None:
+        enc = system_state(state).encounter
+        if enc is None:
             return []
         tallies = Tallies([])
         over = True
@@ -449,7 +451,7 @@ class Dnd5eSystem(RuleSystem):
                     source, gadget = None, False
                 case Healed():
                     tallies.heal(event.by_id, event.amount)
-        return tallies.view()
+        return tallies.view({cid: c.name for cid, c in enc.combatants.items()})
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
@@ -602,8 +604,8 @@ class Dnd5eSystem(RuleSystem):
             )
             skills = ", ".join(f"{s} {c.skill_bonus(s):+d}" for s in sorted(c.skills))
             parts.append(
-                f"- `{c.character_id}` : {c.name}, {label('species', c.species_id)} "
-                f"{label('classes', c.class_id)} niv. {c.level} ; "
+                f"- `{c.character_id}` : {c.name}, {gender_note(c.gender)}{kind_label(c)} "
+                f"niv. {c.level} ; "
                 f"joueur : {player.name if player else 'aucun'} ; "
                 f"PV {c.hp}/{c.hp_max}, CA {c.armor_class}, {c.xp} XP ; compétences : {skills} ; "
                 f"inventaire : {items or 'vide'}"

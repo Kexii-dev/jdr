@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService, Roller
+from jdr.core.identity import Gender
 from jdr.core.state import GameState
 from jdr.i18n import t
 from jdr.rules.d100.abilities import TALENTS, remaining, talents_of
@@ -52,6 +53,7 @@ class CharacterSpec(BaseModel):
     character_id: str = Field(min_length=1, max_length=40)
     player_id: str | None = None
     name: str = Field(min_length=1, max_length=40)
+    gender: Gender | None = None
     origin: str
     vocation: str
     characteristics: dict[str, int]
@@ -84,6 +86,7 @@ def build_spec(
     vocation: str,
     base: dict[str, int],
     player_id: str | None = None,
+    gender: Gender | None = None,
 ) -> CharacterSpec:
     """Personnage à partir de caractéristiques de base, d'une origine et d'une vocation.
 
@@ -102,6 +105,7 @@ def build_spec(
         character_id=character_id,
         player_id=player_id,
         name=name,
+        gender=gender,
         origin=origin,
         vocation=vocation,
         characteristics=stats,
@@ -130,6 +134,7 @@ class D100:
                     character_id=spec.character_id,
                     player_id=spec.player_id,
                     name=spec.name,
+                    gender=spec.gender,
                     origin=spec.origin,
                     vocation=spec.vocation,
                     characteristics=dict(spec.characteristics),

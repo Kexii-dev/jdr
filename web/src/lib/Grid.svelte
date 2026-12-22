@@ -107,7 +107,7 @@
       <circle r={cell * 0.42} class="ring" />
       {#if t.team === "party"}
         <image
-          href={portrait(t.appearance, t.id)}
+          href={portrait(t.appearance, t.id, t.gender)}
           x={-cell * 0.36}
           y={-cell * 0.36}
           width={cell * 0.72}

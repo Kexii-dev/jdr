@@ -78,7 +78,9 @@ def add_story(
     view["journal"] = story.journal()
     if client.role == "player":
         in_combat = rules_for(state).in_combat(state)
-        view["can_speak"] = gm_enabled and bool(view["characters"]) and not in_combat
+        # Au salon, avant l'aventure, le MJ n'a encore rien à raconter.
+        started = story.scene_id is not None or view.get("encounter") is not None
+        view["can_speak"] = gm_enabled and started and bool(view["characters"]) and not in_combat
 
 
 def journal(service: GameService, state: GameState) -> list[str]:

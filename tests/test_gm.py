@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from jdr.config import Settings
 from jdr.core.draft import Draft
+from jdr.core.events import IdentitySet
 from jdr.core.game import GameService
 from jdr.core.store import InMemoryEventStore
 from jdr.gm.events import GmTurnEnded, Narrated, PlayerSpoke, SceneStarted
@@ -352,6 +353,17 @@ def test_salon_parler_au_mj() -> None:
             )
             wait(lambda: "Brann, tu trouves des traces." in story())
         assert "Je cherche des traces." in fake.requests[2]["messages"][0]["content"]
+
+
+def test_le_mj_connait_le_nom_et_le_genre() -> None:
+    service = GameService(InMemoryEventStore())
+    game = setup_game(service)
+    renamed = IdentitySet(character_id="aria", name="Alaric", gender="m", previous_name="Aria")
+    state = service.execute(game, lambda _s, _r: [renamed])
+    story = build_story(state, [s.event for s in service.store.load(game)])
+    assert story.entries[-1].text == "Aria s'appelle désormais Alaric."
+    prompt = GameMaster(FakeClaude(), GmConfig()).turn_prompt(state, story, "players")
+    assert "`aria` : Alaric, un homme, Humain Guerrier" in prompt
 
 
 def wait(ok: Callable[[], bool]) -> None:

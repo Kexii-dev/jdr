@@ -15,6 +15,7 @@ from typing import Any, ClassVar, TypeVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.appearance import Appearance
+from jdr.core.identity import Gender
 
 
 class Event(BaseModel):
@@ -115,6 +116,16 @@ class AppearanceSet(Event):
 
     character_id: str
     appearance: Appearance
+
+
+@register_event("identity_set")
+class IdentitySet(Event):
+    """Un joueur choisit le nom et le genre d'un personnage."""
+
+    character_id: str
+    name: str
+    gender: Gender
+    previous_name: str = Field(description="Nom d'avant, pour le signaler dans le récit")
 
 
 # --- Argent et boutiques (communs à tous les systèmes de règles) ---------------

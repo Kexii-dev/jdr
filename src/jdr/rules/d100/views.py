@@ -5,9 +5,10 @@ Même format que les vues 5e : le téléphone affiche des sections et des action
 
 from typing import Any
 
+from jdr.core.identity import Gender
 from jdr.core.state import GameState
 from jdr.core.zones import zone
-from jdr.i18n import t
+from jdr.i18n import gendered, t
 from jdr.rules.d100.abilities import remaining, talents_of, uses_label
 from jdr.rules.d100.character import Character, InventoryItem
 from jdr.rules.d100.combat.engine import ammo_left, reachable, targets, weapon_of
@@ -29,6 +30,11 @@ def label(kind: str, key: str) -> str:
     return key if text == full else text
 
 
+def gendered_label(kind: str, key: str, gender: Gender | None) -> str:
+    """Nom accordé au genre du personnage (« Inquisitrice », « Rebouteux »)."""
+    return gendered(f"d100.{kind}.{key}", gender)
+
+
 def _look(state: GameState, character_id: str) -> View | None:
     a = state.appearances.get(character_id)
     return a.model_dump() if a else None
@@ -39,6 +45,7 @@ def _token(f: Fighter, state: GameState) -> View:
     pc = system_state(state).characters.get(f.ref) if f.kind == "pc" else None
     return {
         "appearance": _look(state, f.ref) if f.kind == "pc" else None,
+        "gender": pc.gender if pc else None,
         # Vocation du personnage : le plateau 3D choisit sa figurine d'après elle.
         "figure": pc.vocation if pc else None,
         "id": f.fighter_id,
@@ -145,7 +152,7 @@ def _weapon_state(me: Fighter, weapon: str) -> str:
 
 
 def _title(c: Character) -> str:
-    return f"{label('origins', c.origin)}, {label('vocations', c.vocation)}"
+    return f"{label('origins', c.origin)}, {gendered_label('vocations', c.vocation, c.gender)}"
 
 
 def tv_view(state: GameState, log: list[str]) -> View:
@@ -158,9 +165,10 @@ def tv_view(state: GameState, log: list[str]) -> View:
                 "id": c.character_id,
                 "name": c.name,
                 "player_id": c.player_id,
-                "class": label("vocations", c.vocation),
+                "class": gendered_label("vocations", c.vocation, c.gender),
                 "hp": c.wounds,
                 "hp_max": c.wounds_max,
+                "gender": c.gender,
                 "appearance": _look(state, c.character_id),
             }
             for c in sys.characters.values()
@@ -224,7 +232,7 @@ def sheet(c: Character) -> list[View]:
             "fields": [
                 {
                     "label": "Parcours",
-                    "value": label("vocations", c.vocation),
+                    "value": gendered_label("vocations", c.vocation, c.gender),
                     "help": t(
                         "d100.help.origin_vocation",
                         origin=t(f"d100.help.origins.{c.origin}"),
@@ -551,6 +559,7 @@ def player_view(state: GameState, player_id: str) -> View:
             {
                 "id": c.character_id,
                 "name": c.name,
+                "gender": c.gender,
                 "appearance": _look(state, c.character_id),
                 "sections": sheet(c),
                 "inventory": inventory_view(state, c),
@@ -567,7 +576,12 @@ def player_view(state: GameState, player_id: str) -> View:
         "player": {"id": player_id, "name": state.players[player_id].name},
         "characters": characters,
         "claimable": [
-            {"id": c.character_id, "name": c.name, "class": label("vocations", c.vocation)}
+            {
+                "id": c.character_id,
+                "name": c.name,
+                "gender": c.gender,
+                "class": gendered_label("vocations", c.vocation, c.gender),
+            }
             for c in free
         ],
         "encounter": encounter_view(enc, state),

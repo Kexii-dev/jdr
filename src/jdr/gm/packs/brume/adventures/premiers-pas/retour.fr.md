@@ -18,8 +18,8 @@ Saules. Les bourses tintent, la bourgmestre attend les héros.
   donne le même résultat que la défaite, sans les coups en plus.
 - **Après la défaite** (ou la reddition), les bandits prennent tout. Appelle `rob` pour chaque
   personnage, en ne lui laissant que son équipement de départ :
-  - Aria : `keep` = `chain-mail`, `longsword`, `shield` ;
-  - Brann : `keep` = `leather`, `longbow`, `shortsword` ;
+  - `aria` : `keep` = `chain-mail`, `longsword`, `shield` ;
+  - `brann` : `keep` = `leather`, `longbow`, `shortsword` ;
   - raison : « dépouillé par les Loups de Grisfer ».
   Ils perdent toute leur bourse, les potions, les amulettes et tout ce qu'ils ont acheté.
 - **Le réveil** : les personnages se réveillent à l'aube, au bord de la route, couverts de bleus

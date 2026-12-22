@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
+from jdr.core.identity import Gender
 from jdr.rules.d100.combat.model import Injury
 from jdr.rules.d100.rules import DIFFICULTIES, RANK_BONUS, SKILLS, UNTRAINED, clamp
 
@@ -20,6 +21,7 @@ class Character(BaseModel):
     character_id: str
     player_id: str | None
     name: str
+    gender: Gender | None = None
     origin: str
     vocation: str
     characteristics: dict[str, int]

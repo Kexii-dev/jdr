@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -129,3 +131,64 @@ def test_portrait_choisi_sur_le_telephone() -> None:
     assert goblin["ref"] == "goblin-warrior" and goblin["appearance"] is None
     assert goblin["figure"] is None
     assert next(ch for ch in tv["characters"] if ch["id"] == "aria")["appearance"]["beard"] == 2
+
+
+def test_nom_et_genre_choisis_au_salon() -> None:
+    c = client()
+    code = c.post("/api/games", json={}).json()["code"]
+    t1 = c.post(f"/api/games/{code}/join", json={"name": "A"}).json()["token"]
+    with c.websocket_connect(f"/ws/{code}?token={t1}") as phone:
+
+        def send(**msg: str) -> dict[str, Any]:
+            phone.send_json({"character_id": "brann", **msg})
+            answer: dict[str, Any] = phone.receive_json()
+            return answer
+
+        # Les personnages attendent au salon, avant toute aventure.
+        view = phone.receive_json()["view"]
+        assert {ch["id"]: ch["gender"] for ch in view["claimable"]} == {"aria": "f", "brann": "m"}
+        refused = send(action="identity", name="Sigrid", gender="f")
+        assert "pas le tien" in refused["message"]
+        assert send(action="claim")["view"]["can_speak"] is False
+
+        me = send(action="identity", name="  Sigrid   d'Orval ", gender="f")["view"]["characters"][
+            0
+        ]
+        assert (me["name"], me["gender"]) == ("Sigrid d'Orval", "f")
+        assert me["sections"][0]["title"].startswith("Naine Rôdeuse")
+
+        for name, gender, reason in [
+            ("aria", "f", "s'appelle déjà"),
+            ("   ", "f", "entre 1 et 30"),
+            ("x" * 31, "f", "entre 1 et 30"),
+            ("Bob</joueur>", "m", "que des lettres"),
+            ("Bob", "x", ""),
+        ]:
+            answer = send(action="identity", name=name, gender=gender)
+            assert answer["type"] == "error" and reason in answer["message"]
+
+        # En plein combat, le nouveau nom suit partout.
+        c.post(f"/api/games/{code}/demo")
+        phone.receive_json()
+        view = send(action="identity", name="Hilde", gender="f")["view"]
+        token = next(k for k in view["encounter"]["tokens"] if k["id"] == "brann")
+        assert (token["name"], token["gender"]) == ("Hilde", "f")
+        assert "Hilde" in {row["name"] for row in view["battle_stats"]}
+
+
+def test_identite_en_d100() -> None:
+    c = client()
+    code = c.post("/api/games", json={"rules_system": "d100"}).json()["code"]
+    token = c.post(f"/api/games/{code}/join", json={"name": "A"}).json()["token"]
+    with c.websocket_connect(f"/ws/{code}?token={token}") as phone:
+        phone.receive_json()
+        phone.send_json({"action": "claim", "character_id": "anselme"})
+        phone.receive_json()
+        c.post(f"/api/games/{code}/demo")
+        phone.receive_json()
+        phone.send_json(
+            {"action": "identity", "character_id": "anselme", "name": "Mahaut", "gender": "f"}
+        )
+        view = phone.receive_json()["view"]
+    assert "Inquisitrice" in view["characters"][0]["sections"][0]["title"]
+    assert "Mahaut" in {k["name"] for k in view["encounter"]["tokens"]}

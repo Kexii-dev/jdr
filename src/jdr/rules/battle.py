@@ -41,5 +41,6 @@ class Tallies:
         if row := self.rows.get(healer_id):
             row.healed += amount
 
-    def view(self) -> list[dict[str, Any]]:
-        return [asdict(row) for row in self.rows.values()]
+    def view(self, names: dict[str, str]) -> list[dict[str, Any]]:
+        """`names` : noms actuels, un joueur ayant pu renommer son personnage en plein combat."""
+        return [asdict(row) | {"name": names.get(row.id, row.name)} for row in self.rows.values()]

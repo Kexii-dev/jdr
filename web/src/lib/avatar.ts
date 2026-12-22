@@ -3,7 +3,7 @@
 import { createAvatar } from "@dicebear/core";
 import * as lorelei from "@dicebear/lorelei";
 import { schema } from "@dicebear/lorelei";
-import type { Appearance } from "./types";
+import type { Appearance, Gender } from "./types";
 
 const MOUTHS = (schema.properties?.mouth as { items: { enum: string[] } }).items.enum;
 
@@ -23,6 +23,12 @@ export const SKINS = ["f2d3b1", "ecad80", "d08b5b", "ae5d29", "8d5524", "614335"
 export const HAIR_COLORS = ["2c1b18", "4a312c", "a55728", "b58143", "d6b370", "e8e1e1", "c93305", "4b6a88"];
 export const BACKGROUNDS = ["3f7fbf", "5b8c5a", "b5432f", "8a5fbf", "d9a441", "4a4136", "2f6f73", "9b5d73"];
 
+/** Coiffures tirées au hasard selon le genre ; l'éditeur, lui, les propose toutes. */
+const HAIR: Record<Gender, number[]> = {
+  f: [10, 13, 14, 15, 16, 17, 18, 19, 21, 23, 24, 26, 29, 30, 31, 32, 33, 35, 36, 38, 40, 41, 42, 45, 46, 48],
+  m: [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 20, 22, 25, 27, 28, 39, 43, 44, 47],
+};
+
 const pad = (n: number) => `variant${String(n).padStart(2, "0")}`;
 
 /** Petit hachage stable : chaque personnage a un visage par défaut bien à lui. */
@@ -36,11 +42,14 @@ function hash(seed: string): () => number {
   };
 }
 
-export function randomLook(seed: string = Math.random().toString(36)): Appearance {
+export function randomLook(
+  seed: string = Math.random().toString(36),
+  gender?: Gender | null,
+): Appearance {
   const r = hash(seed);
   const pick = (n: number) => 1 + Math.floor(r() * n);
-  const from = (list: string[]) => list[Math.floor(r() * list.length)];
-  return {
+  const from = <T,>(list: T[]) => list[Math.floor(r() * list.length)];
+  const look: Appearance = {
     style: "lorelei",
     head: pick(LIMITS.head),
     hair: pick(LIMITS.hair),
@@ -57,13 +66,30 @@ export function randomLook(seed: string = Math.random().toString(36)): Appearanc
     hair_color: from(HAIR_COLORS),
     background: from(BACKGROUNDS),
   };
+  return gender ? fitLook(look, gender, r) : look;
+}
+
+/** Accorde un portrait au genre : coiffure, barbe et boucles d'oreilles ; le reste ne bouge pas. */
+export function fitLook(look: Appearance, gender: Gender, r: () => number = Math.random): Appearance {
+  const hair = HAIR[gender];
+  const pick = (n: number) => 1 + Math.floor(r() * n);
+  return {
+    ...look,
+    hair: hair[Math.floor(r() * hair.length)],
+    beard: gender === "m" && r() < 0.5 ? pick(LIMITS.beard) : 0,
+    earrings: r() < (gender === "f" ? 0.5 : 0.1) ? pick(LIMITS.earrings) : 0,
+  };
 }
 
 const cache = new Map<string, string>();
 
 /** Image (data URI SVG) du portrait ; sans choix du joueur, un visage tiré du nom. */
-export function portrait(look: Appearance | null | undefined, seed: string): string {
-  const a = look ?? randomLook(seed);
+export function portrait(
+  look: Appearance | null | undefined,
+  seed: string,
+  gender?: Gender | null,
+): string {
+  const a = look ?? randomLook(seed, gender);
   const key = JSON.stringify(a);
   const hit = cache.get(key);
   if (hit) return hit;

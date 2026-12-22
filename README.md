@@ -51,6 +51,10 @@ le rôle du MJ.
   la ligne sur le téléphone.
 - **Guide du débutant** : six écrans affichés à la première connexion, puis
   via le bouton « ? ».
+- **Personnalisation** : les prétirés existent dès l'ouverture du salon ; en
+  prenant le sien, chaque joueur choisit femme ou homme, un nom (ou un nom
+  proposé) et un visage, modifiables ensuite depuis la fiche (événement
+  `identity_set`). Classe, espèce et récit du MJ s'accordent au genre.
 - **Portraits** : chaque joueur compose le portrait de son personnage
   (DiceBear, style Lorelei, CC0). Le serveur ne garde que les choix
   (événement `appearance_set`, validé par `jdr.core.appearance`).
