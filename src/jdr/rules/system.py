@@ -161,6 +161,14 @@ class RuleSystem(ABC):
     ) -> None:
         """Action de jeu envoyée par un téléphone (déplacement, attaque…)."""
 
+    def blocked(self, state: GameState) -> bool:
+        """Le combat attend-il un personnage qui ne peut plus jouer ?"""
+        return False
+
+    def unblock(self, service: GameService, game_id: str, monster_ai: MonsterTurn | None) -> None:
+        """Relance un combat bloqué ; sans effet sur un combat normal."""
+        return None
+
     def start_demo(
         self, service: GameService, game_id: str, monster_ai: MonsterTurn | None
     ) -> None:

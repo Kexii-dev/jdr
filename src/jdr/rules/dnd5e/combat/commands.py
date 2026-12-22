@@ -22,6 +22,7 @@ from jdr.rules.dnd5e.combat.engine import (
     profiles,
     resolve_attack,
     start_turn,
+    stuck,
 )
 from jdr.rules.dnd5e.combat.events import (
     ActionTaken,
@@ -73,7 +74,11 @@ class Combat:
 
     def _run(self, game_id: str, body: Callable[[Draft], None]) -> Encounter:
         def decide(state: GameState, roller: Roller) -> list[Event]:
-            body(Draft(state, roller))
+            draft = Draft(state, roller)
+            body(draft)
+            if stuck(encounter(draft.state)):
+                # Tombé pendant son propre tour (attaque d'opportunité) : au suivant.
+                advance(draft, self.monster_ai)
             return []
 
         state = self.service.execute(game_id, decide)
@@ -284,6 +289,11 @@ class Combat:
             advance(draft, self.monster_ai)
 
         return self._run(game_id, body)
+
+    def unblock(self, game_id: str) -> None:
+        """Relance un combat enregistré alors que le combattant actif était déjà à terre."""
+        if stuck(self.encounter(game_id)):
+            self._run(game_id, lambda _: None)
 
 
 __all__ = ["Combat", "CombatantSpec", "MapSpec", "distance"]
