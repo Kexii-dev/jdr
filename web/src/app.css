@@ -179,6 +179,15 @@ input {
 .home .extension.on { border-style: solid; border-color: var(--accent); background: var(--panel); }
 .home .extension input { position: absolute; opacity: 0; }
 
+.battle-stats { margin: 0 0 1rem; }
+.battle-stats h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+.battle-stats table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.battle-stats th { color: var(--muted); font-weight: normal; font-size: 0.8rem; }
+.battle-stats th, .battle-stats td { padding: 0.35em 0 0.35em 0.4em; text-align: right; border-bottom: 1px solid #2c2620; }
+.battle-stats th:first-child { padding-left: 0; text-align: left; color: var(--text); font-size: 0.9rem; overflow-wrap: anywhere; }
+.battle-stats tr.enemies th:first-child { color: var(--muted); font-style: italic; }
+.phone .battle-stats { margin: 1rem 0; }
+
 /* Univers grimdark (d100) : cendre et sang. */
 [data-system="d100"] {
   --bg: #111111;

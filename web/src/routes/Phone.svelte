@@ -2,6 +2,7 @@
   import Avatar from "../lib/Avatar.svelte";
   import AvatarEditor from "../lib/AvatarEditor.svelte";
   import { randomLook } from "../lib/avatar";
+  import BattleStats from "../lib/BattleStats.svelte";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
   import Progress from "../lib/Progress.svelte";
@@ -290,6 +291,7 @@
                 </p>
               {/if}
             {/each}
+            <BattleStats stats={view.battle_stats} title="Statistiques du combat" />
           </div>
         {:else}
           {#if view.characters[0].shop}
@@ -385,6 +387,12 @@
           {/each}
         {/if}
       {:else if tab === "journal"}
+        {#if view.encounter}
+          <BattleStats
+            stats={view.battle_stats}
+            title={fighting ? "Statistiques du combat" : "Bilan du dernier combat"}
+          />
+        {/if}
         {#if view.journal.adventure}
           <JournalView journal={view.journal} open />
         {:else}

@@ -55,6 +55,18 @@ export interface EncounterView {
   winner: "party" | "enemies" | null;
 }
 
+/** Bilan d'un combattant sur la dernière rencontre (voir jdr/rules/battle.py). */
+export interface BattleStat {
+  id: string;
+  name: string;
+  team: "party" | "enemies";
+  attacks: number;
+  hits: number;
+  dealt: number;
+  taken: number;
+  healed: number;
+}
+
 export interface StoryEntry {
   kind: "gm" | "whisper" | "player" | "roll" | "info" | "scene";
   text: string;
@@ -101,6 +113,7 @@ export interface TvView {
     appearance: Appearance | null;
   }[];
   encounter: EncounterView | null;
+  battle_stats: BattleStat[];
   log: string[];
   story: StoryEntry[];
   gm: GmStatus;
@@ -213,6 +226,7 @@ export interface PlayerView {
   extensions?: string[];
   player: { id: string; name: string };
   characters: CharacterView[];
+  battle_stats: BattleStat[];
   claimable: { id: string; name: string; class: string }[];
   encounter: EncounterView | null;
   story: StoryEntry[];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
+  import BattleStats from "../lib/BattleStats.svelte";
   import MapView from "../lib/MapView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
@@ -299,6 +300,9 @@
     </section>
 
     <section class="log">
+      {#if enc && view}
+        <BattleStats stats={view.battle_stats} title={enc.winner ? "Bilan du dernier combat" : "Statistiques du combat"} />
+      {/if}
       {#if (!enc || enc.winner) && view?.journal.adventure}
         <h2>Journal de campagne</h2>
         <div class="lines">
