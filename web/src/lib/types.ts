@@ -71,6 +71,16 @@ export interface BattleStat {
   healed: number;
 }
 
+/** Dé décisif à faire rouler ; `id` croît au fil de la partie, comme celui des coups. */
+export interface Roll {
+  id: number;
+  sides: 20 | 100;
+  value: number;
+  text: string;
+  /** null : le MJ juge du résultat. */
+  ok: boolean | null;
+}
+
 /** Issue d'un coup ou d'un soin ; `id` croît au fil de la partie. */
 export interface BattleResult {
   id: number;
@@ -127,6 +137,7 @@ export interface TvView {
   }[];
   encounter: EncounterView | null;
   battle_stats: BattleStat[];
+  rolls: Roll[];
   log: string[];
   story: StoryEntry[];
   gm: GmStatus;
@@ -245,6 +256,7 @@ export interface PlayerView {
   battle_stats: BattleStat[];
   claimable: { id: string; name: string; class: string; gender?: Gender | null }[];
   battle_results: BattleResult[];
+  rolls: Roll[];
   encounter: EncounterView | null;
   story: StoryEntry[];
   gm: GmStatus;
