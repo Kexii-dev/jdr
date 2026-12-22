@@ -38,11 +38,13 @@ class Hub:
         events = [s.event for s in service.store.load(game_id)]
         log = journal(service, state)
         story = build_story(state, events)
+        stats = rules_for(state).battle_stats(state, events)
         busy = game_id in self.gm_busy
         for client in list(self.rooms.get(game_id, ())):
             try:
                 view = view_for(client, state, log)
                 add_story(view, client, state, story, busy, self.gm_enabled)
+                view["view"]["battle_stats"] = stats
                 await client.ws.send_json(view)
             except Exception:  # connexion fermée entre-temps
                 self.remove(game_id, client)

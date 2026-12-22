@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
+  import BattleStats from "../lib/BattleStats.svelte";
   import MapView from "../lib/MapView.svelte";
   import Story from "../lib/Story.svelte";
   import { connect } from "../lib/socket";
@@ -262,7 +263,7 @@
             <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
           </div>
         {/if}
-        <div class="scene"><Story entries={view.story} busy={view.gm.busy} big /></div>
+        <div class="scene"><Story entries={view.story} busy={view.gm.busy} big newestFirst /></div>
       {:else if enc}
         <div class="status">
           <strong>{enc.winner === "party" ? "Victoire du groupe !" : "Le groupe est vaincu."}</strong>
@@ -299,6 +300,9 @@
     </section>
 
     <section class="log">
+      {#if enc && view}
+        <BattleStats stats={view.battle_stats} title={enc.winner ? "Bilan du dernier combat" : "Statistiques du combat"} />
+      {/if}
       {#if (!enc || enc.winner) && view?.journal.adventure}
         <h2>Journal de campagne</h2>
         <div class="lines">

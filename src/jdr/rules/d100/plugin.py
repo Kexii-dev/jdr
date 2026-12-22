@@ -10,10 +10,16 @@ from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
 from jdr.core.grid import Decor, MapSpec, place
 from jdr.core.state import GameState
+from jdr.rules.battle import Tallies
 from jdr.rules.d100.abilities import TALENTS
 from jdr.rules.d100.combat import reducers as _reducers  # noqa: F401
 from jdr.rules.d100.combat.commands import Combat, FighterSpec
-from jdr.rules.d100.combat.events import EncounterEnded, EncounterStarted, FighterDown
+from jdr.rules.d100.combat.events import (
+    AttackResolved,
+    EncounterEnded,
+    EncounterStarted,
+    FighterDown,
+)
 from jdr.rules.d100.combat.narration import narrate
 from jdr.rules.d100.commands import D100
 from jdr.rules.d100.data import catalog
@@ -282,6 +288,27 @@ class D100System(RuleSystem):
             if line := narrate(enc, stored.event):
                 lines.append(line)
         return lines
+
+    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+        if system_state(state).encounter is None:
+            return []
+        tallies = Tallies([])
+        over = True
+        for event in events:
+            match event:
+                case EncounterStarted():
+                    tallies = Tallies([(f.fighter_id, f.name, f.team) for f in event.fighters])
+                    over = False
+                case EncounterEnded():
+                    over = True
+                case _ if over:
+                    continue
+                case AttackResolved():
+                    tallies.attack(event.attacker_id, event.hit)
+                    tallies.damage(event.attacker_id, event.target_id, event.damage)
+                case Healed():
+                    tallies.heal(event.by_id, event.amount)
+        return tallies.view()
 
     def story_line(
         self, state: GameState, event: Event, in_scene: bool

@@ -2,6 +2,7 @@
   import Avatar from "../lib/Avatar.svelte";
   import AvatarEditor from "../lib/AvatarEditor.svelte";
   import { randomLook } from "../lib/avatar";
+  import BattleStats from "../lib/BattleStats.svelte";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
   import Progress from "../lib/Progress.svelte";
@@ -35,6 +36,14 @@
   let tutorial = $state(false);
   let help = $state<Field | null>(null);
   let editing = $state(false);
+
+  // Boutique : une fenêtre à part, ouverte pour un personnage et fermée par le joueur,
+  // par le MJ ou par le début d'un combat (la vue n'a alors plus de boutique).
+  let shopFor = $state("");
+  let shopper = $derived(view?.characters.find((c) => c.id === shopFor && c.shop) ?? null);
+  $effect(() => {
+    if (shopFor && view && !shopper) shopFor = "";
+  });
 
   function showTutorialOnce() {
     if (!localStorage.getItem("jdr:tuto")) tutorial = true;
@@ -282,10 +291,11 @@
                 </p>
               {/if}
             {/each}
+            <BattleStats stats={view.battle_stats} title="Statistiques du combat" />
           </div>
         {:else}
           {#if view.characters[0].shop}
-            <button class="shop-banner" onclick={() => (tab = "fiche")}>
+            <button class="shop-banner" onclick={() => (shopFor = view?.characters[0].id ?? "")}>
               🛒 {view.characters[0].shop.name} : voir la boutique
             </button>
           {/if}
@@ -340,11 +350,9 @@
                 </dl>
               </section>
               {#if i === 0 && sheet.shop}
-                <Shop
-                  shop={sheet.shop}
-                  purse={sheet.purse ?? ""}
-                  onDeal={(action, item) => send(sheet, action, { item })}
-                />
+                <button class="shop-banner" onclick={() => (shopFor = sheet.id)}>
+                  🛒 {sheet.shop.name} : voir la boutique
+                </button>
               {/if}
               {#if i === 0 && sheet.inventory}
                 <Inventory
@@ -379,6 +387,12 @@
           {/each}
         {/if}
       {:else if tab === "journal"}
+        {#if view.encounter}
+          <BattleStats
+            stats={view.battle_stats}
+            title={fighting ? "Statistiques du combat" : "Bilan du dernier combat"}
+          />
+        {/if}
         {#if view.journal.adventure}
           <JournalView journal={view.journal} open />
         {:else}
@@ -419,6 +433,15 @@
       </form>
     {/if}
 
+    {#if shopper?.shop}
+      <Shop
+        shop={shopper.shop}
+        purse={shopper.purse ?? ""}
+        {error}
+        onDeal={(action, item) => send(shopper, action, { item })}
+        onClose={() => (shopFor = "")}
+      />
+    {/if}
     {#if help}
       <div class="sheet-help" role="dialog" aria-modal="true" aria-label={help.label}>
         <button class="backdrop" aria-label="Fermer" onclick={() => (help = null)}></button>

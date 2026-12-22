@@ -75,6 +75,10 @@ class RuleSystem(ABC):
     def battle_log(self, service: GameService, state: GameState) -> list[str]:
         """Narration de la dernière rencontre, pour la TV."""
 
+    def battle_stats(self, state: GameState, events: list[Event]) -> list[dict[str, Any]]:
+        """Bilan par combattant de la dernière rencontre (voir `jdr.rules.battle`)."""
+        return []
+
     @abstractmethod
     def story_line(
         self, state: GameState, event: Event, in_scene: bool
