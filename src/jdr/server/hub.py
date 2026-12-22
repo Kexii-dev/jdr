@@ -81,6 +81,8 @@ def add_story(
         in_combat = rules_for(state).in_combat(state)
         # Au salon, avant l'aventure, le MJ n'a encore rien à raconter.
         started = story.scene_id is not None or view.get("encounter") is not None
+        view["can_create"] = not in_combat
+        view["can_release"] = not in_combat and story.scene_id is None
         view["can_speak"] = gm_enabled and started and bool(view["characters"]) and not in_combat
 
 

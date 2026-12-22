@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jdr.core.events import Event
 from jdr.core.game import CommandError, GameService
-from jdr.core.grid import place
+from jdr.core.grid import party_cells, place
 from jdr.core.state import GameState
 from jdr.rules.battle import Tallies
+from jdr.rules.creation import CreationForm, HeroDraft, in_play, is_created
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec
 from jdr.rules.dnd5e.combat.ai import monster_turn
 from jdr.rules.dnd5e.combat.events import (
@@ -23,8 +24,11 @@ from jdr.rules.dnd5e.combat.events import (
 from jdr.rules.dnd5e.combat.narration import narrate
 from jdr.rules.dnd5e.combat.reducers import encounter
 from jdr.rules.dnd5e.commands import Dnd5e
+from jdr.rules.dnd5e.creation import create_hero, creation_form
 from jdr.rules.dnd5e.data import MonsterData, label, srd
 from jdr.rules.dnd5e.events import (
+    CharacterCreated,
+    CharacterReleased,
     CheckMade,
     Healed,
     ItemGiven,
@@ -321,17 +325,19 @@ class Dnd5eTools:
             raise CommandError(f"Carte inconnue. Cartes de la scène : {maps}.")
         data = srd()
         state = self.ctx.service.load(self.game_id)
-        party = [c for c in system_state(state).characters.values() if c.hp > 0]
+        party = [c for c in in_play(system_state(state).characters.values()) if c.hp > 0]
         if not party:
             raise CommandError("Aucun personnage en état de combattre.")
-        if len(party) > len(battle.party_spawns):
-            raise CommandError("Trop de personnages pour cette carte.")
+        try:
+            starts = party_cells(battle.party_spawns, len(party), battle.spec, battle.enemy_spawns)
+        except ValueError as e:
+            raise CommandError(str(e)) from e
         total = sum(g.count for g in args.monsters)
         if total > len(battle.enemy_spawns):
             raise CommandError(f"Au plus {len(battle.enemy_spawns)} monstres sur cette carte.")
         specs = [
             CombatantSpec(combatant_id=c.character_id, character_id=c.character_id, pos=pos)
-            for c, pos in zip(party, battle.party_spawns, strict=False)
+            for c, pos in zip(party, starts, strict=True)
         ]
         foes: list[tuple[MonsterData, str]] = []
         for group in args.monsters:
@@ -488,7 +494,9 @@ class Dnd5eSystem(RuleSystem):
                 if event.dc is not None:
                     text += f" (DD {event.dc}, {'réussite' if event.success else 'échec'})"
                 return "roll", text
-            case ItemGiven() if in_scene:
+            case CharacterCreated() if in_scene and event.player_id is not None:
+                return "info", f"{event.name} rejoint l'aventure."
+            case ItemGiven() if in_scene and not event.starting:
                 qty = f" x{event.quantity}" if event.quantity > 1 else ""
                 item = label("items", event.item_id)
                 return "info", f"{name(event.character_id)} reçoit : {item}{qty}"
@@ -530,6 +538,17 @@ class Dnd5eSystem(RuleSystem):
 
     def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
         Dnd5e(service).claim(game_id, character_id, player_id)
+
+    def creation_form(self) -> CreationForm:
+        return creation_form()
+
+    def create_hero(
+        self, service: GameService, game_id: str, player_id: str, draft: HeroDraft
+    ) -> None:
+        create_hero(service, game_id, player_id, draft)
+
+    def release_events(self, character_id: str) -> list[Event]:
+        return [CharacterReleased(character_id=character_id, removed=is_created(character_id))]
 
     def player_action(
         self,
@@ -612,7 +631,7 @@ class Dnd5eSystem(RuleSystem):
     def gm_state(self, state: GameState) -> list[str]:
         sys = system_state(state)
         parts: list[str] = []
-        for c in sys.characters.values():
+        for c in in_play(sys.characters.values()):
             player = state.players.get(c.player_id or "")
             items = ", ".join(
                 f"{label('items', i.item_id)} [{i.item_id}]" + (" (équipé)" if i.equipped else "")

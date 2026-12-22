@@ -29,6 +29,7 @@ class ItemGiven(Event):
     character_id: str
     item_id: str
     quantity: int = 1
+    starting: bool = Field(default=False, description="Équipement de départ, tu dans le récit")
 
 
 @register_event("dnd5e.item_removed")
@@ -63,6 +64,14 @@ class CheckMade(Event):
     dc: int | None = None
     success: bool | None = None
     natural: int = Field(description="Le d20 retenu")
+
+
+@register_event("dnd5e.character_released")
+class CharacterReleased(Event):
+    """Un joueur rend son personnage : un prétiré redevient libre, un personnage créé s'efface."""
+
+    character_id: str
+    removed: bool
 
 
 @register_event("dnd5e.character_claimed")

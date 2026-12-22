@@ -264,3 +264,7 @@ input {
 [data-system="d100"][data-ext~="steampunk"] h1, [data-system="d100"][data-ext~="steampunk"] h2 { color: #d99257; }
 /* L'accueil prend les couleurs du choix, sans dessiner de fond autour du formulaire. */
 main.home[data-system] { background: none; }
+.phone .card.create { border: 2px solid #fff6; }
+.phone .card .plus { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; background: #0002; opacity: 1; flex: none; }
+.phone .confirm { background: var(--panel); border-radius: 10px; padding: 0.8rem 1rem; margin: 0.6rem 0; }
+.phone .confirm p { margin: 0; }

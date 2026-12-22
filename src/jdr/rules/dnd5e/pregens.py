@@ -1,6 +1,7 @@
 """Personnages prétirés et rencontre d'exemple (démos et premier test au salon)."""
 
 from jdr.ext import pregen_kit
+from jdr.rules.creation import STARTING_PURSE, in_play
 from jdr.rules.dnd5e.combat import Combat, CombatantSpec, MapSpec
 from jdr.rules.dnd5e.combat.model import Encounter
 from jdr.rules.dnd5e.commands import CharacterSpec, Dnd5e
@@ -54,7 +55,7 @@ def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None
             if item != "shortsword":
                 rules.equip(game_id, spec.character_id, item)
         rules.give_item(game_id, spec.character_id, STARTING_POTION)
-        give_money(rules.service, game_id, spec.character_id, STARTING_MONEY, "bourse de départ")
+        give_money(rules.service, game_id, spec.character_id, STARTING_MONEY, STARTING_PURSE)
         give, equip = pregen_kit(rules.service.load(game_id), "dnd5e", spec.character_id)
         for item, qty in give:
             rules.give_item(game_id, spec.character_id, item, qty)
@@ -63,12 +64,17 @@ def create_pregens(rules: Dnd5e, game_id: str, owner: str | None = None) -> None
 
 
 def start_ambush(combat: Combat, game_id: str) -> Encounter:
+    state = combat.service.load(game_id)
+    party = [c for c in in_play(system_state(state).characters.values()) if c.hp > 0]
+    starts = [(2, 4), (1, 5), (1, 3), (2, 6), (0, 4), (0, 6)]
     return combat.start(
         game_id,
         AMBUSH_MAP,
         [
-            CombatantSpec(combatant_id="aria", character_id="aria", pos=(2, 4)),
-            CombatantSpec(combatant_id="brann", character_id="brann", pos=(1, 5)),
+            *(
+                CombatantSpec(combatant_id=c.character_id, character_id=c.character_id, pos=pos)
+                for c, pos in zip(party, starts, strict=False)
+            ),
             CombatantSpec(
                 combatant_id="g1", monster_id="goblin-warrior", name="Gobelin 1", pos=(9, 3)
             ),

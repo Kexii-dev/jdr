@@ -12,6 +12,7 @@ from jdr.rules.dnd5e.events import (
     AbilityUsed,
     CharacterClaimed,
     CharacterCreated,
+    CharacterReleased,
     CheckMade,
     Healed,
     ItemEquipped,
@@ -175,6 +176,16 @@ def _check(event: CheckMade, state: GameState) -> GameState:
 def _claimed(event: CharacterClaimed, state: GameState) -> GameState:
     c = _character(state, event.character_id)
     return _with_character(state, c.model_copy(update={"player_id": event.player_id}))
+
+
+@reducer(CharacterReleased)
+def _released(event: CharacterReleased, state: GameState) -> GameState:
+    if not event.removed:
+        c = _character(state, event.character_id)
+        return _with_character(state, c.model_copy(update={"player_id": None}))
+    sys = system_state(state)
+    characters = {k: c for k, c in sys.characters.items() if k != event.character_id}
+    return state.model_copy(update={"system": sys.model_copy(update={"characters": characters})})
 
 
 @reducer(XpGained)

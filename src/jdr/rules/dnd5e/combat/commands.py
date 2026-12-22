@@ -233,7 +233,9 @@ class Combat:
             if not usable:
                 raise CommandError("Aucune arme équipée ne peut atteindre cette cible.")
             # Au contact, l'arme de corps à corps d'abord : tirer y donne un désavantage.
-            usable.sort(key=lambda p: p.kind != "melee")
+            # De loin, un tir ou un sort plutôt qu'une arme lancée.
+            close = c.feet_to(target) <= FEET_PER_CELL
+            usable.sort(key=lambda p: (p.kind == "melee") != close)
             draft.emit(ActionTaken(combatant_id=combatant_id, action="attack"))
             resolve_attack(draft, combatant_id, target_id, usable[0])
 

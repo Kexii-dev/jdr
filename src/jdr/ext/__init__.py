@@ -85,9 +85,12 @@ def merged_data(system_id: str) -> list[dict[str, Any]]:
 
 
 def pregen_kit(
-    state: GameState, system_id: str, character_id: str
+    state: GameState, system_id: str, key: str
 ) -> tuple[list[tuple[str, int]], list[str]]:
-    """Équipement que les extensions cochées ajoutent à un prétiré : (objets, à équiper).
+    """Équipement que les extensions cochées ajoutent au départ : (objets, à équiper).
+
+    `key` est l'identifiant d'un prétiré, ou la classe (5e) ou vocation (d100) d'un
+    personnage créé par un joueur.
 
     Les données d'une extension le décrivent sous `pregen_kits` :
     `{"edda": {"give": [["musket", 1], ["shot", 10]], "equip": ["musket"]}}`.
@@ -97,7 +100,7 @@ def pregen_kit(
     for ext in for_system(system_id):
         if not active(state, ext.extension_id):
             continue
-        kit = ext.data(system_id).get("pregen_kits", {}).get(character_id, {})
+        kit = ext.data(system_id).get("pregen_kits", {}).get(key, {})
         give += [(item, int(qty)) for item, qty in kit.get("give", [])]
         equip += list(kit.get("equip", []))
     return give, equip

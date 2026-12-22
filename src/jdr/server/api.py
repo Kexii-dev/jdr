@@ -20,6 +20,7 @@ from jdr.gm.events import PlayerSpoke, SceneStarted
 from jdr.gm.scenes import DEFAULT_ADVENTURE, adventures
 from jdr.gm.story import build_story
 from jdr.rules import trade
+from jdr.rules.creation import MAX_PARTY, HeroDraft
 from jdr.rules.system import MonsterTurn, rule_systems, rules_for
 from jdr.server.desk import GmDesk
 from jdr.server.hub import Client, Hub, journal
@@ -83,6 +84,18 @@ def get_game(code: str, service: Service) -> dict[str, Any]:
         "system": system.system_id,
         "extensions": list(state.extensions),
     }
+
+
+@router.get("/api/systems/{system_id}/creation")
+def creation(system_id: str) -> dict[str, Any]:
+    """Les choix offerts à qui crée son personnage avec ces règles."""
+    system = rule_systems().get(system_id)
+    if system is None:
+        raise HTTPException(404, "Système de règles inconnu.")
+    try:
+        return system.creation_form().model_dump(mode="json")
+    except CommandError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/api/systems")
@@ -250,18 +263,56 @@ class Identity(BaseModel):
         return clean_name(name)
 
 
+def _name_is_free(state: GameState, name: str, but: str | None = None) -> None:
+    for other in rules_for(state).characters(state):
+        if other.character_id != but and other.name.casefold() == name.casefold():
+            raise CommandError(f"Un autre personnage s'appelle déjà {other.name}.")
+
+
+def _first_problem(exc: ValidationError) -> str:
+    return str(exc.errors()[0]["msg"]).removeprefix("Value error, ")
+
+
+def create_hero(service: GameService, code: str, player_id: str, raw: Any) -> None:
+    """Un joueur crée son propre personnage."""
+    try:
+        draft = HeroDraft.model_validate(raw)
+    except ValidationError as exc:
+        raise CommandError(_first_problem(exc)) from exc
+    state = service.load(code)
+    system = rules_for(state)
+    if system.in_combat(state):
+        raise CommandError("Attends la fin du combat pour créer un personnage.")
+    if sum(c.player_id is not None for c in system.characters(state)) >= MAX_PARTY:
+        raise CommandError(f"Le groupe est complet ({MAX_PARTY} personnages).")
+    _name_is_free(state, draft.name)
+    system.create_hero(service, code, player_id, draft)
+
+
+def started(service: GameService, code: str) -> bool:
+    """L'aventure (ou un combat) a-t-elle commencé ?"""
+    state = service.load(code)
+    events = [s.event for s in service.store.load(code)]
+    return rules_for(state).in_combat(state) or build_story(state, events).scene_id is not None
+
+
+def release(service: GameService, code: str, cid: str) -> None:
+    """Au salon, un joueur rend son personnage pour en prendre ou en créer un autre."""
+    if started(service, code):
+        raise CommandError("L'aventure a commencé : on ne change plus de personnage.")
+    service.execute(code, lambda state, _: rules_for(state).release_events(cid))
+
+
 def set_identity(service: GameService, code: str, cid: str, name: str, gender: str) -> None:
     """Un joueur choisit le nom et le genre de son personnage."""
     try:
         chosen = Identity.model_validate({"name": name, "gender": gender})
     except ValidationError as exc:
-        raise CommandError(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc
+        raise CommandError(_first_problem(exc)) from exc
 
     def decide(state: GameState, _: Roller) -> list[Event]:
         system = rules_for(state)
-        for other in system.characters(state):
-            if other.character_id != cid and other.name.casefold() == chosen.name.casefold():
-                raise CommandError(f"Un autre personnage s'appelle déjà {other.name}.")
+        _name_is_free(state, chosen.name, cid)
         previous = system.character(state, cid).name
         return [
             IdentitySet(
@@ -289,7 +340,13 @@ def run_player_command(
     if action == "claim":
         system.claim(service, code, cid, player_id)
         return
+    if action == "create":
+        create_hero(service, code, player_id, msg.get("hero"))
+        return
     _owns(service, code, player_id, cid)
+    if action == "release":
+        release(service, code, cid)
+        return
     if action == "say":
         say(service, code, player_id, cid, str(msg.get("text", "")))
         return

@@ -250,4 +250,46 @@ export interface PlayerView {
   gm: GmStatus;
   journal: Journal;
   can_speak: boolean;
+  /** Peut-on créer un personnage maintenant (hors combat) ? */
+  can_create?: boolean;
+  /** Peut-on rendre le sien (au salon, avant l'aventure) ? */
+  can_release?: boolean;
+}
+
+// --- Création libre d'un personnage (voir jdr/rules/creation.py) ---
+
+export interface CreationOption {
+  id: string;
+  labels: Record<Gender, string>;
+  detail: string;
+  help: string;
+  /** Compétences données d'office. */
+  grants: string[];
+  picks: { title: string; count: number; options: string[] } | null;
+  bonuses: Record<string, number>[];
+  suggested: { choices: Record<string, string>; stats: Record<string, number> };
+}
+
+export interface CreationForm {
+  steps: { key: string; title: string; hint: string; options: CreationOption[] }[];
+  stats: {
+    hint: string;
+    rows: { id: string; label: string; help: string }[];
+    step: number;
+    /** Points que coûte chaque valeur permise. */
+    costs: Record<number, number>;
+    budget: number;
+    notes: Record<number, string>;
+  };
+  skills: Record<string, { label: string; help: string }>;
+}
+
+export interface HeroDraft {
+  name: string;
+  gender: Gender;
+  appearance: Appearance;
+  choices: Record<string, string>;
+  stats: Record<string, number>;
+  bonus: Record<string, number>;
+  skills: Record<string, string[]>;
 }

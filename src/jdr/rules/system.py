@@ -20,6 +20,7 @@ from jdr.core.game import CommandError, GameService
 from jdr.core.identity import Gender
 from jdr.core.state import GameState
 from jdr.rules.battle import Tallies
+from jdr.rules.creation import CreationForm, HeroDraft
 
 if TYPE_CHECKING:
     from jdr.gm.scenes import Scene
@@ -105,6 +106,20 @@ class RuleSystem(ABC):
     @abstractmethod
     def claim(self, service: GameService, game_id: str, character_id: str, player_id: str) -> None:
         """Un joueur prend un personnage libre."""
+
+    def creation_form(self) -> CreationForm:
+        """Les choix offerts à un joueur qui crée son personnage."""
+        raise CommandError("Pas de création libre avec ce système.")
+
+    def create_hero(
+        self, service: GameService, game_id: str, player_id: str, draft: HeroDraft
+    ) -> None:
+        """Crée le personnage d'un joueur, équipé, à partir de ses choix."""
+        raise CommandError("Pas de création libre avec ce système.")
+
+    def release_events(self, character_id: str) -> list[Event]:
+        """Le joueur rend son personnage : libre s'il est prétiré, effacé s'il l'a créé."""
+        raise CommandError("On ne peut pas rendre son personnage avec ce système.")
 
     @abstractmethod
     def player_action(

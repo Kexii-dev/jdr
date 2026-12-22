@@ -27,10 +27,15 @@ def next_threshold(level: int) -> int | None:
     return XP_THRESHOLDS[level] if level < MAX_LEVEL else None
 
 
+def toughness(species_id: str) -> int:
+    """Ténacité naine : 1 PV de plus par niveau."""
+    return 1 if species_id == "dwarf" else 0
+
+
 def hp_per_level(c: Character) -> int:
     """PV gagnés à chaque niveau : moyenne du dé de vie (arrondie au-dessus) + Con."""
     die = srd().classes[c.class_id].hit_die
-    return max(1, die // 2 + 1 + c.mod("con"))
+    return max(1, die // 2 + 1 + c.mod("con")) + toughness(c.species_id)
 
 
 def xp_events(c: Character, amount: int, reason: str) -> list[Event]:

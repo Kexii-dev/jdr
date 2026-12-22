@@ -1,6 +1,7 @@
 <script lang="ts">
   import Avatar from "../lib/Avatar.svelte";
   import BattleStats from "../lib/BattleStats.svelte";
+  import CharacterCreator from "../lib/CharacterCreator.svelte";
   import CharacterEditor from "../lib/CharacterEditor.svelte";
   import Grid from "../lib/Grid.svelte";
   import Inventory from "../lib/Inventory.svelte";
@@ -19,6 +20,7 @@
     Field,
     Gender,
     HealSource,
+    HeroDraft,
     PlayerView,
   } from "../lib/types";
 
@@ -177,6 +179,34 @@
     editing = id;
     fresh = true;
   }
+  // Création libre : la fenêtre se ferme quand le nouveau personnage apparaît dans la vue.
+  let creating = $state(false);
+  let awaiting = $state<string | null>(null);
+  function openCreator() {
+    error = "";
+    awaiting = null;
+    creating = true;
+  }
+  function createHero(hero: HeroDraft) {
+    error = "";
+    awaiting = hero.name.replace(/\s+/g, " ");
+    live?.send({ action: "create", hero });
+  }
+  $effect(() => {
+    if (!awaiting) return;
+    if (error) awaiting = null;
+    else if (view?.characters.some((c) => c.name === awaiting)) {
+      awaiting = null;
+      creating = false;
+    }
+  });
+  let releasing = $state("");
+  function release(c: CharacterView) {
+    releasing = "";
+    tab = "jeu";
+    send(c, "release");
+  }
+
   function customize(c: CharacterView) {
     error = "";
     editing = c.id;
@@ -268,17 +298,34 @@
             />
           {/key}
         </article>
+      {:else if creating}
+        <article>
+          <CharacterCreator
+            system={view.system ?? "dnd5e"}
+            {error}
+            busy={!!awaiting}
+            onCreate={createHero}
+            onCancel={() => { creating = false; error = ""; }}
+          />
+        </article>
       {:else if tab === "jeu"}
         {#if view.characters.length === 0}
+          {#if view.can_create}
+            <h2>Ton personnage</h2>
+            <button class="card create" onclick={openCreator}>
+              <span class="plus" aria-hidden="true">✦</span>
+              <span class="txt"><strong>Créer le mien</strong><span>Tu choisis tout, étape par étape</span></span>
+            </button>
+          {/if}
           {#if view.claimable.length}
-            <h2>Choisis ton personnage</h2>
+            <h3>Ou prends un personnage prêt à jouer</h3>
             {#each view.claimable as c (c.id)}
               <button class="card" onclick={() => claim(c.id)}>
                 <Avatar look={null} seed={c.id} gender={c.gender} size={52} />
                 <span class="txt"><strong>{c.name}</strong><span>{c.class}</span></span>
               </button>
             {/each}
-          {:else}
+          {:else if !view.can_create}
             <p class="muted center">Le maître du jeu n'a pas encore préparé de personnages.</p>
           {/if}
         {:else if fighting && view.encounter}
@@ -438,6 +485,22 @@
               {/if}
             {/each}
           </article>
+        {#if view.can_release}
+          {#if releasing === sheet.id}
+            <div class="confirm">
+              <p>Rendre {sheet.name} ? Un personnage que tu as créé sera effacé.</p>
+              <div class="actions">
+                <button onclick={() => (releasing = "")}>Non, le garder</button>
+                <button onclick={() => sheet && release(sheet)}>Oui, en changer</button>
+              </div>
+            </div>
+          {:else}
+            <button class="link" onclick={() => (releasing = sheet?.id ?? "")}>Changer de personnage</button>
+          {/if}
+        {/if}
+        {#if view.can_create}
+          <button class="link" onclick={openCreator}>Créer un personnage de plus</button>
+        {/if}
         {#if view.claimable.length}
           <h3>Jouer aussi un autre personnage</h3>
           {#each view.claimable as c (c.id)}

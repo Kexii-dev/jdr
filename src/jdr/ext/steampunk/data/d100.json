@@ -286,6 +286,87 @@
       "equip": [
         "revolver"
       ]
+    },
+    "sellsword": {
+      "give": [
+        [
+          "musket",
+          1
+        ],
+        [
+          "shot",
+          12
+        ]
+      ],
+      "equip": [
+        "musket"
+      ]
+    },
+    "inquisitor": {
+      "give": [
+        [
+          "pistol",
+          1
+        ],
+        [
+          "shot",
+          8
+        ],
+        [
+          "galvanic-shield",
+          1
+        ],
+        [
+          "steam-cell",
+          2
+        ]
+      ],
+      "equip": [
+        "pistol"
+      ]
+    },
+    "bonesetter": {
+      "give": [
+        [
+          "steam-injector",
+          1
+        ],
+        [
+          "steam-cell",
+          3
+        ]
+      ],
+      "equip": []
+    },
+    "cutpurse": {
+      "give": [
+        [
+          "revolver",
+          1
+        ],
+        [
+          "cartridges",
+          12
+        ]
+      ],
+      "equip": [
+        "revolver"
+      ]
+    },
+    "gravedigger": {
+      "give": [
+        [
+          "blunderbuss",
+          1
+        ],
+        [
+          "shot",
+          12
+        ]
+      ],
+      "equip": [
+        "blunderbuss"
+      ]
     }
   }
 }

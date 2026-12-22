@@ -19,6 +19,7 @@ from jdr.gm.events import (
     SceneStarted,
 )
 from jdr.gm.scenes import Adventure, Scene, adventures
+from jdr.rules.creation import STARTING_PURSE
 from jdr.rules.system import RuleSystem, rule_systems
 
 EntryKind = Literal["gm", "whisper", "player", "roll", "info", "scene"]
@@ -136,6 +137,8 @@ def build_story(state: GameState, events: list[Event]) -> Story:
                 if event.name != event.previous_name:
                     text = f"{event.previous_name} s'appelle désormais {event.name}."
                     story.entries.append(Entry("info", text))
+            case MoneyChanged() if event.reason == STARTING_PURSE:
+                pass
             case MoneyChanged() if system is not None and story.scene_id is not None:
                 who = _name(system, state, event.character_id)
                 money = system.money_label(abs(event.amount))

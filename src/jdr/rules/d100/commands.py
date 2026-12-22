@@ -113,6 +113,21 @@ def build_spec(
     )
 
 
+def created_event(spec: CharacterSpec) -> CharacterCreated:
+    return CharacterCreated(
+        character_id=spec.character_id,
+        player_id=spec.player_id,
+        name=spec.name,
+        gender=spec.gender,
+        origin=spec.origin,
+        vocation=spec.vocation,
+        characteristics=dict(spec.characteristics),
+        skills=dict(spec.skills),
+        wounds_max=wounds_for(spec.characteristics),
+        reprieve=spec.reprieve,
+    )
+
+
 class D100:
     """Commandes d100 : création, prise en main, tests."""
 
@@ -129,20 +144,7 @@ class D100:
         def decide(state: GameState, _: Roller) -> list[Event]:
             if spec.character_id in system_state(state).characters:
                 raise CommandError("Ce personnage existe déjà.")
-            return [
-                CharacterCreated(
-                    character_id=spec.character_id,
-                    player_id=spec.player_id,
-                    name=spec.name,
-                    gender=spec.gender,
-                    origin=spec.origin,
-                    vocation=spec.vocation,
-                    characteristics=dict(spec.characteristics),
-                    skills=dict(spec.skills),
-                    wounds_max=wounds_for(spec.characteristics),
-                    reprieve=spec.reprieve,
-                )
-            ]
+            return [created_event(spec)]
 
         self.service.execute(game_id, decide)
         return self.character(game_id, spec.character_id)

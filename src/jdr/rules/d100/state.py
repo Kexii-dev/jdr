@@ -13,6 +13,7 @@ from jdr.rules.d100.events import (
     Advanced,
     CharacterClaimed,
     CharacterCreated,
+    CharacterReleased,
     DreadEased,
     DreadGained,
     Healed,
@@ -88,6 +89,16 @@ def _(event: CharacterCreated, state: GameState) -> GameState:
 def _(event: CharacterClaimed, state: GameState) -> GameState:
     c = system_state(state).characters[event.character_id]
     return _with(state, c.model_copy(update={"player_id": event.player_id}))
+
+
+@reducer(CharacterReleased)
+def _(event: CharacterReleased, state: GameState) -> GameState:
+    sys = system_state(state)
+    if not event.removed:
+        c = sys.characters[event.character_id]
+        return _with(state, c.model_copy(update={"player_id": None}))
+    characters = {k: c for k, c in sys.characters.items() if k != event.character_id}
+    return state.model_copy(update={"system": sys.model_copy(update={"characters": characters})})
 
 
 def _inventory(state: GameState, cid: str, inventory: dict[str, InventoryItem]) -> GameState:

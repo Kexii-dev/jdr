@@ -72,6 +72,29 @@ FEATURES: dict[str, HealFeature] = {
     )
 }
 
+
+@dataclass(frozen=True)
+class Cantrip:
+    """Sort mineur d'attaque : lancé à volonté, sur un jet d'attaque de sort."""
+
+    spell_id: str
+    die: int
+    damage_type: str
+    reach_feet: int
+
+    def dice(self, level: int) -> str:
+        """Un dé de plus aux niveaux 5, 11 et 17."""
+        return f"{1 + sum(level >= step for step in (5, 11, 17))}d{self.die}"
+
+
+# Seuls les sorts mineurs à jet d'attaque ; ceux à sauvegarde ne sont pas encore gérés.
+CANTRIPS: dict[str, Cantrip] = {
+    "druid": Cantrip("produce-flame", 8, "fire", 60),
+    "sorcerer": Cantrip("fire-bolt", 10, "fire", 120),
+    "warlock": Cantrip("eldritch-blast", 10, "force", 120),
+    "wizard": Cantrip("fire-bolt", 10, "fire", 120),
+}
+
 LAY_ON_HANDS_CHUNK = 5
 FULL_CASTERS = frozenset({"bard", "cleric", "druid", "sorcerer", "wizard"})
 

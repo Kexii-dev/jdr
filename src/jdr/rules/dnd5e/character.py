@@ -77,12 +77,20 @@ class Character(BaseModel):
 
     @property
     def armor_class(self) -> int:
-        """CA : 10 + Dex sans armure ; sinon base de l'armure + Dex plafonnée ; +2 au bouclier."""
+        """CA : 10 + Dex sans armure ; sinon base de l'armure + Dex plafonnée ; +2 au bouclier.
+
+        Défense sans armure : le barbare ajoute sa Constitution, le moine sans bouclier
+        sa Sagesse.
+        """
         armors = self.equipped_armor()
         body = next((a for a in armors if a.category != "shield"), None)
         dex = self.mod("dex")
         if body is None:
             ac = 10 + dex
+            if self.class_id == "barbarian":
+                ac += self.mod("con")
+            elif self.class_id == "monk" and not armors:
+                ac += self.mod("wis")
         elif body.add_dex:
             ac = body.base_ac + (min(dex, body.max_dex) if body.max_dex is not None else dex)
         else:
